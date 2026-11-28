@@ -131,6 +131,14 @@ export const mbRecordingSearchResponseSchema = z.object({
     recordings: z.array(mbRecordingSearchItemSchema).optional(),
 })
 
+export const mbReleaseGroupSearchResponseSchema = z.object({
+    "release-groups": z.array(z.object({
+        id: z.string(),
+        title: z.string().optional(),
+        score: z.number().optional(),
+    })).optional(),
+})
+
 export const mbTrackSchema = z.object({
     id: z.string(),
     position: z.number().optional(),
@@ -329,6 +337,27 @@ export class MusicBrainzClient {
                 return { status: "none" }
             }
             console.warn("MusicBrainz release lookup failed:", error)
+            return { status: "failed" }
+        }
+    }
+
+    /**
+     * Finds an album's release group by artist + title, for albums that came with no MusicBrainz id.
+     * Takes MusicBrainz's best match when its relevance score is 90 or more, the same bar as the track search.
+     */
+    async searchReleaseGroup(artist: string, title: string): Promise<ReleaseGroupResult> {
+        const cleanArtist = artist?.trim()
+        const cleanTitle = title?.trim()
+        if (!cleanArtist || !cleanTitle) return { status: "none" }
+        try {
+            const u = new URL(`${this.baseUrl}/release-group/`)
+            u.searchParams.set("query", `releasegroup:(${escapeLucene(cleanTitle)}) AND artist:"${cleanArtist.replace(/"/g, '\\"')}"`)
+            u.searchParams.set("limit", "5")
+            const groups = mbReleaseGroupSearchResponseSchema.parse(await this.fetchJson(u.toString()))["release-groups"] ?? []
+            const best = groups.find((g) => (g.score ?? 0) >= 90)
+            return best ? { status: "found", releaseGroupId: best.id } : { status: "none" }
+        } catch (error) {
+            console.warn(`MusicBrainz release-group search failed for "${cleanArtist} - ${cleanTitle}":`, error)
             return { status: "failed" }
         }
     }

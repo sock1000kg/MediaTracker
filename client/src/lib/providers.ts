@@ -214,20 +214,21 @@ export const CLIENT_PROVIDERS = {
     },
     buildLink: (media: LinkMedia): string | null => {
       const details = (media.details ?? {}) as Record<string, unknown>
-      const rgid = (typeof details.releaseGroupId === "string" ? details.releaseGroupId : null)
-        ?? (typeof details.mbReleaseGroupId === "string" ? details.mbReleaseGroupId : null)
-      if (rgid && media.subtype !== "track") {
-        return buildMusicBrainzReleaseGroupUrl(rgid)
-      }
+      // The MusicBrainz id of a track is a recording, of an album a release group
+      const mbid = (media.provider === "musicbrainz" ? media.providerId : null)
+        ?? media.externalIds?.find(e => e.provider === "musicbrainz")?.externalId
+        ?? null
       const recid = (typeof details.recordingId === "string" ? details.recordingId : null)
         ?? (typeof details.mbRecordingId === "string" ? details.mbRecordingId : null)
-      if (recid) {
-        return buildMusicBrainzRecordingUrl(recid)
+      if (media.subtype === "track") {
+        const id = recid ?? mbid
+        return id ? buildMusicBrainzRecordingUrl(id) : null
       }
-      if (media.provider === "musicbrainz" && media.providerId) {
-        return buildMusicBrainzReleaseGroupUrl(media.providerId)
-      }
-      return null
+      const rgid = (typeof details.releaseGroupId === "string" ? details.releaseGroupId : null)
+        ?? (typeof details.mbReleaseGroupId === "string" ? details.mbReleaseGroupId : null)
+      if (rgid) return buildMusicBrainzReleaseGroupUrl(rgid)
+      if (recid) return buildMusicBrainzRecordingUrl(recid)
+      return mbid ? buildMusicBrainzReleaseGroupUrl(mbid) : null
     },
   },
 
