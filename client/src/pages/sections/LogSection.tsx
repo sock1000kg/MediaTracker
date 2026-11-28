@@ -260,19 +260,14 @@ export default function LogsSection() {
       <div className="relative w-full px-4 sm:px-6 pt-4 sm:pt-6 pb-4">
         <div className="flex flex-col gap-4">
           
-          {/* Title */}
-          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-             <h1 className="font-display text-3xl sm:text-4xl font-semibold">Your logs</h1>
-             <div className="flex items-center gap-3">
-               {logs.length > 0 && (
-                 <p className="text-sm text-muted-foreground">
-                   {logs.length} {logs.length === 1 ? "log" : "logs"} · {logsThisYear} this year
-                 </p>
-               )}
-               <button
+          {/* Title. Letters stays at the right of the title at every width; the count sits under the title */}
+          <div>
+            <div className="flex items-center justify-between gap-4">
+              <h1 className="font-display text-3xl sm:text-4xl font-semibold">Your logs</h1>
+              <button
                  type="button"
                  onClick={() => setLettersOpen(true)}
-                 className="inline-flex h-8 items-center gap-1.5 self-center rounded-full border border-border-strong bg-card px-3 text-sm font-medium hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                 className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-border-strong bg-card px-3 text-sm font-medium hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                >
                  <WaxSeal />
                  Letters
@@ -282,7 +277,12 @@ export default function LogsSection() {
                    </span>
                  )}
                </button>
-             </div>
+            </div>
+            {logs.length > 0 && (
+                 <p className="mt-1 text-sm text-muted-foreground">
+                   {logs.length} {logs.length === 1 ? "log" : "logs"} · {logsThisYear} this year
+                 </p>
+               )}
           </div>
 
           {/* Controls Area */}

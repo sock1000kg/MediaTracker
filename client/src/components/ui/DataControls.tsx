@@ -1,7 +1,7 @@
-import { Search, Plus, Filter, X, ArrowUp, ArrowDown } from "lucide-react"
+import { Search, Plus, Filter, X, ArrowUp, ArrowDown, ChevronLeft, ChevronRight } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuTrigger, DropdownMenuSeparator, DropdownMenuItem } from "@/components/ui/dropdown-menu"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuTrigger, DropdownMenuSeparator, DropdownMenuItem, DropdownMenuCheckboxItem } from "@/components/ui/dropdown-menu"
 import { type SortField, type SortCriterion } from "@/types/sort"
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { filterValues } from "@/lib/filterValues"
@@ -33,26 +33,41 @@ interface DataControlsProps {
 
 const AUTO_SEARCHABLE_OVER = 12
 
-/** One filter dropdown. With `searchable`, an input at the top filters the values by substring. */
-function FilterDropdown({ opt, selected, toggleFilter }: {
-    opt: DataControlsProps["filterOptions"][number]
-    selected: string[]
+type FilterOption = DataControlsProps["filterOptions"][number]
+
+/**
+ * One "+ Filter" menu for every filter, like Sort. It opens on the list of filters (with how many values
+ * each has on); picking one drills into its values, ticked when on, with a back arrow. `level` is the
+ * filter being shown, null for the list. With `searchable`, an input at the top filters the values.
+ */
+function FilterMenu({ options, activeFilters, toggleFilter, open, onOpenChange, level, onLevel }: {
+    options: FilterOption[]
+    activeFilters: Record<string, string[]>
     toggleFilter: (id: string, val: string) => void
+    open: boolean
+    onOpenChange: (open: boolean) => void
+    level: string | null
+    onLevel: (id: string | null) => void
 }) {
     const [search, setSearch] = useState("")
-    const [open, setOpen] = useState(false)
     const searchRef = useRef<HTMLInputElement>(null)
-    const searchable = opt.searchable || opt.values.length > AUTO_SEARCHABLE_OVER
-    const { values, noMatches } = searchable
+    const opt = options.find((o) => o.id === level) ?? null
+    const selected = opt ? activeFilters[opt.id] ?? [] : []
+    const searchable = !!opt && (!!opt.searchable || opt.values.length > AUTO_SEARCHABLE_OVER)
+    const { values, noMatches } = opt && searchable
         ? filterValues(opt.values, search, selected)
-        : { values: opt.values, noMatches: false }
+        : { values: opt?.values ?? [], noMatches: false }
+    const activeCount = Object.values(activeFilters).flat().length
+
     // Radix focuses the menu itself after it mounts, so move focus to the search box on the next frame
     useEffect(() => {
         if (!open || !searchable) return
         const id = requestAnimationFrame(() => searchRef.current?.focus())
         return () => cancelAnimationFrame(id)
-    }, [open, searchable])
-    const placeholder = `Search ${opt.id === "category" ? "categories" : opt.label.toLowerCase()}…`
+    }, [open, searchable, level])
+
+    const go = (id: string | null) => { setSearch(""); onLevel(id) }
+    const placeholder = opt ? `Search ${opt.id === "category" ? "categories" : opt.label.toLowerCase()}…` : ""
 
     // Radix focuses an item on pointer move, and the content itself on item pointer leave; both would pull
     // focus out of the search box mid-typing. Preventing the event skips Radix's (composed) handler.
@@ -61,65 +76,95 @@ function FilterDropdown({ opt, selected, toggleFilter }: {
     }
 
     return (
-        <DropdownMenu onOpenChange={(o) => { setOpen(o); if (!o) setSearch("") }}>
+        <DropdownMenu open={open} onOpenChange={(o) => { onOpenChange(o); if (!o) go(null) }}>
             <DropdownMenuTrigger asChild>
-                <Button variant="outline" className="w-fit h-8 gap-1.5 rounded-full border-border-strong bg-card font-normal px-3 text-xs sm:text-sm">
-                    <Filter className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{opt.label}</span>
+                <Button
+                    variant="outline"
+                    aria-label={activeCount > 0 ? `Filter, ${activeCount} on` : "Filter"}
+                    className={`w-fit h-8 gap-1.5 rounded-full bg-card px-3 font-normal text-xs sm:text-sm ${activeCount > 0 ? "border-primary" : "border-border-strong"}`}
+                >
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Filter</span>
+                    {activeCount > 0 && (
+                        <span aria-hidden="true" className="min-w-4.5 rounded-full bg-primary px-1 text-[11px] font-semibold leading-4.5 text-primary-foreground tabular-nums">
+                            {activeCount}
+                        </span>
+                    )}
                 </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent
-                className="max-h-72 overflow-y-auto"
-            >
-                <DropdownMenuLabel>Filter by {opt.label}</DropdownMenuLabel>
-                {searchable && (
-                    <div className="sticky top-0 bg-popover z-10 px-1 pb-1">
-                        <Input
-                            ref={searchRef}
-                            value={search}
-                            onChange={(e) => setSearch(e.target.value)}
-                            placeholder={placeholder}
-                            aria-label={placeholder}
-                            className="h-8"
-                            onClick={(e) => e.stopPropagation()}
-                            onKeyDown={(e) => {
-                                // Radix uses key presses for typeahead/navigation; keep them for the input,
-                                // except Escape (closes), ArrowDown (to the first item) and Tab
-                                if (e.key === "Escape" || e.key === "Tab") return
-                                e.stopPropagation()
-                                if (e.key === "ArrowDown") {
-                                    e.preventDefault()
-                                    const menu = e.currentTarget.closest<HTMLElement>("[role='menu']")
-                                    menu?.querySelector<HTMLElement>("[role='menuitem']:not([data-disabled])")?.focus()
-                                }
-                            }}
-                        />
-                    </div>
-                )}
-                <DropdownMenuSeparator />
-                {noMatches && <div className="px-2 py-1.5 text-sm text-muted-foreground">No matches</div>}
-                {values.map((val) => (
-                    <DropdownMenuItem
-                        key={val}
-                        disabled={selected.includes(val)}
-                        onPointerMove={keepSearchFocus}
-                        onPointerLeave={keepSearchFocus}
-                        onSelect={(e) => { e.preventDefault(); toggleFilter(opt.id, val); }}
-                    >
-                        <span className="capitalize">{val}</span>
-                    </DropdownMenuItem>
-                ))}
-                {selected.length > 0 && (
+            <DropdownMenuContent align="start" className="w-60 max-h-80 overflow-y-auto">
+                {!opt ? (
                     <>
+                        <DropdownMenuLabel>Filter by</DropdownMenuLabel>
                         <DropdownMenuSeparator />
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            className="w-full justify-center text-xs"
-                            onClick={() => { selected.forEach(v => toggleFilter(opt.id, v)) }}
-                        >
-                            Clear Filters
-                        </Button>
+                        {options.map((o) => {
+                            const on = (activeFilters[o.id] ?? []).length
+                            return (
+                                <DropdownMenuItem key={o.id} onSelect={(e) => { e.preventDefault(); go(o.id) }}>
+                                    <span className="flex-1">{o.label}</span>
+                                    {on > 0
+                                        ? <span className="min-w-4.5 rounded-full bg-primary px-1 text-center text-[11px] font-semibold leading-4.5 text-primary-foreground tabular-nums">{on}<span className="sr-only"> on</span></span>
+                                        : <span className="text-xs text-muted-foreground tabular-nums">{o.values.length}</span>}
+                                    <ChevronRight className="text-muted-foreground" aria-hidden="true" />
+                                </DropdownMenuItem>
+                            )
+                        })}
+                    </>
+                ) : (
+                    <>
+                        <DropdownMenuItem onSelect={(e) => { e.preventDefault(); go(null) }} className="text-xs font-medium text-muted-foreground">
+                            <ChevronLeft aria-hidden="true" />
+                            <span>{opt.label}</span>
+                            <span className="sr-only">, back to all filters</span>
+                        </DropdownMenuItem>
+                        {searchable && (
+                            <div className="sticky top-0 bg-popover z-10 px-1 pb-1">
+                                <Input
+                                    ref={searchRef}
+                                    value={search}
+                                    onChange={(e) => setSearch(e.target.value)}
+                                    placeholder={placeholder}
+                                    aria-label={placeholder}
+                                    className="h-8"
+                                    onClick={(e) => e.stopPropagation()}
+                                    onKeyDown={(e) => {
+                                        // Radix uses key presses for typeahead/navigation; keep them for the input,
+                                        // except Escape (closes), ArrowDown (to the first item) and Tab
+                                        if (e.key === "Escape" || e.key === "Tab") return
+                                        e.stopPropagation()
+                                        if (e.key === "ArrowDown") {
+                                            e.preventDefault()
+                                            const menu = e.currentTarget.closest<HTMLElement>("[role='menu']")
+                                            menu?.querySelector<HTMLElement>("[role='menuitemcheckbox']:not([data-disabled])")?.focus()
+                                        }
+                                    }}
+                                />
+                            </div>
+                        )}
+                        <DropdownMenuSeparator />
+                        {noMatches && <div className="px-2 py-1.5 text-sm text-muted-foreground">No matches</div>}
+                        {values.map((val) => (
+                            <DropdownMenuCheckboxItem
+                                key={val}
+                                checked={selected.includes(val)}
+                                onPointerMove={keepSearchFocus}
+                                onPointerLeave={keepSearchFocus}
+                                onSelect={(e) => { e.preventDefault(); toggleFilter(opt.id, val) }}
+                            >
+                                <span className="capitalize">{val}</span>
+                            </DropdownMenuCheckboxItem>
+                        ))}
+                        {selected.length > 0 && (
+                            <>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem
+                                    className="justify-center text-xs text-primary"
+                                    onSelect={(e) => { e.preventDefault(); selected.forEach((v) => toggleFilter(opt.id, v)) }}
+                                >
+                                    Clear {opt.label.toLowerCase()}
+                                </DropdownMenuItem>
+                            </>
+                        )}
                     </>
                 )}
             </DropdownMenuContent>
@@ -139,6 +184,9 @@ export function DataControls({
 }: DataControlsProps) {
 
   const hasActiveFilters = activeSorts.length > 0 || Object.values(activeFilters).flat().length > 0
+  const [filterOpen, setFilterOpen] = useState(false)
+  const [filterLevel, setFilterLevel] = useState<string | null>(null)
+  const openFilter = (id: string) => { setFilterLevel(id); setFilterOpen(true) }
 
   return (
     // Added max-w-full to prevent it from blowing out layout
@@ -195,9 +243,17 @@ export function DataControls({
              </DropdownMenu>
 
             {/* FILTERS */}
-            {filterOptions.map((opt) => (
-                <FilterDropdown key={opt.id} opt={opt} selected={activeFilters[opt.id] ?? []} toggleFilter={toggleFilter} />
-            ))}
+            {filterOptions.length > 0 && (
+                <FilterMenu
+                    options={filterOptions}
+                    activeFilters={activeFilters}
+                    toggleFilter={toggleFilter}
+                    open={filterOpen}
+                    onOpenChange={setFilterOpen}
+                    level={filterLevel}
+                    onLevel={setFilterLevel}
+                />
+            )}
 
              {/* Extra Controls (Group By, etc) */}
              {extraControls && (
@@ -245,11 +301,15 @@ export function DataControls({
                     const option = filterOptions.find(o => o.id === id)
                     const colorClass = BADGE_STYLES[option?.badgeColor ?? "stone"]
                     
+                    // Tapping a chip reopens the menu on that filter; the X removes just this value
                     return values.map((val) => (
                     <div key={`${id}-${val}`} className={`flex items-center gap-1 border rounded-full px-2.5 py-0.5 text-xs ${colorClass}`}>
-                        <Filter className={`h-3 w-3 opacity-50`} />
-                        <span className="font-medium capitalize">{val}</span>
-                        <button onClick={() => toggleFilter(id, val)} className="ml-1 hover:opacity-100 opacity-60">
+                        <button type="button" onClick={() => openFilter(id)} className="flex items-center gap-1">
+                            <Filter className={`h-3 w-3 opacity-50`} aria-hidden="true" />
+                            {option && <span className="text-muted-foreground">{option.label}:{" "}</span>}
+                            <span className="font-medium capitalize">{val}</span>
+                        </button>
+                        <button type="button" onClick={() => toggleFilter(id, val)} aria-label={`Remove ${val}`} className="ml-1 hover:opacity-100 opacity-60">
                         <X className="h-3 w-3" />
                         </button>
                     </div>
