@@ -195,7 +195,7 @@ export function TagInput({
       <div
         className={cn(
           variant === "underlined"
-            ? "journal-field flex min-h-9 w-full flex-wrap items-center gap-1.5 px-0 py-1 text-sm focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 rounded-xs"
+            ? "journal-field flex min-h-9 w-full flex-wrap items-center gap-1.5 px-0 py-1 text-sm"
             : "flex min-h-10 w-full flex-wrap items-center gap-1.5 rounded-md border border-input bg-card px-2.5 py-1.5 text-sm focus-within:ring-2 focus-within:ring-ring",
           disabled && "opacity-60 cursor-not-allowed"
         )}

@@ -421,9 +421,11 @@ button.user-tag:hover {
 .journal-field:hover {
   border-bottom-color: var(--foreground);
 }
+/* Focus shows as a thicker amber underline instead of a ring (text fields match :focus-visible on click too) */
 .journal-field:focus,
 .journal-field:focus-within {
   border-bottom-color: var(--primary);
+  box-shadow: 0 1px 0 var(--primary);
 }
 
 .journal-rating-input {
