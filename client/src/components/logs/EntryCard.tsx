@@ -103,7 +103,7 @@ export function EntryCard({
             value={draft.name ?? ""}
             onChange={(e) => set({ name: e.target.value })}
             maxLength={limits.logs.entryNameMaxLength}
-            className="journal-field font-display text-[20px] font-semibold mt-1 block w-full min-w-0 py-1 text-foreground placeholder:text-muted-foreground/60 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-xs"
+            className="journal-field font-display text-[20px] font-semibold mt-1 block w-full min-w-0 py-1 text-foreground placeholder:text-muted-foreground/60 outline-none"
             placeholder="The title you read or watched, or any label"
           />
         </div>
@@ -118,7 +118,7 @@ export function EntryCard({
               max={today}
               onChange={(e) => set({ startedAt: e.target.value || null })}
               aria-describedby={startedError ? `${id}-started-error` : undefined}
-              className="journal-field mt-1 block w-full min-w-0 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-xs"
+              className="journal-field mt-1 block w-full min-w-0 py-1.5 text-sm outline-none"
             />
             {startedError && <p id={`${id}-started-error`} className="mt-1 text-xs text-destructive">{startedError}</p>}
           </div>
@@ -140,7 +140,7 @@ export function EntryCard({
               max={today}
               onChange={(e) => set({ finishedAt: e.target.value || null })}
               aria-describedby={finishedError ? `${id}-finished-error` : undefined}
-              className="journal-field mt-1 block w-full min-w-0 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-xs"
+              className="journal-field mt-1 block w-full min-w-0 py-1.5 text-sm outline-none"
             />
             {finishedError && <p id={`${id}-finished-error`} className="mt-1 text-xs text-destructive">{finishedError}</p>}
           </div>
@@ -157,7 +157,7 @@ export function EntryCard({
                   min={0}
                   value={draft[p.key] ?? ""}
                   onChange={(e) => set({ [p.key]: e.target.value === "" ? null : Math.max(0, Math.floor(Number(e.target.value))) })}
-                  className="journal-field mt-1 block w-full min-w-0 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-xs"
+                  className="journal-field mt-1 block w-full min-w-0 py-1.5 text-sm outline-none"
                 />
               </div>
             ))}
@@ -174,7 +174,7 @@ export function EntryCard({
               value={draft.edition?.format ?? ""}
               onChange={(e) => setEdition({ format: e.target.value })}
               maxLength={60}
-              className="journal-field mt-1 block w-full min-w-0 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-xs"
+              className="journal-field mt-1 block w-full min-w-0 py-1.5 text-sm outline-none"
             />
             {suggestions.length > 0 && (
               <datalist id={`${id}-formats`}>
@@ -191,7 +191,7 @@ export function EntryCard({
               value={draft.edition?.language ?? ""}
               onChange={(e) => setEdition({ language: e.target.value })}
               maxLength={35}
-              className="journal-field mt-1 block w-full min-w-0 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-xs"
+              className="journal-field mt-1 block w-full min-w-0 py-1.5 text-sm outline-none"
             />
             <datalist id={`${id}-languages`}>
               {COMMON_LANGUAGES.map((l) => <option key={l} value={l} />)}
@@ -207,7 +207,7 @@ export function EntryCard({
             onChange={(e) => set({ note: e.target.value })}
             maxLength={limits.logs.entryNoteMaxLength}
             rows={4}
-            className="mt-1 block w-full min-w-0 border-0 border-none bg-transparent font-display text-base leading-[1.7] max-h-72 min-h-24 resize-none overflow-y-auto [field-sizing:content] [overflow-wrap:anywhere] outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-xs placeholder:text-muted-foreground/60"
+            className="mt-1 block w-full min-w-0 border-0 border-none bg-transparent font-display text-base leading-[1.7] max-h-72 min-h-24 resize-none overflow-y-auto [field-sizing:content] [overflow-wrap:anywhere] outline-none placeholder:text-muted-foreground/60"
             placeholder="Thoughts on this time only (the review stays on the left page)"
           />
           <div className="mt-1 text-right text-xs text-muted-foreground">

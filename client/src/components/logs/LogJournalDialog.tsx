@@ -258,7 +258,7 @@ function JournalBook({ open, onOpenChange, media, log, initialEntry, onSave }: L
                 value={rating}
                 onChange={(e) => setRating(e.target.value)}
                 placeholder="–"
-                className="journal-rating-input font-display text-[44px] leading-none text-primary text-right w-[3.5ch] bg-transparent outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-xs placeholder:text-muted-foreground/60 transition-colors"
+                className="journal-rating-input font-display text-[44px] leading-none text-primary text-right w-[3.5ch] bg-transparent outline-none placeholder:text-muted-foreground/60 transition-colors"
               />
               <span className="font-display text-base text-muted-foreground">/ 100</span>
             </div>
@@ -309,7 +309,7 @@ function JournalBook({ open, onOpenChange, media, log, initialEntry, onSave }: L
           onChange={(e) => setNotes(e.target.value)}
           maxLength={limits.notes.maxLength}
           rows={5}
-          className="mt-1 block w-full min-w-0 border-0 border-none bg-transparent font-display text-base leading-[1.7] min-h-32 flex-1 resize-none overflow-y-auto [field-sizing:content] [overflow-wrap:anywhere] outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-xs placeholder:text-muted-foreground/60"
+          className="mt-1 block w-full min-w-0 border-0 border-none bg-transparent font-display text-base leading-[1.7] min-h-32 flex-1 resize-none overflow-y-auto [field-sizing:content] [overflow-wrap:anywhere] outline-none placeholder:text-muted-foreground/60"
           placeholder="Write your thoughts..."
         />
         <div className="mt-1 text-right text-xs text-muted-foreground">{noteCount}/{limits.notes.maxLength}</div>
