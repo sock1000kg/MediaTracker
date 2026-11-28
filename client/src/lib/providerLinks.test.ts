@@ -116,6 +116,26 @@ describe("providerLinks (G5, T2)", () => {
         { label: "View on MusicBrainz", href: "https://musicbrainz.org/release-group/uuid-source" },
       ])
     })
+
+    it("links a MusicBrainz track to its recording page, not a release group", () => {
+      const links = providerLinks({ provider: "musicbrainz", providerId: "uuid-rec", subtype: "track" })
+      expect(links).toEqual([
+        { label: "View on MusicBrainz", href: "https://musicbrainz.org/recording/uuid-rec" },
+      ])
+    })
+
+    it("links a Last.fm track or album through its MusicBrainz external id", () => {
+      const track = providerLinks({
+        provider: "lastfm", providerId: "lfm-1", subtype: "track",
+        externalIds: [{ provider: "musicbrainz", externalId: "uuid-rec" }],
+      })
+      const album = providerLinks({
+        provider: "lastfm", providerId: "lfm-2", subtype: "album",
+        externalIds: [{ provider: "musicbrainz", externalId: "uuid-rg" }],
+      })
+      expect(track[0]).toEqual({ label: "View on MusicBrainz", href: "https://musicbrainz.org/recording/uuid-rec" })
+      expect(album[0]).toEqual({ label: "View on MusicBrainz", href: "https://musicbrainz.org/release-group/uuid-rg" })
+    })
   })
 
   describe("Fallback to details.url on legacy records", () => {
