@@ -7,6 +7,8 @@ export const PILE_WIDTH = 480
 export const PILE_HEIGHT = 200
 export const PILE_GROUND = 10
 export const PILE_MAX = 150
+/** Total object area every pile aims for, in SVG units: about 55 average books at full size. */
+const PILE_AREA = 50_000
 
 const GROUND_TOP = PILE_HEIGHT - PILE_GROUND
 const STEP_MS = 1000 / 60
@@ -123,14 +125,20 @@ export function pileBodies(logs: readonly Log[], limit = PILE_MAX): PileBody[] {
 
   if (ordered.length === 0) return []
 
-  // Total object area stays about the same however many are drawn
-  const n = ordered.length
-  const s = Math.max(0.2, Math.min(1.35, Math.sqrt(55 / n)))
-
-  return ordered.map((log) => {
+  const drafts = ordered.map((log) => {
     const random = seeded(hash(log.id))
     const shape = SHAPES[(log.media.mediaType?.name ?? "").toLowerCase()] ?? "book"
-    const baseSize = sizeOf(shape, log, random)
+    return { log, random, shape, baseSize: sizeOf(shape, log, random) }
+  })
+
+  // Every pile covers about the same area, whatever its count and shapes: small discs scale up
+  // more than wide book slabs. A record's area is its drawn circle, not its bounding square.
+  const baseArea = drafts.reduce((sum, d) => sum + d.baseSize.width * d.baseSize.height * (d.shape === "record" ? Math.PI / 4 : 1), 0)
+  // Capped so the widest object stays within a quarter of the drawing (a few books don't become planks)
+  const widest = Math.max(...drafts.map((d) => d.baseSize.width))
+  const s = Math.max(0.2, Math.min((PILE_WIDTH / 4) / widest, Math.sqrt(PILE_AREA / baseArea)))
+
+  return drafts.map(({ log, random, shape, baseSize }) => {
     const width = baseSize.width * s
     const height = baseSize.height * s
     const spawnAngle = (random() * 2 - 1) * MAX_SPAWN_ANGLE
