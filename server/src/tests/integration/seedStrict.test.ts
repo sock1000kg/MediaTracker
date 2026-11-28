@@ -4,6 +4,7 @@ import { demoMediaSeeder, seedDemoMedia, DemoFixture } from "@/tests/fixtures/de
 import { demoService } from "@/services/demoService.js"
 import prisma from "@/prismaClient.js"
 import { findUserByUsername } from "@/repositories/authRepository.js"
+import { decryptKey } from "@/utilities.js"
 
 describe("seedDatabase strict vs non-strict and error propagation (Fix 4)", () => {
     let demoUserId: string
@@ -77,6 +78,21 @@ describe("seedDatabase strict vs non-strict and error propagation (Fix 4)", () =
         await expect(demoService.resetDemoUser()).rejects.toThrow(
             'Demo fixture item "Broken Title" (rawg:999999) failed: transaction aborted'
         )
+    })
+
+    test("seedDatabase gives the demo user a BoardGameGeek key from BGG_API_KEY", async () => {
+        await prisma.userAPIKey.deleteMany({ where: { userId: demoUserId, service: "bgg" } })
+        const before = process.env.BGG_API_KEY
+        process.env.BGG_API_KEY = "demo-bgg-key"
+        try {
+            await seedDatabase()
+        } finally {
+            if (before === undefined) delete process.env.BGG_API_KEY
+            else process.env.BGG_API_KEY = before
+        }
+        const key = await prisma.userAPIKey.findFirstOrThrow({ where: { userId: demoUserId, service: "bgg" } })
+        expect(decryptKey(key.key)).toBe("demo-bgg-key")
+        await prisma.userAPIKey.deleteMany({ where: { userId: demoUserId, service: "bgg" } })
     })
 
     test("5. seedDatabase accepts test-only dependency injection deps.seedDemo", async () => {

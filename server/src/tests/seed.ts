@@ -187,55 +187,27 @@ export async function seedDatabase(options?: SeedOptions, deps?: SeedDeps) {
         }
     }
 
-    //Seed lastfm key
-    const hasLastFmKey = demoUser.apiKeys.some(
-        (key) => key.service === "lastfm"
-    )
-    if(!hasLastFmKey && process.env.LASTFM_API_KEY) {
-        try {
-            await addApiKeyForUser(demoUser.id, encryptKey(process.env.LASTFM_API_KEY), "lastfm")
-            console.log("lastfm Demo Key created")
-        } catch (error) {
-            console.error("Failed to create lastfm API key:", error)
+    // The demo account searches with the server's own keys, one per provider that needs one
+    const demoKeys = [
+        ["lastfm", "LASTFM_API_KEY"],
+        ["tmdb", "TMDB_API_KEY"],
+        ["rawg", "RAWG_API_KEY"],
+        ["bgg", "BGG_API_KEY"],
+    ] as const
+    for (const [service, envName] of demoKeys) {
+        const value = process.env[envName]
+        if (!value) {
+            console.log(`${envName} environment variable not set`)
+        } else if (demoUser.apiKeys.some((key) => key.service === service)) {
+            console.log(`${service} Demo Key already exists`)
+        } else {
+            try {
+                await addApiKeyForUser(demoUser.id, encryptKey(value), service)
+                console.log(`${service} Demo Key created`)
+            } catch (error) {
+                console.error(`Failed to create ${service} API key:`, error)
+            }
         }
-    } else if (!process.env.LASTFM_API_KEY) {
-        console.log("LASTFM_API_KEY environment variable not set")
-    } else {
-        console.log("lastfm Demo Key already exists")
-    }
-
-    //Seed tmdb key
-    const hasTmdbKey = demoUser.apiKeys.some(
-        (key) => key.service === "tmdb"
-    )
-    if(!hasTmdbKey && process.env.TMDB_API_KEY) {
-        try {
-            await addApiKeyForUser(demoUser.id, encryptKey(process.env.TMDB_API_KEY), "tmdb")
-            console.log("tmdb Demo Key created")
-        } catch (error) {
-            console.error("Failed to create tmdb API key:", error)
-        }
-    } else if (!process.env.TMDB_API_KEY) {
-        console.log("TMDB_API_KEY environment variable not set")
-    } else {
-        console.log("tmdb Demo Key already exists")
-    }
-
-    //Seed rawg key
-    const hasRawgKey = demoUser.apiKeys.some(
-        (key) => key.service === "rawg"
-    )
-    if(!hasRawgKey && process.env.RAWG_API_KEY) {
-        try {
-            await addApiKeyForUser(demoUser.id, encryptKey(process.env.RAWG_API_KEY), "rawg")
-            console.log("rawg Demo Key created")
-        } catch (error) {
-            console.error("Failed to create rawg API key:", error)
-        }
-    } else if (!process.env.RAWG_API_KEY) {
-        console.log("RAWG_API_KEY environment variable not set")
-    } else {
-        console.log("rawg Demo Key already exists")
     }
 
 
