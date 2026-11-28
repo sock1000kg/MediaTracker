@@ -39,7 +39,10 @@ describe("Music album logging and built links (M1, M2, M3)", () => {
         await prisma.userLogs.deleteMany({ where: { userId } })
         await prisma.media.deleteMany({
             where: {
-                provider: "lastfm", providerId: { startsWith: "test-m1-" },
+                OR: [
+                    { provider: "lastfm", providerId: { startsWith: "test-m1-" } },
+                    { externalIds: { some: { provider: "lastfm", externalId: { contains: "test-m1-" } } } },
+                ],
             },
         })
         await prisma.user.deleteMany({ where: { username } })
@@ -89,7 +92,7 @@ describe("Music album logging and built links (M1, M2, M3)", () => {
         expect(res.statusCode).toBe(201)
 
         const saved = await prisma.media.findFirst({
-            where: { provider: "lastfm", providerId: "test-m1-release-mbid-1" },
+            where: { externalIds: { some: { provider: "lastfm", externalId: "test-m1-release-mbid-1" } } },
             include: {
                 externalIds: true,
                 genres: { include: { genre: true } },
@@ -111,7 +114,9 @@ describe("Music album logging and built links (M1, M2, M3)", () => {
         expect(mbExt).toBeDefined()
         expect(mbExt?.externalId).toBe(rgid)
 
-        // Shape
+        // Stored as a MusicBrainz album, its data just fetched
+        expect(saved?.provider).toBe("musicbrainz")
+        expect(saved?.providerId).toBe(rgid)
         expect(saved?.subtype).toBe("album")
         expect(saved?.syncedAt).toBeTruthy()
         const details = saved?.details as Record<string, unknown>
@@ -161,7 +166,7 @@ describe("Music album logging and built links (M1, M2, M3)", () => {
         expect(fetchSpy.mock.calls.some(c => String(c[0]).includes("toptags") || String(c[0]).includes("gettoptags"))).toBe(false)
 
         const saved = await prisma.media.findFirst({
-            where: { provider: "lastfm", providerId: "test-m1-release-mbid-2" },
+            where: { externalIds: { some: { provider: "lastfm", externalId: "test-m1-release-mbid-2" } } },
             include: { genres: { include: { genre: true } } },
         })
 
@@ -265,7 +270,7 @@ describe("Music album logging and built links (M1, M2, M3)", () => {
         expect(res.statusCode).toBe(201)
 
         const savedTrack = await prisma.media.findFirst({
-            where: { provider: "lastfm", providerId: "test-m1-track-1" },
+            where: { externalIds: { some: { provider: "lastfm", externalId: "test-m1-track-1" } } },
             include: { externalIds: true },
         })
 
@@ -278,11 +283,54 @@ describe("Music album logging and built links (M1, M2, M3)", () => {
 
         const details = savedTrack?.details as Record<string, unknown>
         expect(details?.durationSec).toBe(245)
+        expect(savedTrack?.provider).toBe("musicbrainz")
+        expect(savedTrack?.providerId).toBe("rec-track-1234")
         expect(savedTrack?.syncedAt).toBeTruthy()
 
         const mbExt = savedTrack?.externalIds.find(e => e.provider === "musicbrainz")
         expect(mbExt).toBeDefined()
         expect(mbExt?.externalId).toBe("rec-track-1234")
+    })
+
+    test("M1: an album Last.fm gave no MusicBrainz id for is found by artist + title and stored under MusicBrainz", async () => {
+        const searchSpy = jest.spyOn(musicBrainzClient, "searchReleaseGroup").mockResolvedValue({
+            status: "found",
+            releaseGroupId: "rg-searched-at-log",
+        })
+        jest.spyOn(musicBrainzClient, "getReleaseGroup").mockResolvedValue({
+            id: "rg-searched-at-log",
+            title: "Searched Album",
+            "artist-credit": [{ name: "Searched Artist" }],
+            "primary-type": "Album",
+            "secondary-types": [],
+            genres: [],
+        })
+        const lastfmUrl = "https://www.last.fm/music/Searched+Artist/test-m1-searched-album"
+
+        const res = await request(app)
+            .put("/media/media-log")
+            .set("Authorization", `Bearer ${token}`)
+            .send({
+                mediaData: {
+                    title: "Searched Album",
+                    mediaType: "music",
+                    creator: "Searched Artist",
+                    source: "lastfm",
+                    sourceId: lastfmUrl,
+                    imageUrl: null,
+                    subtype: "album",
+                },
+                logData: { status: "completed" },
+            })
+        expect(res.statusCode).toBe(201)
+        expect(searchSpy).toHaveBeenCalledWith("Searched Artist", "Searched Album")
+
+        const saved = await prisma.media.findFirstOrThrow({
+            where: { externalIds: { some: { provider: "lastfm", externalId: lastfmUrl } } },
+        })
+        expect(saved.provider).toBe("musicbrainz")
+        expect(saved.providerId).toBe("rg-searched-at-log")
+        expect(saved.imageUrl).toBe("https://coverartarchive.org/release-group/rg-searched-at-log/front-250")
     })
 
     test("M3: built link helpers produce correct URLs", () => {

@@ -34,6 +34,8 @@ import {
 } from "@/services/search/musicBrainzClient.js"
 
 const TEN_MINUTES_MS = 10 * 60 * 1000
+// A search by artist + title found nothing: unlike a stored id that went missing, the provider never had it
+const NO_MUSICBRAINZ_MATCH = "MusicBrainz has no match for this"
 
 type RefreshableMedia = NonNullable<Awaited<ReturnType<typeof prisma.media.findUnique<{
     where: { id: string },
@@ -327,7 +329,7 @@ export class MediaRefreshService {
                 throw new AppError("Provider is unavailable", 503)
             }
             if (recRes.status === "none") {
-                throw new AppError("The provider no longer has this item", 404)
+                throw new AppError(NO_MUSICBRAINZ_MATCH, 404)
             }
 
             let parentId = media.parentId
@@ -388,7 +390,15 @@ export class MediaRefreshService {
             }
 
             if (!mbReleaseGroupId) {
-                throw new AppError("The provider no longer has this item", 404)
+                // No usable id from Last.fm: look the album up by artist + title
+                const found = await musicBrainzClient.searchReleaseGroup(media.creator ?? "", media.title)
+                if (found.status === "failed") {
+                    throw new AppError("Provider is unavailable", 503)
+                }
+                if (found.status === "none") {
+                    throw new AppError(NO_MUSICBRAINZ_MATCH, 404)
+                }
+                mbReleaseGroupId = found.releaseGroupId
             }
 
             let rg: MbReleaseGroupDetail | null = null
