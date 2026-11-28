@@ -64,6 +64,15 @@ describe("pileBodies", () => {
     }
   })
 
+  it("fills about the same area for 103 books as for 79 anime, so neither looks zoomed in", () => {
+    const area = (bodies: PileBody[]) =>
+      bodies.reduce((sum, b) => sum + b.width * b.height * (b.shape === "record" ? Math.PI / 4 : 1), 0)
+    const books = area(pileBodies(makeLogs(103, "book")))
+    const anime = area(pileBodies(makeLogs(79, "anime")))
+    expect(anime / books).toBeGreaterThan(0.9)
+    expect(anime / books).toBeLessThan(1.1)
+  })
+
   it.each([undefined, ...TYPES])("keeps every spawn inside the 0..480 drawing (%s)", (type) => {
     for (const body of pileBodies(makeLogs(40, type))) {
       const half = halfWidth(body)
