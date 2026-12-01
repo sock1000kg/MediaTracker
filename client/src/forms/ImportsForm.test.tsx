@@ -64,7 +64,7 @@ describe("ImportsForm component", () => {
 
     it("shows a hint linking to Settings → API Keys when the user has no TMDB key", async () => {
         vi.mocked(apiKeyApi.getApiKeys).mockResolvedValueOnce([
-            { service: "lastfm", key: "xxx" },
+            { service: "rawg", key: "xxx" },
         ])
 
         renderWithProviders(<ImportsForm />)

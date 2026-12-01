@@ -6,8 +6,8 @@ This document records deliberate design decisions, constraints, and provider qui
 
 ## 1. Per-User Provider Keys (No Server Env Fallback)
 
-- **Code:** `server/src/services/apiKeyService.ts`, `server/src/services/search/tmdbSearchService.ts` (`getUserApiKey`), `server/src/services/search/rawgSearchService.ts` (`getUserApiKey`), `server/src/services/search/lastFmSearchService.ts` (`getUserApiKey`), `server/src/services/search/bggSearchService.ts` (`getUserApiKey`).
-- **Context & Why:** All external metadata provider API keys (TMDB, RAWG, Last.fm, BoardGameGeek) are configured per user in user settings and encrypted at rest in the database. There is **no fallback** to server environment variables. An earlier fallback for Last.fm was removed because API keys represent individual client applications under distinct provider rate limits and terms of service. Sharing a single server-wide key across multiple untrusted users risks account termination, quotas exhaustion, and privacy leaks.
+- **Code:** `server/src/services/apiKeyService.ts`, `server/src/services/search/tmdbSearchService.ts` (`getUserApiKey`), `server/src/services/search/rawgSearchService.ts` (`getUserApiKey`), `server/src/services/search/bggSearchService.ts` (`getUserApiKey`).
+- **Context & Why:** All external metadata provider API keys (TMDB, RAWG, BoardGameGeek) are configured per user in user settings and encrypted at rest in the database. There is **no fallback** to server environment variables. An earlier fallback for Last.fm was removed because API keys represent individual client applications under distinct provider rate limits and terms of service. Sharing a single server-wide key across multiple untrusted users risks account termination, quotas exhaustion, and privacy leaks.
 
 ---
 
@@ -59,10 +59,10 @@ This document records deliberate design decisions, constraints, and provider qui
 
 ---
 
-## 8. Last.fm Search Ranking & MusicBrainz Canonical Data
+## 8. Music from MusicBrainz Only (Last.fm Removed 2026-12-01)
 
-- **Code:** `server/src/services/search/lastFmSearchService.ts` (`MusicSearchService`, `musicSearchService`), `server/src/services/search/musicBrainzClient.ts`.
-- **Context & Why:** MusicBrainz is the authoritative source for tracklists, album release dates, artists, and MBID linkages. However, MusicBrainz lacks global popularity metrics, making naive search queries return obscure bootlegs before iconic albums. Last.fm is queried to supply scrobble counts and listener statistics used strictly to rank and order MusicBrainz search results. Additionally, Last.fm user tags serve as a fallback genre source when MusicBrainz release tags are empty.
+- **Code:** `server/src/services/search/musicSearchService.ts` (`MusicSearchService`, `musicSearchService`), `server/src/services/search/musicBrainzClient.ts`.
+- **Context & Why:** From 1 December 2026 Last.fm only serves API keys whose owner pays for Pro (scrobbling excepted), so every music search failed. Last.fm was only the search box: everything stored already came from MusicBrainz. Search now uses MusicBrainz release-group and recording search (no key, 1 req/s shared), covers come from the Cover Art Archive, album search leaves out singles (their songs are found in track search) and labels each release with its MusicBrainz type (Album, EP, plus tags such as Live or Compilation), and the `lastfm` API key service was dropped. The `lastfm` id source stays so old rows keep converting to MusicBrainz on refresh. Trade-off: MusicBrainz ranks by text relevance, not popularity, so loose queries can rank obscure releases first.
 
 ---
 

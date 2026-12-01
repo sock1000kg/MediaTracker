@@ -26,10 +26,11 @@ import type { OpenLibraryBook } from "@/schemas/search/bookSchemas.js"
 // BGG
 import { bggSearchService } from "@/services/search/bggSearchService.js"
 
-// MusicBrainz & Last.fm
+// MusicBrainz (old Last.fm rows refresh through it too)
 import {
     musicBrainzClient,
     extractReleaseGroupGenres,
+    creditName,
     MbReleaseGroupDetail,
 } from "@/services/search/musicBrainzClient.js"
 
@@ -411,7 +412,7 @@ export class MediaRefreshService {
                 throw new AppError("The provider no longer has this item", 404)
             }
 
-            const artistCredit = rg["artist-credit"]?.map(a => a.name).join("") || media.creator
+            const artistCredit = creditName(rg["artist-credit"]) || media.creator
             let year = media.year
             let releaseDate: Date | null = media.releaseDate
             const firstReleaseDate = rg["first-release-date"]

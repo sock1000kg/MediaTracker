@@ -89,7 +89,7 @@ export function getTvSeasons(tmdbId: number):
 }
 
 export function getAlbumTracks(params: { artist?: string; album?: string; mbid?: string; releaseGroupId?: string }):
-    Promise<{ album: MusicResult; tracks: MusicTrackResult[]; provider: "lastfm" | "musicbrainz" | null }>
+    Promise<{ album: MusicResult; tracks: MusicTrackResult[]; provider: "musicbrainz" | null }>
 {
     const qs = new URLSearchParams()
     if (params.artist) qs.set("artist", params.artist)

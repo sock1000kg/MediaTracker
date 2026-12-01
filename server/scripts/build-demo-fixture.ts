@@ -4,10 +4,10 @@ import { fileURLToPath } from "url"
 import dotenv from "dotenv"
 import { DEMO_PICKS, DEMO_COLLECTIONS, DemoPick } from "../src/tests/fixtures/demo/picks.js"
 import { anilistThrottle, mapAniListMedia } from "../src/services/search/anilistSearchService.js"
-import { tmdbSearchService, tmdbAuth, mapTmdbMovie } from "../src/services/search/tmdbSearchService.js"
+import { tmdbSearchService } from "../src/services/search/tmdbSearchService.js"
 import { rawgSearchService, mapRawgGame } from "../src/services/search/rawgSearchService.js"
-import { musicSearchService } from "../src/services/search/lastFmSearchService.js"
-import { musicBrainzClient } from "../src/services/search/musicBrainzClient.js"
+import { musicSearchService } from "../src/services/search/musicSearchService.js"
+import { musicBrainzClient, creditName, extractReleaseGroupGenres } from "../src/services/search/musicBrainzClient.js"
 import { SearchResult } from "../src/schemas/search/searchSchemas.js"
 import { createUserAgentHeader } from "../src/utilities.js"
 import { parseMalExport, defaultAniListResolver } from "../src/services/imports/malImportService.js"
@@ -33,18 +33,16 @@ const onlyFlag = process.argv.find(arg => arg.startsWith("--only="))?.split("=")
 
 const tmdbKey = process.env.TMDB_API_KEY
 const rawgKey = process.env.RAWG_API_KEY
-const lastfmKey = process.env.LASTFM_API_KEY
 
 if (onlyFlag === "letterboxd") {
     if (!tmdbKey) {
         console.error("BLOCKED: Missing required API key in environment: TMDB_API_KEY")
         process.exit(1)
     }
-} else {
+} else if (onlyFlag !== "music") {
     const missing: string[] = []
     if (!tmdbKey) missing.push("TMDB_API_KEY")
     if (!rawgKey) missing.push("RAWG_API_KEY")
-    if (!lastfmKey) missing.push("LASTFM_API_KEY")
 
     if (missing.length > 0) {
         console.error(`BLOCKED: Missing required API keys in environment: ${missing.join(", ")}`)
@@ -56,7 +54,6 @@ if (onlyFlag === "letterboxd") {
 // Wire keys to service singletons
 tmdbSearchService.getUserApiKey = async () => tmdbKey!
 rawgSearchService.getUserApiKey = async () => rawgKey!
-musicSearchService.getUserApiKey = async () => lastfmKey!
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 
@@ -148,30 +145,8 @@ async function resolveTmdbTv(pick: DemoPick): Promise<{ media: SearchResult; par
 }
 
 async function resolveTmdb(pick: DemoPick, key: string): Promise<SearchResult> {
-    const tmdbId = Number(pick.lookup.id)
-    const auth = tmdbAuth(key)
-    const movieUrl = new URL(`https://api.themoviedb.org/3/movie/${tmdbId}`)
-    movieUrl.searchParams.set("language", "en-US")
-    for (const [k, v] of Object.entries(auth.params ?? {})) movieUrl.searchParams.set(k, v)
-
-    const res = await fetch(movieUrl.toString(), {
-        headers: { ...(createUserAgentHeader().headers as Record<string, string>), ...(auth.headers ?? {}) },
-        signal: AbortSignal.timeout(10000),
-    })
-    if (!res.ok) throw new Error(`TMDB returned status ${res.status} for ID ${tmdbId}`)
-    const rawMovie = await res.json()
-    const mapped = mapTmdbMovie(rawMovie)
-
-    const details = await tmdbSearchService.fetchMovieDetails(0, tmdbId)
-    const directors = details.directors.length ? details.directors.join(", ") : null
-    mapped.creator = directors
-    mapped.metadata = {
-        ...(mapped.metadata as object),
-        runtime: details.runtime,
-        imdbId: details.imdbId,
-        categories: details.genres ?? (mapped.metadata as { categories?: string[] | null })?.categories ?? null,
-    }
-    return mapped
+    // The same lookup a refresh makes: title, directors, genres, runtime and the IMDb id
+    return tmdbSearchService.getMovie(Number(pick.lookup.id), { apiKey: key })
 }
 
 async function resolveRawg(pick: DemoPick, key: string): Promise<SearchResult> {
@@ -199,74 +174,108 @@ async function resolveRawg(pick: DemoPick, key: string): Promise<SearchResult> {
     return mapped
 }
 
-async function resolveLastFm(pick: DemoPick): Promise<{ media: SearchResult; parent?: SearchResult }> {
+/** Lowercased, accents and punctuation dropped: "Ágætis byrjun" matches "Agaetis Byrjun". */
+const norm = (text: string | null | undefined) =>
+    (text ?? "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9æøðþ]+/g, " ").trim()
+
+const albumCache = new Map<string, SearchResult>()
+
+/** Stored track details hold only the duration: a search result's album id must not become the track's id. */
+const trackDetails = (track: SearchResult) => {
+    const durationSec = (track.details as { durationSec?: number } | null | undefined)?.durationSec
+    return durationSec ? { durationSec } : null
+}
+
+/**
+ * The album as a log would store it: the release group found by search, then its MusicBrainz
+ * title, artist credit, first release date, genres and format, as enrichMusicOnLog does.
+ * A pick that matches nothing exactly fails the build instead of storing the wrong album.
+ */
+async function resolveAlbum(artist: string, title: string): Promise<SearchResult> {
+    const key = `${norm(artist)}|${norm(title)}`
+    const cached = albumCache.get(key)
+    if (cached) return cached
+
+    // Search can rank a same-named single or reissue first: prefer a plain album (no compilation/live tags)
+    const { items } = await musicBrainzClient.searchReleaseGroups(`${title} ${artist}`, 1)
+    const candidates = items.filter(rg => norm(creditName(rg["artist-credit"])).includes(norm(artist)))
+    const exact = candidates.filter(rg => norm(rg.title) === norm(title))
+    const isPlainAlbum = (rg: (typeof items)[number]) => rg["primary-type"] === "Album" && !rg["secondary-types"]?.length
+    const picked = exact.find(isPlainAlbum) ?? exact.find(rg => rg["primary-type"] === "Album") ?? exact[0]
+        ?? candidates.find(rg => norm(rg.title).includes(norm(title)))
+    if (!picked) throw new Error(`No MusicBrainz album found for ${artist} - ${title}`)
+    const match: SearchResult = {
+        mediaType: "music",
+        subtype: "album",
+        title: picked.title,
+        creator: creditName(picked["artist-credit"]),
+        year: null,
+        description: null,
+        source: "musicbrainz",
+        sourceId: picked.id,
+        imageUrl: musicBrainzClient.getCoverArtUrl(picked.id),
+        externalIds: [{ provider: "musicbrainz", id: picked.id }],
+    }
+
+    const rg = await musicBrainzClient.getReleaseGroup(match.sourceId)
+    if (!rg) throw new Error(`MusicBrainz release group ${match.sourceId} (${artist} - ${title}) could not be fetched`)
+    const credit = creditName(rg["artist-credit"]) ?? match.creator
+    const date = rg["first-release-date"]
+    const album: SearchResult = {
+        ...match,
+        title: rg.title || match.title,
+        creator: credit,
+        creators: credit ? [{ name: credit, role: "artist" }] : undefined,
+        year: date && /^\d{4}/.test(date) ? date.slice(0, 4) : match.year,
+        releaseDate: date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null,
+        genres: extractReleaseGroupGenres(rg.genres),
+        subtype: "album",
+        // The release-group id is the providerId and an external id already; stored details allow only these
+        details: {
+            ...(rg["primary-type"] ? { format: rg["primary-type"] } : {}),
+            ...(rg["secondary-types"]?.length ? { formatTags: rg["secondary-types"] } : {}),
+        },
+    }
+    albumCache.set(key, album)
+    return album
+}
+
+async function resolveMusicBrainz(pick: DemoPick): Promise<{ media: SearchResult; parent?: SearchResult }> {
     const kind = pick.lookup.kind === "track" ? "track" : "album"
     const artist = pick.lookup.artist!
     const title = pick.lookup.title!
 
-    if (kind === "track" && pick.lookup.album) {
-        const albumTracks = await musicSearchService.fetchAlbumTracks(0, artist, pick.lookup.album)
-        const match = albumTracks.tracks.find(t => t.title.toLowerCase() === title.toLowerCase())
-            || albumTracks.tracks.find(t => t.title.toLowerCase().includes(title.toLowerCase()))
-            || albumTracks.tracks[0]
+    if (kind === "album") return { media: await resolveAlbum(artist, title) }
 
-        if (!match) {
-            throw new Error(`Track ${title} not found on album ${pick.lookup.album} by ${artist}`)
-        }
-
-        const parent: SearchResult = {
-            title: albumTracks.album.title,
-            creator: albumTracks.album.artist,
-            imageUrl: albumTracks.album.imageUrl,
-            source: albumTracks.album.source,
-            sourceId: albumTracks.album.sourceId,
-            year: albumTracks.album.year,
-            metadata: { kind: "album" },
-        }
-
+    if (pick.lookup.album) {
+        // A track on an album hangs off that album's release group, as a log from its tracklist does
+        const parent = await resolveAlbum(artist, pick.lookup.album)
+        const { tracks } = await musicSearchService.fetchAlbumTracks(artist, pick.lookup.album, undefined, parent.sourceId)
+        const match = tracks.find(t => norm(t.title) === norm(title))
+        if (!match) throw new Error(`Track ${title} not found on MusicBrainz album ${pick.lookup.album} by ${artist}`)
         const media: SearchResult = {
-            title: match.title,
-            creator: match.creator || artist,
-            imageUrl: match.imageUrl ?? albumTracks.album.imageUrl,
-            source: match.source,
-            sourceId: match.sourceId,
-            year: match.year ?? albumTracks.album.year,
-            metadata: match.metadata,
+            ...match,
+            creator: match.creator || parent.creator,
+            imageUrl: match.imageUrl ?? parent.imageUrl,
+            year: match.year ?? parent.year,
+            subtype: "track",
+            details: trackDetails(match),
         }
-
         return { media, parent }
     }
 
-    let mapped: SearchResult
-    if (kind === "album") {
-        const res = await musicSearchService.searchAlbumsLastFm(0, title, 1)
-        const match = res.results.find(r => r.creator?.toLowerCase().includes(artist.toLowerCase()))
-            || res.results.find(r => r.title.toLowerCase().includes(title.toLowerCase()))
-            || res.results[0]
-        if (!match) throw new Error(`No Last.fm album found for ${artist} - ${title}`)
-        mapped = { ...match, creator: match.creator || artist }
-    } else {
-        const res = await musicSearchService.searchTracksLastFm(0, title, 1)
-        const match = res.results.find(r => r.creator?.toLowerCase().includes(artist.toLowerCase()))
-            || res.results.find(r => r.title.toLowerCase().includes(title.toLowerCase()))
-            || res.results[0]
-        if (!match) throw new Error(`No Last.fm track found for ${artist} - ${title}`)
-        mapped = { ...match, creator: match.creator || artist }
-        if (!mapped.imageUrl) {
-            const trackCover = await musicBrainzClient.resolveTrackCover(mapped.creator || artist, mapped.title)
-            if (trackCover.status === "found") {
-                mapped.imageUrl = trackCover.imageUrl
-            }
-        }
+    const res = await musicSearchService.searchTracks(`${title} ${artist}`, 1)
+    // The same song has many recordings (remasters, compilations): the earliest is the original
+    const match = res.results
+        .filter(r => norm(r.title) === norm(title) && norm(r.creator).includes(norm(artist)))
+        .sort((a, b) => Number(a.year ?? 9999) - Number(b.year ?? 9999))[0]
+    if (!match) throw new Error(`No MusicBrainz track found for ${artist} - ${title}`)
+    const media: SearchResult = { ...match, subtype: "track", details: trackDetails(match) }
+    if (!media.imageUrl) {
+        const trackCover = await musicBrainzClient.resolveTrackCover(media.creator || artist, media.title)
+        if (trackCover.status === "found") media.imageUrl = trackCover.imageUrl
     }
-
-    const topTags = await musicSearchService.fetchTopTags(0, kind, artist, title)
-    mapped.metadata = {
-        ...(mapped.metadata as object),
-        kind,
-        categories: topTags,
-    }
-    return { media: mapped }
+    return { media }
 }
 
 export interface DemoFixtureItem {
@@ -387,8 +396,8 @@ async function buildFixture() {
             resolved = { media: await resolveTmdb(pick, tmdbKey!) }
         } else if (pick.provider === "rawg") {
             resolved = { media: await resolveRawg(pick, rawgKey!) }
-        } else if (pick.provider === "lastfm") {
-            resolved = await resolveLastFm(pick)
+        } else if (pick.provider === "musicbrainz") {
+            resolved = await withBackoff(() => resolveMusicBrainz(pick))
         } else {
             throw new Error(`Unknown provider ${(pick as DemoPick).provider}`)
         }
@@ -421,23 +430,50 @@ async function buildFixture() {
     if (rawgKey && jsonStr.includes(rawgKey)) {
         throw new Error("SECURITY CHECK FAILED: RAWG_API_KEY leaked into the fixture JSON!")
     }
-    if (lastfmKey && jsonStr.includes(lastfmKey)) {
-        throw new Error("SECURITY CHECK FAILED: LASTFM_API_KEY leaked into the fixture JSON!")
-    }
-
-    // Compliance check: no Last.fm image URLs may be written
-    if (/lastfm.*fastly\.net|last\.fm\/.*image/i.test(jsonStr)) {
-        throw new Error("COMPLIANCE CHECK FAILED: Found Last.fm image URLs in the generated fixture JSON!")
-    }
 
     const outputPath = path.resolve(__dirname, "../src/tests/fixtures/demo/demo-media.json")
     fs.writeFileSync(outputPath, jsonStr, "utf-8")
     console.log(`Successfully wrote demo fixture with ${items.length} items to ${outputPath}`)
 }
 
+/** MusicBrainz answers a busy spell with 503s: a batch of ~50 lookups waits it out instead of failing. */
+async function withBackoff<T>(run: () => Promise<T>): Promise<T> {
+    for (let attempt = 1; ; attempt++) {
+        try {
+            return await run()
+        } catch (err) {
+            if (attempt >= 4 || !(err instanceof Error) || !/unavailable|status 503/i.test(err.message)) throw err
+            console.log(`  MusicBrainz is busy, retrying in ${attempt * 10}s...`)
+            await sleep(attempt * 10_000)
+        }
+    }
+}
+
+/** Re-resolves only the MusicBrainz picks; every other fixture item is kept as it is. */
+async function rebuildMusic() {
+    const outputPath = path.resolve(__dirname, "../src/tests/fixtures/demo/demo-media.json")
+    const fixture = JSON.parse(fs.readFileSync(outputPath, "utf-8")) as DemoFixture
+    if (fixture.items.length !== DEMO_PICKS.length) {
+        throw new Error(`demo-media.json has ${fixture.items.length} items but there are ${DEMO_PICKS.length} picks: run a full build`)
+    }
+    for (let i = 0; i < DEMO_PICKS.length; i++) {
+        const pick = DEMO_PICKS[i]
+        if (pick.provider !== "musicbrainz") continue
+        console.log(`Resolving [${i + 1}/${DEMO_PICKS.length}] music - ${pick.lookup.artist} - ${pick.lookup.title}...`)
+        const resolved = await withBackoff(() => resolveMusicBrainz(pick))
+        fixture.items[i] = { ...fixture.items[i], media: resolved.media, parent: resolved.parent }
+    }
+    fs.writeFileSync(outputPath, JSON.stringify(fixture, null, 2), "utf-8")
+    console.log(`Rewrote the music items in ${outputPath}`)
+}
+
 async function main() {
     if (onlyFlag === "letterboxd") {
         await buildLetterboxdCache()
+        return
+    }
+    if (onlyFlag === "music") {
+        await rebuildMusic()
         return
     }
     await buildFixture()

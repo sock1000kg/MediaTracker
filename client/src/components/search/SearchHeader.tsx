@@ -20,10 +20,12 @@ interface SearchHeaderProps {
   children?: ReactNode
   /** Shown under the search row (e.g. applied filter chips). */
   below?: ReactNode
+  /** The input's hint; defaults to SEARCH_PLACEHOLDER. */
+  placeholder?: string
 }
 
 /** Title, provider attribution and the search row every search page shares. */
-export function SearchHeader({ title, attribution, value, onChange, onSearch, busy, children, below }: SearchHeaderProps) {
+export function SearchHeader({ title, attribution, value, onChange, onSearch, busy, children, below, placeholder = SEARCH_PLACEHOLDER }: SearchHeaderProps) {
   const limits = useLimits()
   // `before` puts the provider's logo ahead of its credit text (TMDB); otherwise it follows it (BGG)
   const logo = attribution.logo
@@ -51,7 +53,7 @@ export function SearchHeader({ title, attribution, value, onChange, onSearch, bu
 
       <div className="flex flex-wrap gap-2 items-center">
         <Input
-          placeholder={SEARCH_PLACEHOLDER}
+          placeholder={placeholder}
           value={value}
           maxLength={limits.search.queryMaxLength}
           onChange={(e) => onChange(e.target.value)}

@@ -46,7 +46,6 @@ enum LogStatus {
 }
 
 enum ApiKeyService {
-  lastfm
   tmdb
   rawg
   bgg

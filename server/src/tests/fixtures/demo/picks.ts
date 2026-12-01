@@ -1,6 +1,6 @@
 export interface DemoPick {
     mediaTypeName: "anime" | "manga" | "game" | "music" | "tv"
-    provider: "anilist" | "tmdb" | "rawg" | "lastfm"
+    provider: "anilist" | "tmdb" | "rawg" | "musicbrainz"
     lookup: {
         id?: number | string
         query?: string
@@ -205,11 +205,11 @@ export const DEMO_PICKS: DemoPick[] = [
     },
 
     // ==========================================
-    // MUSIC ALBUMS (Last.fm) - 12 picks
+    // MUSIC ALBUMS (MusicBrainz) - 12 picks
     // ==========================================
     {
         mediaTypeName: "music",
-        provider: "lastfm",
+        provider: "musicbrainz",
         lookup: { kind: "album", artist: "my bloody valentine", title: "Loveless" },
         log: {
             status: "completed",
@@ -224,7 +224,7 @@ export const DEMO_PICKS: DemoPick[] = [
     },
     {
         mediaTypeName: "music",
-        provider: "lastfm",
+        provider: "musicbrainz",
         lookup: { kind: "album", artist: "Slowdive", title: "Souvlaki" },
         log: {
             status: "completed",
@@ -239,7 +239,7 @@ export const DEMO_PICKS: DemoPick[] = [
     },
     {
         mediaTypeName: "music",
-        provider: "lastfm",
+        provider: "musicbrainz",
         lookup: { kind: "album", artist: "Cocteau Twins", title: "Heaven or Las Vegas" },
         log: {
             status: "completed",
@@ -254,7 +254,7 @@ export const DEMO_PICKS: DemoPick[] = [
     },
     {
         mediaTypeName: "music",
-        provider: "lastfm",
+        provider: "musicbrainz",
         lookup: { kind: "album", artist: "Sigur Rós", title: "Ágætis byrjun" },
         log: {
             status: "completed",
@@ -269,7 +269,7 @@ export const DEMO_PICKS: DemoPick[] = [
     },
     {
         mediaTypeName: "music",
-        provider: "lastfm",
+        provider: "musicbrainz",
         lookup: { kind: "album", artist: "Radiohead", title: "In Rainbows" },
         log: {
             status: "completed",
@@ -284,7 +284,7 @@ export const DEMO_PICKS: DemoPick[] = [
     },
     {
         mediaTypeName: "music",
-        provider: "lastfm",
+        provider: "musicbrainz",
         lookup: { kind: "album", artist: "Frank Ocean", title: "Blonde" },
         log: {
             status: "dropped",
@@ -296,7 +296,7 @@ export const DEMO_PICKS: DemoPick[] = [
     },
     {
         mediaTypeName: "music",
-        provider: "lastfm",
+        provider: "musicbrainz",
         lookup: { kind: "album", artist: "Talk Talk", title: "Spirit of Eden" },
         log: {
             status: "wishlist",
@@ -307,7 +307,7 @@ export const DEMO_PICKS: DemoPick[] = [
     },
     {
         mediaTypeName: "music",
-        provider: "lastfm",
+        provider: "musicbrainz",
         lookup: { kind: "album", artist: "Sufjan Stevens", title: "Carrie & Lowell" },
         log: {
             status: "completed",
@@ -322,7 +322,7 @@ export const DEMO_PICKS: DemoPick[] = [
     },
     {
         mediaTypeName: "music",
-        provider: "lastfm",
+        provider: "musicbrainz",
         lookup: { kind: "album", artist: "Joanna Newsom", title: "Have One on Me" },
         log: {
             status: "wishlist",
@@ -333,7 +333,7 @@ export const DEMO_PICKS: DemoPick[] = [
     },
     {
         mediaTypeName: "music",
-        provider: "lastfm",
+        provider: "musicbrainz",
         lookup: { kind: "album", artist: "The Avalanches", title: "Since I Left You" },
         log: {
             status: "in progress",
@@ -344,7 +344,7 @@ export const DEMO_PICKS: DemoPick[] = [
     },
     {
         mediaTypeName: "music",
-        provider: "lastfm",
+        provider: "musicbrainz",
         lookup: { kind: "album", artist: "Nick Drake", title: "Pink Moon" },
         log: {
             status: "completed",
@@ -359,7 +359,7 @@ export const DEMO_PICKS: DemoPick[] = [
     },
     {
         mediaTypeName: "music",
-        provider: "lastfm",
+        provider: "musicbrainz",
         lookup: { kind: "album", artist: "Macintosh Plus", title: "Floral Shoppe" },
         log: {
             status: "dropped",
@@ -371,12 +371,12 @@ export const DEMO_PICKS: DemoPick[] = [
     },
 
     // ==========================================
-    // MUSIC TRACKS (Last.fm)
+    // MUSIC TRACKS (MusicBrainz)
     // ==========================================
     // Loveless tracks
     {
         mediaTypeName: "music",
-        provider: "lastfm",
+        provider: "musicbrainz",
         lookup: { kind: "track", artist: "my bloody valentine", album: "Loveless", title: "Only Shallow" },
         log: {
             status: "completed",
@@ -390,7 +390,7 @@ export const DEMO_PICKS: DemoPick[] = [
     },
     {
         mediaTypeName: "music",
-        provider: "lastfm",
+        provider: "musicbrainz",
         lookup: { kind: "track", artist: "my bloody valentine", album: "Loveless", title: "Loomer" },
         log: {
             status: "completed",
@@ -403,7 +403,7 @@ export const DEMO_PICKS: DemoPick[] = [
     },
     {
         mediaTypeName: "music",
-        provider: "lastfm",
+        provider: "musicbrainz",
         lookup: { kind: "track", artist: "my bloody valentine", album: "Loveless", title: "Touched" },
         log: {
             status: "completed",
@@ -416,7 +416,7 @@ export const DEMO_PICKS: DemoPick[] = [
     },
     {
         mediaTypeName: "music",
-        provider: "lastfm",
+        provider: "musicbrainz",
         lookup: { kind: "track", artist: "my bloody valentine", album: "Loveless", title: "To Here Knows When" },
         log: {
             status: "completed",
@@ -430,7 +430,7 @@ export const DEMO_PICKS: DemoPick[] = [
     },
     {
         mediaTypeName: "music",
-        provider: "lastfm",
+        provider: "musicbrainz",
         lookup: { kind: "track", artist: "my bloody valentine", album: "Loveless", title: "When You Sleep" },
         log: {
             status: "completed",
@@ -444,7 +444,7 @@ export const DEMO_PICKS: DemoPick[] = [
     },
     {
         mediaTypeName: "music",
-        provider: "lastfm",
+        provider: "musicbrainz",
         lookup: { kind: "track", artist: "my bloody valentine", album: "Loveless", title: "I Only Said" },
         log: {
             status: "completed",
@@ -458,7 +458,7 @@ export const DEMO_PICKS: DemoPick[] = [
     // Souvlaki tracks
     {
         mediaTypeName: "music",
-        provider: "lastfm",
+        provider: "musicbrainz",
         lookup: { kind: "track", artist: "Slowdive", album: "Souvlaki", title: "Alison" },
         log: {
             status: "completed",
@@ -472,7 +472,7 @@ export const DEMO_PICKS: DemoPick[] = [
     },
     {
         mediaTypeName: "music",
-        provider: "lastfm",
+        provider: "musicbrainz",
         lookup: { kind: "track", artist: "Slowdive", album: "Souvlaki", title: "Machine Gun" },
         log: {
             status: "completed",
@@ -485,7 +485,7 @@ export const DEMO_PICKS: DemoPick[] = [
     },
     {
         mediaTypeName: "music",
-        provider: "lastfm",
+        provider: "musicbrainz",
         lookup: { kind: "track", artist: "Slowdive", album: "Souvlaki", title: "40 Days" },
         log: {
             status: "completed",
@@ -499,7 +499,7 @@ export const DEMO_PICKS: DemoPick[] = [
     },
     {
         mediaTypeName: "music",
-        provider: "lastfm",
+        provider: "musicbrainz",
         lookup: { kind: "track", artist: "Slowdive", album: "Souvlaki", title: "Sing" },
         log: {
             status: "completed",
@@ -512,7 +512,7 @@ export const DEMO_PICKS: DemoPick[] = [
     },
     {
         mediaTypeName: "music",
-        provider: "lastfm",
+        provider: "musicbrainz",
         lookup: { kind: "track", artist: "Slowdive", album: "Souvlaki", title: "Here She Comes" },
         log: {
             status: "completed",
@@ -525,7 +525,7 @@ export const DEMO_PICKS: DemoPick[] = [
     },
     {
         mediaTypeName: "music",
-        provider: "lastfm",
+        provider: "musicbrainz",
         lookup: { kind: "track", artist: "Slowdive", album: "Souvlaki", title: "Souvlaki Space Station" },
         log: {
             status: "completed",
@@ -539,7 +539,7 @@ export const DEMO_PICKS: DemoPick[] = [
     },
     {
         mediaTypeName: "music",
-        provider: "lastfm",
+        provider: "musicbrainz",
         lookup: { kind: "track", artist: "Slowdive", album: "Souvlaki", title: "When the Sun Hits" },
         log: {
             status: "completed",
@@ -554,7 +554,7 @@ export const DEMO_PICKS: DemoPick[] = [
     },
     {
         mediaTypeName: "music",
-        provider: "lastfm",
+        provider: "musicbrainz",
         lookup: { kind: "track", artist: "Aphex Twin", title: "Avril 14th" },
         log: {
             status: "completed",

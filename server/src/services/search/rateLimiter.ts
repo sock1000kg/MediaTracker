@@ -143,4 +143,3 @@ export const anilistLimiter = new RateLimiter(700)       // ~85 req/min (under A
 export const rawgLimiter = new RateLimiter(500)          // 2 req/s (under RAWG 20k/month quota)
 export const bggLimiter = new RateLimiter(1000)          // 1 req/s (respectful pacing per BGG terms)
 export const musicBrainzLimiter = new RateLimiter(1000)  // 1 req/s (MusicBrainz strict 1 req/s rule)
-export const lastFmLimiter = new RateLimiter(250)        // 4 req/s (respectful pacing for search ranking and tags)

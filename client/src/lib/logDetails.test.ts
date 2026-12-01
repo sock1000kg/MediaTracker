@@ -21,6 +21,8 @@ describe("formatLogDetails", () => {
 
   it("music subtypes", () => {
     expect(fmt({}, "album")).toEqual(["Album"])
+    expect(formatLogDetails({ provider: "musicbrainz", subtype: "album", details: { format: "Single" } } as never)).toEqual(["Single"])
+    expect(formatLogDetails({ provider: "musicbrainz", subtype: "album", details: { format: "Album", formatTags: ["Live"] } } as never)).toEqual(["Album · Live"])
     expect(fmt({}, "track")).toEqual(["Track"])
     expect(fmt({ trackNumber: 3, durationSec: 240 }, "track")).toEqual(["Track 3 · 4:00"])
     expect(fmt({ trackNumber: 1, durationSec: 65 }, "track")).toEqual(["Track 1 · 1:05"])

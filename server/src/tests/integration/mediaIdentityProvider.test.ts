@@ -4,7 +4,9 @@ import { jest } from "@jest/globals"
 import request from "supertest"
 import app from "@/app.js"
 import { prisma } from "@/tests/jest.setup.js"
-import { musicSearchService } from "@/services/search/lastFmSearchService.js"
+import { musicSearchService } from "@/services/search/musicSearchService.js"
+import { musicBrainzService } from "@/services/search/musicBrainzService.js"
+import { musicBrainzClient } from "@/services/search/musicBrainzClient.js"
 import { MalImportService, MalResolver } from "@/services/imports/malImportService.js"
 import { SearchResult } from "@/schemas/search/searchSchemas.js"
 
@@ -228,12 +230,11 @@ describe("Task 51a: Media identity provider acceptance criteria", () => {
     })
 
     // Acceptance Criterion 3:
-    // A Last.fm search result is shown as "Logged" when the album is stored as musicbrainz
-    test("3. A Last.fm search result is shown as 'Logged' when the album is stored as musicbrainz", async () => {
+    // A MusicBrainz search result is shown as "Logged" when the album is already stored
+    test("3. A MusicBrainz search result is shown as 'Logged' when the album is already stored", async () => {
         const mbRgid = "test-51a-mb-rg-1"
         const lastfmAlbumUrl = "https://last.fm/music/51a+Artist/51a+MB+Album"
         const mbRecId = "test-51a-mb-rec-1"
-        const lastfmTrackUrl = "https://last.fm/music/51a+Artist/_/51a+MB+Track"
         const lastfmTrackSourceId = `lastfm:${lastfmAlbumUrl}#1`
 
         // System-owned album stored with provider = musicbrainz
@@ -299,45 +300,39 @@ describe("Task 51a: Media identity provider acceptance criteria", () => {
             },
         })
 
-        // Mock ONLY the outbound provider fetch (Last.fm album.getInfo API response)
-        const mockLastfmResponse = {
-            album: {
-                name: "51a MB Album",
-                artist: "51a Artist",
-                url: lastfmAlbumUrl,
-                tracks: {
-                    track: [
+        // Mock ONLY the outbound provider fetch (MusicBrainz release-group lookup)
+        jest.spyOn(musicBrainzService, "getReleaseByReleaseGroup").mockResolvedValue({
+            id: "test-51a-mb-rel-1",
+            title: "51a MB Album",
+            date: "2021-01-01",
+            "artist-credit": [{ name: "51a Artist" }],
+            media: [
+                {
+                    position: 1,
+                    tracks: [
                         {
-                            name: "51a MB Track",
-                            url: lastfmTrackUrl,
-                            "@attr": { rank: 1 },
-                            duration: 180,
+                            id: mbRecId,
+                            position: 1,
+                            title: "51a MB Track",
+                            length: 180000,
                         },
                     ],
                 },
-            },
-        }
-
-        jest.spyOn(musicSearchService, "getUserApiKey").mockResolvedValue("mock-lastfm-key")
-
-        global.fetch = jest.fn<typeof fetch>().mockResolvedValue({
-            ok: true,
-            status: 200,
-            json: async () => mockLastfmResponse,
-        } as Response)
+            ],
+        })
 
         // Call REAL fetchAlbumTracks for User A (who logged both album and track)
-        const resultA = await musicSearchService.fetchAlbumTracks(userAId, "51a Artist", "51a MB Album")
+        const resultA = await musicSearchService.fetchAlbumTracks("51a Artist", "51a MB Album", undefined, mbRgid, userAId)
 
-        // The Last.fm album result matches the stored musicbrainz album via externalId!
-        expect(resultA.album.source).toBe("lastfm")
-        expect(resultA.album.sourceId).toBe(lastfmAlbumUrl)
+        // The MusicBrainz album result matches the stored musicbrainz album via externalId!
+        expect(resultA.album.source).toBe("musicbrainz")
+        expect(resultA.album.sourceId).toBe(mbRgid)
         expect(resultA.album.inLibrary).toBe(true)
 
         // The track is also marked as inLibrary with User A's log
         expect(resultA.tracks).toHaveLength(1)
-        expect(resultA.tracks[0].source).toBe("lastfm")
-        expect(resultA.tracks[0].sourceId).toBe(lastfmTrackSourceId)
+        expect(resultA.tracks[0].source).toBe("musicbrainz")
+        expect(resultA.tracks[0].sourceId).toBe(mbRecId)
         expect(resultA.tracks[0].inLibrary).toBe(true)
         expect(resultA.tracks[0].myLog).toMatchObject({
             rating: 95,
@@ -345,12 +340,13 @@ describe("Task 51a: Media identity provider acceptance criteria", () => {
         })
 
         // Call REAL fetchAlbumTracks for User B (who did not log it)
-        const resultB = await musicSearchService.fetchAlbumTracks(userBId, "51a Artist", "51a MB Album")
+        const resultB = await musicSearchService.fetchAlbumTracks("51a Artist", "51a MB Album", undefined, mbRgid, userBId)
         expect(resultB.album.inLibrary).toBe(false)
         expect(resultB.tracks[0].inLibrary).toBe(false)
         expect(resultB.tracks[0].myLog).toBeNull()
 
-        // Also verify log-from-search with Last.fm result deduplicates to existing musicbrainz media
+        // Also verify log-from-search with MusicBrainz result deduplicates to existing musicbrainz media
+        jest.spyOn(musicBrainzClient, "getReleaseGroup").mockResolvedValue(null)
         const logResB = await request(app)
             .put("/media/media-log")
             .set("Authorization", `Bearer ${userBToken}`)
@@ -358,8 +354,8 @@ describe("Task 51a: Media identity provider acceptance criteria", () => {
                 mediaData: {
                     title: "51a MB Album",
                     creator: "51a Artist",
-                    source: "lastfm",
-                    sourceId: lastfmAlbumUrl,
+                    source: "musicbrainz",
+                    sourceId: mbRgid,
                     mediaType: "music",
                     subtype: "album",
                 },

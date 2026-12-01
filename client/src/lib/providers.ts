@@ -1,6 +1,6 @@
 import TMDB_LOGO from "@/assets/tmdb-alt-short-blue.svg"
 import BGG_LOGO from "@/assets/powered-by-bgg.svg"
-import { buildLastFmUrl, buildMusicBrainzRecordingUrl, buildMusicBrainzReleaseGroupUrl } from "./musicFormat"
+import { buildMusicBrainzRecordingUrl, buildMusicBrainzReleaseGroupUrl } from "./musicFormat"
 
 export type LinkMedia = {
   title?: string | null
@@ -210,7 +210,11 @@ export const CLIENT_PROVIDERS = {
     displayName: "MusicBrainz",
     attribution: {
       href: "https://musicbrainz.org",
-      text: "Tracklist from MusicBrainz",
+      text: "Data from MusicBrainz",
+      also: {
+        href: "https://coverartarchive.org",
+        text: "Covers from the Cover Art Archive",
+      },
     },
     buildLink: (media: LinkMedia): string | null => {
       const details = (media.details ?? {}) as Record<string, unknown>
@@ -229,30 +233,6 @@ export const CLIENT_PROVIDERS = {
       if (rgid) return buildMusicBrainzReleaseGroupUrl(rgid)
       if (recid) return buildMusicBrainzRecordingUrl(recid)
       return mbid ? buildMusicBrainzReleaseGroupUrl(mbid) : null
-    },
-  },
-
-  lastfm: {
-    id: "lastfm",
-    displayName: "Last.fm",
-    attribution: {
-      href: "https://www.last.fm",
-      text: "Data from Last.fm",
-      also: {
-        href: "https://coverartarchive.org",
-        text: "Covers from the Cover Art Archive",
-      },
-    },
-    buildLink: (media: LinkMedia): string | null => {
-      if (media.creator && media.title) {
-        const isTrack = media.subtype === "track"
-        return buildLastFmUrl({
-          artist: media.creator,
-          title: media.title,
-          subtype: isTrack ? "track" : "album",
-        })
-      }
-      return null
     },
   },
 

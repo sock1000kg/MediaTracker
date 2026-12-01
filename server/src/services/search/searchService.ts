@@ -1,4 +1,4 @@
-import { musicSearchService } from "@/services/search/lastFmSearchService.js"
+import { musicSearchService } from "@/services/search/musicSearchService.js"
 import { BookSearchFilters } from "@/schemas/search/bookSchemas.js"
 import { AnimeSearchFilters } from "@/schemas/search/animeSchemas.js"
 import { anilistSearchService } from "./anilistSearchService.js"
@@ -13,12 +13,12 @@ export class SearchService {
         return openLibraryService.searchBooksOpenLib(userId, q, page, filters)
     }
 
-    async searchTracks(userId: string, q: string, page: number = 1) {
-        return musicSearchService.searchTracksLastFm(userId, q, page)
+    async searchTracks(_userId: string, q: string, page: number = 1) {
+        return musicSearchService.searchTracks(q, page)
     }
 
-    async searchAlbums(userId: string, q: string, page: number = 1) {
-        return musicSearchService.searchAlbumsLastFm(userId, q, page)
+    async searchAlbums(_userId: string, q: string, page: number = 1) {
+        return musicSearchService.searchAlbums(q, page)
     }
 
     async searchAblums(userId: string, q: string, page: number = 1) {
@@ -26,7 +26,7 @@ export class SearchService {
     }
 
     async getAlbumTracks(userId: string, artist: string, album: string, mbid?: string, releaseGroupId?: string) {
-        return musicSearchService.fetchAlbumTracks(userId, artist, album, mbid, releaseGroupId)
+        return musicSearchService.fetchAlbumTracks(artist, album, mbid, releaseGroupId, userId)
     }
 
     async searchAnime(_userId: string, q: string, page: number = 1, filters?: AnimeSearchFilters) {

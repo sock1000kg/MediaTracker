@@ -60,7 +60,7 @@ describe("labels and aspects", () => {
     expect(resultProviderLabel("book", "openlibrary")).toBe("View on Open Library")
     expect(resultProviderLabel("book", "google_books")).toBe("View on Google Books")
     expect(resultProviderLabel("book", "x")).toBe("View source")
-    expect(resultProviderLabel("music")).toBe("View on Last.fm")
+    expect(resultProviderLabel("music")).toBe("View on MusicBrainz")
     expect(resultProviderLabel("music", "musicbrainz")).toBe("View on MusicBrainz")
     expect(resultProviderLabel("manga")).toBe("View on AniList")
     expect(resultProviderLabel("anime")).toBe("View on AniList")
@@ -89,7 +89,8 @@ describe("details accessors", () => {
     expect(resultUrl({ subtype: "show", externalIds: [{ provider: "tmdb", id: "100" }] } as any)).toBe("https://www.themoviedb.org/tv/100")
     expect(resultUrl({ subtype: "season", position: 2, externalIds: [{ provider: "tmdb", id: "100" }] } as any)).toBe("https://www.themoviedb.org/tv/100/season/2")
     expect(resultUrl({ mediaType: "music", externalIds: [{ provider: "musicbrainz", id: "rg-1" }] } as any)).toBe("https://musicbrainz.org/release-group/rg-1")
-    expect(resultUrl({ mediaType: "music", creator: "Slowdive", title: "Souvlaki", subtype: "album" } as any)).toBe("https://www.last.fm/music/Slowdive/Souvlaki")
+    expect(resultUrl({ mediaType: "music", source: "musicbrainz", sourceId: "rec-1", subtype: "track" } as any)).toBe("https://musicbrainz.org/recording/rec-1")
+    expect(resultUrl({ mediaType: "music", creator: "Slowdive", title: "Souvlaki", subtype: "album" } as any)).toBeNull()
     expect(resultUrl({ details: {} } as any)).toBeNull()
   })
   it("cover token derives from source:sourceId", () => {

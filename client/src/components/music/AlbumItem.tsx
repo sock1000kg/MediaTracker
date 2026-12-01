@@ -9,7 +9,8 @@ import { ClampText } from "@/components/media-view/ClampText"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { ProviderAttribution } from "@/components/search/ProviderAttribution"
-import { formatTrackDuration, MUSICBRAINZ_URL, MUSICBRAINZ_ATTRIBUTION_TEXT } from "@/lib/musicFormat"
+import { formatTrackDuration, releaseTypeLabel, MUSICBRAINZ_URL, MUSICBRAINZ_ATTRIBUTION_TEXT } from "@/lib/musicFormat"
+import { resultUrl } from "@/lib/resultView"
 import { createMediaAndLog } from "@/api/media"
 import { editLog } from "@/api/logs"
 import { findLogForResult, isResultLogged } from "@/lib/utils"
@@ -35,20 +36,19 @@ export function AlbumItem({ album, view, logs, onLog, onMore, onErrorToast }: Al
   const queryClient = useQueryClient()
 
   const isAlbumLogged = isResultLogged(logs, album)
-  const byline = [album.creator, album.year].filter(Boolean).join(" · ")
-  const url = typeof album.details?.url === "string" ? album.details.url : null
+  const byline = [album.creator, album.year, releaseTypeLabel(album.details)].filter(Boolean).join(" · ")
+  const url = resultUrl(album)
   const categories = (album as { genres?: string[] }).genres ?? (Array.isArray(album.details?.categories) ? (album.details.categories as string[]) : [])
 
-  const mbid = album.sourceId && album.sourceId.includes("-") && !album.sourceId.startsWith("http")
-    ? album.sourceId
-    : undefined
+  // A MusicBrainz album result's id is its release group
+  const releaseGroupId = album.source === "musicbrainz" ? album.sourceId || undefined : undefined
 
   const {
     data: tracksData,
     isLoading: tracksLoading,
     error: tracksError,
   } = useQuery({
-    ...fetchAlbumTracksQueryOptions({ artist: album.creator ?? undefined, album: album.title, mbid }),
+    ...fetchAlbumTracksQueryOptions({ artist: album.creator ?? undefined, album: album.title, releaseGroupId }),
     ...SEARCH_QUERY_OPTIONS,
     enabled: expanded,
   })
@@ -306,7 +306,7 @@ export function AlbumItem({ album, view, logs, onLog, onMore, onErrorToast }: Al
           rel="noopener noreferrer"
           className="mt-1 inline-block text-xs text-link underline-offset-4 hover:underline"
         >
-          Data from Last.fm
+          View on MusicBrainz
         </a>
       )}
 

@@ -17,7 +17,6 @@ const HOST_NAMES: Record<string, string> = {
   "goodreads.com": "Goodreads",
   "letterboxd.com": "Letterboxd",
   "myanimelist.net": "MyAnimeList",
-  "last.fm": "Last.fm",
   "musicbrainz.org": "MusicBrainz",
 }
 
@@ -50,9 +49,6 @@ export function providerLinks(media: LinkMedia): ProviderLink[] {
     const links: ProviderLink[] = []
     const mbHref = CLIENT_PROVIDERS.musicbrainz.buildLink(media)
     if (mbHref) links.push({ label: "View on MusicBrainz", href: mbHref })
-
-    const lastfmHref = CLIENT_PROVIDERS.lastfm.buildLink(media)
-    if (lastfmHref) links.push({ label: "View on Last.fm", href: lastfmHref })
 
     if (links.length === 0) {
       const stored = linkFor(details.url)

@@ -70,12 +70,11 @@ docker compose --env-file server/.env -f docker-compose.yml -f docker-compose.de
 
 | Search | Service | Get a key |
 | --- | --- | --- |
-| Music | Last.fm | <https://www.last.fm/api/account/create> |
 | Movies | TMDB (API key or v4 read access token) | <https://www.themoviedb.org/settings/api> |
 | Games | RAWG | <https://rawg.io/apidocs> |
 | Board games | BoardGameGeek (token) | <https://boardgamegeek.com/applications> |
 
-Setting `LASTFM_API_KEY`, `TMDB_API_KEY` or `RAWG_API_KEY` in `server/.env` gives the demo user a key when the seed runs. BoardGameGeek is a per-user key added in the app under **Settings → API Keys**.
+Setting `TMDB_API_KEY` or `RAWG_API_KEY` in `server/.env` gives the demo user a key when the seed runs. BoardGameGeek is a per-user key added in the app under **Settings → API Keys**.
 
 ### Demo media fixture
 
@@ -86,7 +85,7 @@ cd server
 npm run build-demo-fixture
 ```
 
-This requires `LASTFM_API_KEY`, `TMDB_API_KEY` (a TMDB API Read Access Token) and `RAWG_API_KEY` in `server/.env`.
+This requires `TMDB_API_KEY` (a TMDB API Read Access Token) and `RAWG_API_KEY` in `server/.env`.
 
 ## 4. Run the tests
 

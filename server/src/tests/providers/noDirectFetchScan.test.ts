@@ -42,8 +42,6 @@ describe("Direct fetch scan (P2, T1)", () => {
         registryHosts.add("rawg.io")
         registryHosts.add("api.rawg.io")
         registryHosts.add("boardgamegeek.com")
-        registryHosts.add("ws.audioscrobbler.com")
-        registryHosts.add("last.fm")
         registryHosts.add("musicbrainz.org")
         registryHosts.add("coverartarchive.org")
         registryHosts.add("openlibrary.org")

@@ -3,7 +3,8 @@ import { RateLimiter, musicBrainzLimiter } from "./rateLimiter.js"
 import { providerFetch } from "@/providers/providerFetch.js"
 
 export const MB_BASE_URL = "https://musicbrainz.org/ws/2"
-export const MB_TIMEOUT_MS = 10000
+/** Results per album or track search page. */
+export const MB_SEARCH_PAGE_SIZE = 25
 
 export { RateLimiter }
 
@@ -56,13 +57,16 @@ export const mbReleaseGroupGenreSchema = z.object({
     "vote-count": z.number().optional(),
 })
 
+/** Every MusicBrainz artist credit: names plus the joinphrase between them (" & ", " feat. "). Join with creditName. */
+export const mbArtistCreditSchema = z.array(z.object({ name: z.string(), joinphrase: z.string().optional() }))
+
 export const mbReleaseGroupDetailSchema = z.object({
     id: z.string(),
     title: z.string(),
     "primary-type": z.string().nullable().optional(),
     "secondary-types": z.array(z.string()).optional(),
     "first-release-date": z.string().optional(),
-    "artist-credit": z.array(z.object({ name: z.string() })).optional(),
+    "artist-credit": mbArtistCreditSchema.optional(),
     genres: z.array(mbReleaseGroupGenreSchema).optional(),
 })
 
@@ -122,7 +126,8 @@ export const mbRecordingSearchItemSchema = z.object({
     score: z.number().optional(),
     title: z.string().optional(),
     length: z.number().nullable().optional(),
-    "artist-credit": z.array(z.object({ name: z.string() })).optional(),
+    "first-release-date": z.string().optional(),
+    "artist-credit": mbArtistCreditSchema.optional(),
     releases: z.array(mbRecordingSearchReleaseSchema).optional(),
 })
 
@@ -132,10 +137,15 @@ export const mbRecordingSearchResponseSchema = z.object({
 })
 
 export const mbReleaseGroupSearchResponseSchema = z.object({
+    count: z.number().optional(),
     "release-groups": z.array(z.object({
         id: z.string(),
         title: z.string().optional(),
         score: z.number().optional(),
+        "primary-type": z.string().nullable().optional(),
+        "secondary-types": z.array(z.string()).nullable().optional(),
+        "first-release-date": z.string().optional(),
+        "artist-credit": mbArtistCreditSchema.optional(),
     })).optional(),
 })
 
@@ -150,7 +160,7 @@ export const mbTrackSchema = z.object({
         title: z.string().optional(),
         length: z.number().nullable().optional(),
     }).optional(),
-    "artist-credit": z.array(z.object({ name: z.string() })).optional(),
+    "artist-credit": mbArtistCreditSchema.optional(),
 })
 
 export const mbMediumSchema = z.object({
@@ -163,7 +173,7 @@ export const mbReleaseDetailSchema = z.object({
     title: z.string(),
     date: z.string().optional(),
     media: z.array(mbMediumSchema).optional(),
-    "artist-credit": z.array(z.object({ name: z.string() })).optional(),
+    "artist-credit": mbArtistCreditSchema.optional(),
     "release-group": mbReleaseGroupSchema.nullable().optional(),
 })
 
@@ -202,6 +212,10 @@ export function escapeLucene(text: string): string {
     return text.replace(/([+\-!(){}[\]^"~*?:\\/]|&&|\|\|)/g, "\\$1")
 }
 
+export function creditName(credit?: { name: string; joinphrase?: string }[]): string | null {
+    return credit?.map(c => c.name + (c.joinphrase ?? "")).join("").trim() || null
+}
+
 /** A non-2xx MusicBrainz response; `status` lets callers tell "not found" (404) from "down". */
 export class MusicBrainzHttpError extends Error {
     constructor(readonly status: number) {
@@ -211,7 +225,6 @@ export class MusicBrainzHttpError extends Error {
 
 export class MusicBrainzClient {
     readonly baseUrl = MB_BASE_URL
-    readonly timeoutMs = MB_TIMEOUT_MS
     readonly limiter = musicBrainzLimiter
     readonly releaseGroupCache = new LruCache<string, string | null>(2000)
 
@@ -224,8 +237,8 @@ export class MusicBrainzClient {
         u.searchParams.set("fmt", "json")
 
         try {
+            // Timeout, rate limit and retries come from the provider registry
             const res = await providerFetch("musicbrainz", u, {
-                timeoutMs: this.timeoutMs,
                 allow404: true,
                 allowHttpErrors: true,
             })
@@ -459,7 +472,7 @@ export class MusicBrainzClient {
             }
 
             if (bestRecording) {
-                const artistCredit = bestRecording["artist-credit"]?.map(a => a.name).join("") || cleanArtist
+                const artistCredit = creditName(bestRecording["artist-credit"]) || cleanArtist
                 const imageUrl = bestReleaseGroupId ? this.getCoverArtUrl(bestReleaseGroupId) : null
                 return {
                     status: "found",
@@ -493,6 +506,40 @@ export class MusicBrainzClient {
         if (res.status === "found" && res.imageUrl) return { status: "found", imageUrl: res.imageUrl }
         return { status: "none" }
     }
+
+    async searchReleaseGroups(q: string, page: number) {
+        const escaped = escapeLucene(q)
+        const offset = (page - 1) * MB_SEARCH_PAGE_SIZE
+        const u = new URL(`${this.baseUrl}/release-group/`)
+        u.searchParams.set("query", `(releasegroup:(${escaped}) OR artist:(${escaped})) AND NOT primarytype:single`)
+        u.searchParams.set("limit", String(MB_SEARCH_PAGE_SIZE))
+        u.searchParams.set("offset", String(offset))
+
+        const json = await this.fetchJson(u.toString())
+        const parsed = mbReleaseGroupSearchResponseSchema.parse(json)
+        const items = parsed["release-groups"] ?? []
+        return {
+            items,
+            count: parsed.count ?? items.length,
+        }
+    }
+
+    async searchRecordings(q: string, page: number) {
+        const escaped = escapeLucene(q)
+        const offset = (page - 1) * MB_SEARCH_PAGE_SIZE
+        const u = new URL(`${this.baseUrl}/recording/`)
+        u.searchParams.set("query", `recording:(${escaped}) OR artist:(${escaped})`)
+        u.searchParams.set("limit", String(MB_SEARCH_PAGE_SIZE))
+        u.searchParams.set("offset", String(offset))
+
+        const json = await this.fetchJson(u.toString())
+        const parsed = mbRecordingSearchResponseSchema.parse(json)
+        const items = parsed.recordings ?? []
+        return {
+            items,
+            count: parsed.count ?? items.length,
+        }
+    }
 }
 
 export const musicBrainzClient = new MusicBrainzClient()
@@ -507,24 +554,4 @@ export function buildMusicBrainzReleaseGroupUrl(releaseGroupId: string): string 
 
 export function buildMusicBrainzRecordingUrl(recordingId: string): string {
     return buildMusicBrainzUrl(recordingId, "recording")
-}
-
-export function buildLastFmUrl({
-    artist,
-    title,
-    subtype = "album",
-    kind,
-}: {
-    artist: string
-    title: string
-    subtype?: "album" | "track"
-    kind?: "album" | "track"
-}): string {
-    const encArtist = encodeURIComponent(artist)
-    const encTitle = encodeURIComponent(title)
-    const targetSubtype = subtype ?? kind ?? "album"
-    if (targetSubtype === "track") {
-        return `https://www.last.fm/music/${encArtist}/_/${encTitle}`
-    }
-    return `https://www.last.fm/music/${encArtist}/${encTitle}`
 }

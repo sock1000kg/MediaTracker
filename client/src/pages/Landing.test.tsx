@@ -28,7 +28,7 @@ describe("Landing page", () => {
     const githubLink = screen.getByRole("link", { name: "GitHub" })
     expect(githubLink).toHaveAttribute("href", "https://github.com/sock1000kg/MediaTracker")
     expect(
-      screen.getByText(/Data from Open Library, Last\.fm, AniList, TMDB, RAWG and BoardGameGeek\./)
+      screen.getByText(/Data from Open Library, MusicBrainz, AniList, TMDB, RAWG and BoardGameGeek\./)
     ).toBeInTheDocument()
   })
 

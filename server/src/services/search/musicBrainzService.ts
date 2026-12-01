@@ -3,6 +3,7 @@ import {
     musicBrainzClient,
     MB_BASE_URL,
     mbReleaseDetailSchema,
+    creditName,
 } from "./musicBrainzClient.js"
 
 export { MB_BASE_URL }
@@ -18,7 +19,7 @@ export type MusicBrainzTrack = {
         title: string
         length?: number | null
     }
-    "artist-credit"?: Array<{ name: string }>
+    "artist-credit"?: Array<{ name: string; joinphrase?: string }>
 }
 
 export type MusicBrainzMedium = {
@@ -31,7 +32,7 @@ export type MusicBrainzRelease = {
     title: string
     date?: string
     media?: MusicBrainzMedium[]
-    "artist-credit"?: Array<{ name: string }>
+    "artist-credit"?: Array<{ name: string; joinphrase?: string }>
     "release-group"?: {
         id: string
         title?: string
@@ -102,7 +103,7 @@ export class MusicBrainzService {
     }
 
     mapReleaseTracks(release: MusicBrainzRelease, artistFallback: string): SearchResult[] {
-        const albumArtist = release["artist-credit"]?.[0]?.name || artistFallback
+        const albumArtist = creditName(release["artist-credit"]) || artistFallback
         const albumYear = release.date && /^\d{4}/.test(release.date) ? release.date.slice(0, 4) : null
         const results: SearchResult[] = []
 
@@ -115,7 +116,7 @@ export class MusicBrainzService {
                 const trackNumber = t.position ?? trackCounter
                 trackCounter++
 
-                const trackArtist = t["artist-credit"]?.[0]?.name || albumArtist
+                const trackArtist = creditName(t["artist-credit"]) || albumArtist
                 const trackMbid = t.recording?.id || t.id
                 const sourceId = trackMbid || `musicbrainz:${release.id}#${trackNumber}`
                 const durationMs = t.length ?? t.recording?.length ?? null

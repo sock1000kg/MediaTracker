@@ -12,7 +12,7 @@ A self-hostable media journal: books, music, anime, manga, movies, TV, video gam
 - **One log for everything:** status, a 0–100 rating and notes for any media type, including your own custom types.
 - **Search built in:**
   - Books ([Open Library](https://openlibrary.org)), with author, subject, language, year and sort filters
-  - Music ([Last.fm](https://www.last.fm/api)): albums and tracks, with tags saved as categories
+  - Music ([MusicBrainz](https://musicbrainz.org/doc/MusicBrainz_API)): albums and tracks, with MusicBrainz genres saved as categories and covers from the Cover Art Archive
   - Anime and manga ([AniList](https://anilist.co))
   - Movies ([TMDB](https://www.themoviedb.org/documentation/api))
   - Games ([RAWG](https://rawg.io/apidocs)): video games and board games ([BoardGameGeek](https://boardgamegeek.com))
@@ -60,7 +60,7 @@ docker compose --env-file server/.env -f docker-compose.yml -f docker-compose.de
 
 On start, the backend runs the database migrations and seeds the system and demo users. Registering a new account needs the `REGISTER_KEY` from your `.env`.
 
-Searching music, movies, video games, and board games needs your own free API keys or tokens: Last.fm, TMDB, RAWG, and BoardGameGeek (application token from [boardgamegeek.com/applications](https://boardgamegeek.com/applications)). These are per-user keys configured in the app under **Settings → API Keys**. Books and anime/manga need no key.
+Searching movies, video games, and board games needs your own free API keys or tokens: TMDB, RAWG, and BoardGameGeek (application token from [boardgamegeek.com/applications](https://boardgamegeek.com/applications)). These are per-user keys configured in the app under **Settings → API Keys**. Books and anime/manga need no key. Music search needs no key.
 
 See **[docs/setup.md](docs/setup.md)** for running tests, production builds and running without Docker.
 
@@ -106,7 +106,7 @@ See **[docs/setup.md](docs/setup.md)** for running tests, production builds and 
 
 ## Acknowledgements
 
-Search data comes from Open Library, Last.fm, AniList, RAWG, TMDB, BoardGameGeek, and MusicBrainz / Cover Art Archive. This product uses the TMDB API but is not endorsed or certified by TMDB.
+Search data comes from Open Library, AniList, RAWG, TMDB, BoardGameGeek, and MusicBrainz / Cover Art Archive. This product uses the TMDB API but is not endorsed or certified by TMDB.
 
 ## License
 

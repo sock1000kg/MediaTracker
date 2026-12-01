@@ -5,6 +5,7 @@ import { movieMetaParts } from "@/lib/movieFormat"
 import { gameMetaParts } from "@/lib/gameFormat"
 import { boardGameMetaParts } from "@/lib/boardGameFormat"
 import { formatTvSeasonUrl, formatTvShowUrl, tvMetaParts } from "@/lib/tvFormat"
+import { buildMusicBrainzRecordingUrl, buildMusicBrainzReleaseGroupUrl } from "@/lib/musicFormat"
 import { capitalise, coverTokenFromKey, type CoverAspect } from "@/lib/mediaView"
 
 export type ResultKind = "book" | "music" | "anime" | "manga" | "movie" | "game" | "tv" | "boardgame"
@@ -59,8 +60,7 @@ export function resultProviderLabel(kind: ResultKind, source?: string): string {
       if (source === "google_books") return "View on Google Books"
       return "View source"
     case "music":
-      if (source === "musicbrainz") return "View on MusicBrainz"
-      return "View on Last.fm"
+      return "View on MusicBrainz"
     case "anime":
     case "manga":
       if (source === "mal") return "View on MyAnimeList"
@@ -113,21 +113,16 @@ export function resultUrl(r: SearchResult): string | null {
   }
   const src = "source" in r ? (r.source as string | undefined) : undefined
   if (r.mediaType === "music" || src === "lastfm" || src === "musicbrainz") {
+    if (r.subtype === "track") {
+      const mbRec = (details.mbRecordingId as string | undefined)
+        ?? (src === "musicbrainz" ? r.sourceId : undefined)
+        ?? r.externalIds?.find(e => e.provider === "musicbrainz")?.id
+      if (mbRec) return buildMusicBrainzRecordingUrl(mbRec)
+      return null
+    }
     const mbRg = r.externalIds?.find(e => e.provider === "musicbrainz")?.id ?? (details.mbReleaseGroupId as string | undefined)
-    if (mbRg && r.subtype !== "track") {
-      return `https://musicbrainz.org/release-group/${encodeURIComponent(mbRg)}`
-    }
-    const mbRec = details.mbRecordingId as string | undefined
-    if (mbRec) {
-      return `https://musicbrainz.org/recording/${encodeURIComponent(mbRec)}`
-    }
-    if (r.creator && r.title) {
-      const isTrack = r.subtype === "track"
-      const encArtist = encodeURIComponent(r.creator)
-      const encTitle = encodeURIComponent(r.title)
-      return isTrack
-        ? `https://www.last.fm/music/${encArtist}/_/${encTitle}`
-        : `https://www.last.fm/music/${encArtist}/${encTitle}`
+    if (mbRg) {
+      return buildMusicBrainzReleaseGroupUrl(mbRg)
     }
   }
   return null

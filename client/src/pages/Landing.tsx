@@ -111,7 +111,7 @@ export default function Landing() {
             GitHub
           </a>
         </p>
-        <p>Data from Open Library, Last.fm, AniList, TMDB, RAWG and BoardGameGeek.</p>
+        <p>Data from Open Library, MusicBrainz, AniList, TMDB, RAWG and BoardGameGeek.</p>
       </footer>
     </div>
   )

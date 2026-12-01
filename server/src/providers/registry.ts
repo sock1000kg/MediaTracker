@@ -4,7 +4,6 @@ import {
     RateLimiter,
     musicBrainzLimiter,
     openLibraryLimiter,
-    lastFmLimiter,
     anilistLimiter,
     tmdbLimiter,
     rawgLimiter,
@@ -43,7 +42,6 @@ export type ProviderName =
     | "musicbrainz"
     | "coverartarchive"
     | "openlibrary"
-    | "lastfm"
     | "anilist"
     | "tmdb"
     | "rawg"
@@ -56,7 +54,7 @@ export const PROVIDER_REGISTRY: Record<ProviderName, ProviderEntry> = {
         host: "musicbrainz.org",
         limiter: musicBrainzLimiter,
         batchSize: 25,
-        timeoutMs: 8000,
+        timeoutMs: 10000,
         retryPolicy: { retries: 1, onStatus: [429, 503] },
         auth: null,
         keyService: null,
@@ -91,20 +89,6 @@ export const PROVIDER_REGISTRY: Record<ProviderName, ProviderEntry> = {
         missingKeyMessage: null,
         storageRule: "stored",
         rateDisplay: "≈2/s",
-    },
-    lastfm: {
-        name: "lastfm",
-        displayName: "Last.fm",
-        host: "ws.audioscrobbler.com",
-        limiter: lastFmLimiter,
-        batchSize: null,
-        timeoutMs: 8000,
-        retryPolicy: { retries: 1, onStatus: [429, 503] },
-        auth: { scheme: "query", param: "api_key" },
-        keyService: "lastfm",
-        missingKeyMessage: "Missing Music API Key",
-        storageRule: "never",
-        rateDisplay: "4/s",
     },
     anilist: {
         name: "anilist",

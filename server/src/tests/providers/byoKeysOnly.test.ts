@@ -3,25 +3,23 @@ import { getProviderEntry, ProviderName } from "@/providers/registry.js"
 import { prisma } from "@/tests/jest.setup.js"
 
 describe("BYO keys only - no env fallback (P1, T1)", () => {
-    const keyedProviders: ProviderName[] = ["tmdb", "rawg", "lastfm", "bgg"]
+    const keyedProviders: ProviderName[] = ["tmdb", "rawg", "bgg"]
     const dummyUserId = "00000000-0000-0000-0000-000000000000"
 
     beforeEach(() => {
         // Temporarily set server env vars for all keyed providers
         process.env.TMDB_API_KEY = "env-tmdb-secret"
         process.env.RAWG_API_KEY = "env-rawg-secret"
-        process.env.LASTFM_API_KEY = "env-lastfm-secret"
         process.env.BGG_PASSWORD = "env-bgg-secret"
     })
 
     afterEach(() => {
         delete process.env.TMDB_API_KEY
         delete process.env.RAWG_API_KEY
-        delete process.env.LASTFM_API_KEY
         delete process.env.BGG_PASSWORD
     })
 
-    test("registry marks all 4 providers as requiring BYO key with keyService", () => {
+    test("registry marks all 3 providers as requiring BYO key with keyService", () => {
         for (const p of keyedProviders) {
             const entry = getProviderEntry(p)
             expect(entry.keyService).toBeTruthy()

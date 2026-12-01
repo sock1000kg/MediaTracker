@@ -1,7 +1,7 @@
 import prisma from "@/prismaClient.js"
 import { DbClient } from "@/db.js"
 import { Prisma } from "@/generated/prisma/client.js"
-import { musicBrainzClient, extractReleaseGroupGenres } from "./search/musicBrainzClient.js"
+import { musicBrainzClient, extractReleaseGroupGenres, creditName } from "./search/musicBrainzClient.js"
 import { setMediaGenres } from "./genreService.js"
 import { attachExternalIdsToMedia } from "@/repositories/mediaRepository.js"
 import { validateDetails } from "@/schemas/detailsSchemas.js"
@@ -212,7 +212,7 @@ export async function backfillMusicData(
                             failedMediaIds.add(item.id)
                             continue
                         }
-                        const artistCredit = rg["artist-credit"]?.map(a => a.name).join("") || item.creator
+                        const artistCredit = creditName(rg["artist-credit"]) || item.creator
                         let year = item.year
                         let releaseDate: Date | null = null
                         const firstReleaseDate = rg["first-release-date"]

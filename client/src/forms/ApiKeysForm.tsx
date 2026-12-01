@@ -18,7 +18,6 @@ interface ServiceConfig {
 }
 
 const SERVICES: ServiceConfig[] = [
-    { service: "lastfm", label: "Last.fm", placeholder: "Last.fm API Key. Used for music search." },
     {
         service: "tmdb",
         label: "TMDB",

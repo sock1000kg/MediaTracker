@@ -65,7 +65,7 @@ a { color: var(--accent); }
       <div class="gap ok"><b>No AI or machine learning on provider data.</b> Never train, fine-tune or embed provider text (descriptions, reviews, keywords) and never feed it to a chatbot. Recommendation features may use the user's own notes, tags and ratings, and open data (Wikidata, Wikipedia, Open Library, MusicBrainz).</div>
       <div class="gap ok"><b>No redistribution.</b> No exports of provider catalogues, no public API or feed that serves their data, no dataset downloads. A user's export of their own journal is fine.</div>
       <div class="gap ok"><b>On-demand only.</b> Search when a person searches; fetch details when they log. Background jobs only fill in data for items users have already logged, never background catalogue sync.</div>
-      <div class="gap ok"><b>Bring your own key for everything that needs one.</b> One key or token identifies the app, not the person searching. Each user provides their own key for keyed providers (TMDB, RAWG, BGG, Last.fm); there is no shared server key or fallback. Keys are stored encrypted and never shown again.</div>
+      <div class="gap ok"><b>Bring your own key for everything that needs one.</b> One key or token identifies the app, not the person searching. Each user provides their own key for keyed providers (TMDB, RAWG, BGG); there is no shared server key or fallback. Keys are stored encrypted and never shown again.</div>
     </div>
   </section>
 
@@ -83,14 +83,13 @@ a { color: var(--accent); }
     </article>
 
     <article class="type">
-      <header><h3>Music</h3><span class="tag">Last.fm (user key) + MusicBrainz + Cover Art Archive</span></header>
+      <header><h3>Music</h3><span class="tag">MusicBrainz + Cover Art Archive (no key)</span></header>
       <dl>
-        <dt>Terms</dt><dd><a href="https://www.last.fm/api/tos">Last.fm Terms</a> · <a href="https://musicbrainz.org/doc/MusicBrainz_API">MusicBrainz API</a> · <a href="https://coverartarchive.org">Cover Art Archive</a></dd>
-        <dt>Search</dt><dd>Last.fm album and track search with per-user API key for ranking. Covers on the results page are fetched by sending release IDs to MusicBrainz in batches (up to 25 per request) and turned into Cover Art Archive links.</dd>
-        <dt>Stored on log</dt><dd><b>MusicBrainz</b> is the primary stored source: release-group title, artist credit, first release year, primary and secondary types, up to 5 genres by vote, and a Cover Art Archive URL. Tracks store recording title, artist, length, and parent release group. Last.fm data is never stored, keeping its 100 MB storage cap out of play. If MusicBrainz can't resolve a pick when you log it, the row is saved with the Last.fm id and the title and artist you picked, and nothing else from Last.fm (no tags, no genres); the backfill and Refresh convert it to MusicBrainz later. Last.fm and MusicBrainz links are built dynamically from ids.</dd>
-        <dt>Rules &amp; Don'ts</dt><dd>MusicBrainz strict 1 req/s rate limit. Last.fm images are excluded from its licence and never used. Covers come from the Cover Art Archive. Core MusicBrainz data is CC0; curated genres are CC BY-NC-SA.</dd>
-        <dt>Attribution</dt><dd>Credit Last.fm and link back to its pages. Credit Cover Art Archive on Music search. Credit MusicBrainz for tracklists and curated genres.</dd>
-        <dt>Termination</dt><dd>On termination, delete Last.fm data.</dd>
+        <dt>Terms</dt><dd><a href="https://musicbrainz.org/doc/MusicBrainz_API">MusicBrainz API</a> · <a href="https://coverartarchive.org">Cover Art Archive</a></dd>
+        <dt>Search</dt><dd>MusicBrainz release-group (albums) and recording (tracks) search, 1 req/s shared. Covers on the results page are Cover Art Archive release-group images.</dd>
+        <dt>Stored on log</dt><dd><b>MusicBrainz</b> is the primary stored source: release-group title, artist credit, first release year, primary and secondary types, up to 5 genres by vote, and a Cover Art Archive URL. Tracks store recording title, artist, length, and parent release group. MusicBrainz links are built dynamically from ids.</dd>
+        <dt>Rules &amp; Don'ts</dt><dd>MusicBrainz strict 1 req/s rate limit. Covers come from the Cover Art Archive. Core MusicBrainz data is CC0; curated genres are CC BY-NC-SA.</dd>
+        <dt>Attribution</dt><dd>Credit MusicBrainz and the Cover Art Archive on Music search; credit MusicBrainz under tracklists.</dd>
       </dl>
     </article>
 
@@ -163,7 +162,6 @@ a { color: var(--accent); }
         <tr data-provider="tmdb"><td>TMDB</td><td><code>providerFetch</code></td><td class="num">4/s</td><td><code>refresh-after-days: 180</code></td><td>Yes</td><td>Retry-After, pauses limiter, retries once</td></tr>
         <tr data-provider="rawg"><td>RAWG</td><td><code>providerFetch</code></td><td class="num">2/s</td><td><code>stored</code></td><td>Yes</td><td>Retry-After, pauses limiter, retries once</td></tr>
         <tr data-provider="bgg"><td>BoardGameGeek</td><td><code>providerFetch</code></td><td class="num">1/s</td><td><code>as-received</code></td><td>Yes</td><td>Retry-After, pauses limiter, retries once</td></tr>
-        <tr data-provider="lastfm"><td>Last.fm</td><td><code>providerFetch</code></td><td class="num">4/s</td><td><code>never</code></td><td>Yes</td><td>Retry-After, pauses limiter, retries once</td></tr>
       </tbody>
     </table></div>
   </section>
