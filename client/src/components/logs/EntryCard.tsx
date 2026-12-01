@@ -267,6 +267,7 @@ export function EntryCard({
             type="button"
             variant="ghost"
             size="sm"
+            className="-my-1.5 shrink-0"
             aria-label={`Edit entry ${dates}`}
             onClick={onEdit}
           >
@@ -279,26 +280,27 @@ export function EntryCard({
 
   return (
     <li className="min-w-0 space-y-2 py-1" aria-label={heading ? `Entry ${heading}` : `Entry ${dates}`}>
-      {/* 1. Date line */}
-      <div className="flex flex-wrap items-center gap-2">
-        <p className="text-xs uppercase tracking-wider text-muted-foreground">{dates}</p>
-        {progress && <span className="text-xs text-muted-foreground">· {progress}</span>}
-        {changed && <span className="rounded ring-1 ring-border px-1.5 py-0.5 text-xs text-muted-foreground">Unsaved</span>}
-      </div>
-
-      {/* 2. Name with Edit button */}
+      {/* 1. Date line, with Edit at its right */}
       <div className="flex items-center justify-between gap-2">
-        <h4 className="font-display text-[20px] font-semibold [overflow-wrap:anywhere]">{heading}</h4>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <p className="text-xs uppercase tracking-wider text-muted-foreground">{dates}</p>
+          {progress && <span className="text-xs text-muted-foreground">· {progress}</span>}
+          {changed && <span className="rounded ring-1 ring-border px-1.5 py-0.5 text-xs text-muted-foreground">Unsaved</span>}
+        </div>
         <Button
           type="button"
           variant="ghost"
           size="sm"
+          className="-my-1.5 shrink-0"
           aria-label={`Edit entry ${heading ?? dates}`}
           onClick={onEdit}
         >
           Edit
         </Button>
       </div>
+
+      {/* 2. Name */}
+      {heading && <h4 className="font-display text-[20px] font-semibold [overflow-wrap:anywhere]">{heading}</h4>}
 
       {/* 3. Chips */}
       {chips.length > 0 && (

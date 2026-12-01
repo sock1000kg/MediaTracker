@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useState, useSyncExternalStore } from "react"
+import { useCallback, useState, useSyncExternalStore } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { X } from "lucide-react"
 import type { EntriesChange, EntryInput, Log, LogStatus } from "@/types/mainTypes"
@@ -407,32 +407,26 @@ function JournalBook({ open, onOpenChange, media, log, initialEntry, onSave }: L
             </Button>
           </div>
         ) : (
-          <ul className="space-y-0">
-            {cards.map((c, i) => (
-              <Fragment key={c.key}>
-                {i > 0 && (
-                  <div aria-hidden="true" className="my-[22px] text-center text-sm tracking-widest text-muted-foreground select-none">
-                    · · ·
-                  </div>
-                )}
-                <EntryCard
-                  card={c}
-                  media={media}
-                  expanded={Boolean(expanded[c.key])}
-                  onToggleExpanded={() => setExpanded((prev) => ({ ...prev, [c.key]: !prev[c.key] }))}
-                  onChange={(draft) => patchCard(c.key, (x) => ({ ...x, draft }))}
-                  onEdit={() => patchCard(c.key, (x) => ({ ...x, editing: true }))}
-                  onDone={() => patchCard(c.key, (x) => ({ ...x, editing: false }))}
-                  onDiscard={() => patchCard(c.key, (x) => ({ ...x, editing: false, draft: cardsFromEntries([x.saved!])[0].draft }))}
-                  onDelete={() =>
-                    c.isNew
-                      ? setCards((prev) => prev.filter((x) => x.key !== c.key))
-                      : patchCard(c.key, (x) => ({ ...x, deleted: true, editing: false }))
-                  }
-                  onUndo={() => patchCard(c.key, (x) => ({ ...x, deleted: false }))}
-                  canDelete={isEdit}
-                />
-              </Fragment>
+          <ul className="[&>li+li]:mt-5 [&>li+li]:border-t [&>li+li]:border-dashed [&>li+li]:border-muted-foreground/20 [&>li+li]:pt-5">
+            {cards.map((c) => (
+              <EntryCard
+                key={c.key}
+                card={c}
+                media={media}
+                expanded={Boolean(expanded[c.key])}
+                onToggleExpanded={() => setExpanded((prev) => ({ ...prev, [c.key]: !prev[c.key] }))}
+                onChange={(draft) => patchCard(c.key, (x) => ({ ...x, draft }))}
+                onEdit={() => patchCard(c.key, (x) => ({ ...x, editing: true }))}
+                onDone={() => patchCard(c.key, (x) => ({ ...x, editing: false }))}
+                onDiscard={() => patchCard(c.key, (x) => ({ ...x, editing: false, draft: cardsFromEntries([x.saved!])[0].draft }))}
+                onDelete={() =>
+                  c.isNew
+                    ? setCards((prev) => prev.filter((x) => x.key !== c.key))
+                    : patchCard(c.key, (x) => ({ ...x, deleted: true, editing: false }))
+                }
+                onUndo={() => patchCard(c.key, (x) => ({ ...x, deleted: false }))}
+                canDelete={isEdit}
+              />
             ))}
           </ul>
         )}
