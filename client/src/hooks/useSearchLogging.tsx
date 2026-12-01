@@ -9,6 +9,7 @@ import { fetchMediasQueryOptions } from "@/queryOptions/fetchMediasQueryOptions"
 import { findLogForResult } from "@/lib/utils"
 import type { Log } from "@/types/mainTypes"
 import type { MediaResult } from "@/types/search"
+import { fetchTagsQueryOptions } from "@/queryOptions/fetchTagsQueryOptions"
 
 /**
  * Logging from a search result: opens the log dialog for a result (editing its log when one exists),
@@ -25,7 +26,7 @@ export function useSearchLogging<T extends MediaResult>(logs: Log[], extraInvali
   const refresh = () => {
     queryClient.refetchQueries({ queryKey: fetchLogsQueryOptions().queryKey })
     queryClient.refetchQueries({ queryKey: fetchMediasQueryOptions().queryKey })
-    queryClient.invalidateQueries({ queryKey: ["tags"] })
+    queryClient.invalidateQueries({ queryKey: fetchTagsQueryOptions().queryKey })
     for (const key of extraInvalidate) queryClient.invalidateQueries({ queryKey: key })
   }
 

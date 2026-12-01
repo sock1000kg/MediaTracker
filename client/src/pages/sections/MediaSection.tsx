@@ -33,6 +33,8 @@ import { LogJournalDialog, type JournalSave } from "@/components/logs/LogJournal
 import { AVAILABLE_SORT_FIELDS_MEDIAS, type SortCriterion, type SortField } from "@/types/sort"
 import { useDataFilter } from "@/hooks/useDataFilter"
 import { DataControls } from "@/components/ui/DataControls"
+import { fetchTagsQueryOptions } from "@/queryOptions/fetchTagsQueryOptions"
+import { lettersBaseKey } from "@/queryOptions/letterQueryOptions"
 
 //Helper function for the filters hook
 const getMediaSortValue = (media: Media, field: SortField) => {
@@ -190,7 +192,7 @@ export default function MediasSection() {
       queryClient.refetchQueries({queryKey: fetchMediasQueryOptions().queryKey})
       queryClient.refetchQueries({queryKey: fetchLogsQueryOptions().queryKey})
       // A deleted item takes its log, and the log its letters
-      queryClient.invalidateQueries({queryKey: ["letters"]})
+      queryClient.invalidateQueries({ queryKey: lettersBaseKey })
     }
   })
   
@@ -207,7 +209,7 @@ export default function MediasSection() {
       createLog({ ...save.log, media }, save.entry ?? null),
     onSuccess: () => {
       queryClient.refetchQueries({ queryKey: fetchLogsQueryOptions().queryKey })
-      queryClient.invalidateQueries({ queryKey: ["tags"] })
+      queryClient.invalidateQueries({ queryKey: fetchTagsQueryOptions().queryKey })
     },
   })
   
@@ -215,7 +217,7 @@ export default function MediasSection() {
     mutationFn: ({ log, save }: { log: Log; save: JournalSave }) => editLog({ id: log.id, ...save.log }, save.entries),
     onSuccess: () => {
       queryClient.refetchQueries({ queryKey: fetchLogsQueryOptions().queryKey })
-      queryClient.invalidateQueries({ queryKey: ["tags"] })
+      queryClient.invalidateQueries({ queryKey: fetchTagsQueryOptions().queryKey })
     },
   })
   

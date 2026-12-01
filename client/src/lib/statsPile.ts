@@ -7,6 +7,10 @@ export const PILE_WIDTH = 480
 export const PILE_HEIGHT = 200
 export const PILE_GROUND = 10
 export const PILE_MAX = 150
+/** Total object area every pile aims for, in SVG units: piles mostly peak at 60-80% of the height. */
+const PILE_AREA = 30_000
+/** Space kept above the highest resting object when the view zooms out to fit it. */
+const PILE_HEADROOM = 16
 
 const GROUND_TOP = PILE_HEIGHT - PILE_GROUND
 const STEP_MS = 1000 / 60
@@ -123,14 +127,20 @@ export function pileBodies(logs: readonly Log[], limit = PILE_MAX): PileBody[] {
 
   if (ordered.length === 0) return []
 
-  // Total object area stays about the same however many are drawn
-  const n = ordered.length
-  const s = Math.max(0.2, Math.min(1.35, Math.sqrt(55 / n)))
-
-  return ordered.map((log) => {
+  const drafts = ordered.map((log) => {
     const random = seeded(hash(log.id))
     const shape = SHAPES[(log.media.mediaType?.name ?? "").toLowerCase()] ?? "book"
-    const baseSize = sizeOf(shape, log, random)
+    return { log, random, shape, baseSize: sizeOf(shape, log, random) }
+  })
+
+  // Every pile covers about the same area, whatever its count and shapes: small discs scale up
+  // more than wide book slabs. A record's area is its drawn circle, not its bounding square.
+  const baseArea = drafts.reduce((sum, d) => sum + d.baseSize.width * d.baseSize.height * (d.shape === "record" ? Math.PI / 4 : 1), 0)
+  // Capped so the widest object stays within a quarter of the drawing (a few books don't become planks)
+  const widest = Math.max(...drafts.map((d) => d.baseSize.width))
+  const s = Math.max(0.2, Math.min((PILE_WIDTH / 4) / widest, Math.sqrt(PILE_AREA / baseArea)))
+
+  return drafts.map(({ log, random, shape, baseSize }) => {
     const width = baseSize.width * s
     const height = baseSize.height * s
     const spawnAngle = (random() * 2 - 1) * MAX_SPAWN_ANGLE
@@ -201,6 +211,27 @@ export function createPileWorld(Matter: Matter, bodies: readonly PileBody[]): Pi
       return steps >= MAX_STEPS || allAsleep()
     },
   }
+}
+
+/** Top edge of a body at this angle (SVG y grows downward). */
+export function bodyTop(body: Pick<PileBody, "shape" | "width" | "height">, y: number, angle: number): number {
+  if (body.shape === "record") return y - body.width / 2
+  return y - (Math.abs(Math.sin(angle)) * body.width + Math.abs(Math.cos(angle)) * body.height) / 2
+}
+
+/**
+ * The view's top edge that fits a pile peaking at `peak`: 0 while the pile stays below the
+ * headroom line, negative (zoomed out) once it climbs higher.
+ */
+export function fitTop(peak: number): number {
+  return Math.min(0, peak - PILE_HEADROOM)
+}
+
+/** The viewBox for a view whose top edge is `top`: the ground stays at the bottom, centred, same aspect. */
+export function pileViewBox(top: number): { x: number; y: number; width: number; height: number } {
+  const height = PILE_HEIGHT - top
+  const width = (PILE_WIDTH * height) / PILE_HEIGHT
+  return { x: (PILE_WIDTH - width) / 2, y: top, width, height }
 }
 
 /** Run the world to rest and return each body's final position (reduced motion and tests). */

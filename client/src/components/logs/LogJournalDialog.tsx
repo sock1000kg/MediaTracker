@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useState, useSyncExternalStore } from "react"
+import { useCallback, useState, useSyncExternalStore } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { X } from "lucide-react"
 import type { EntriesChange, EntryInput, Log, LogStatus } from "@/types/mainTypes"
@@ -15,7 +15,7 @@ import { AddToCollectionDialog } from "@/components/collections/AddToCollectionD
 import { EntryCard, type EntryMediaInfo } from "@/components/logs/EntryCard"
 import { WriteLetterDialog } from "@/components/letters/WriteLetterDialog"
 import { RelogPrompt } from "@/components/letters/RelogPrompt"
-import { lettersQueryOptions } from "@/queryOptions/letterQueryOptions"
+import { lettersBaseKey, lettersQueryOptions } from "@/queryOptions/letterQueryOptions"
 import type { Letter } from "@/types/letters"
 import { aspectForMedia } from "@/lib/mediaView"
 import { cleanEntry, hasEntryContent } from "@/lib/logStatus"
@@ -158,7 +158,7 @@ function JournalBook({ open, onOpenChange, media, log, initialEntry, onSave }: L
   /** After a save that added an entry: was a letter waiting for exactly that? */
   const lookForRelogLetter = async (logId: string) => {
     try {
-      await queryClient.invalidateQueries({ queryKey: ["letters"] })
+      await queryClient.invalidateQueries({ queryKey: lettersBaseKey })
       const letters = await queryClient.fetchQuery({ ...lettersQueryOptions(), staleTime: 0 })
       const waiting = Array.isArray(letters)
         ? letters.find((l) => l.logId === logId && l.opensOnRelog && l.state === "ready")
@@ -187,7 +187,7 @@ function JournalBook({ open, onOpenChange, media, log, initialEntry, onSave }: L
           await onSave({ log: changed, ...(entries ? { entries } : {}) })
           // The page that saved refetches the logs; the letters are refreshed here
           if (entries?.create?.length) void lookForRelogLetter(log.id)
-          else void queryClient.invalidateQueries({ queryKey: ["letters"] })
+          else void queryClient.invalidateQueries({ queryKey: lettersBaseKey })
         }
       } else {
         const first = cards[0]?.draft
@@ -258,7 +258,7 @@ function JournalBook({ open, onOpenChange, media, log, initialEntry, onSave }: L
                 value={rating}
                 onChange={(e) => setRating(e.target.value)}
                 placeholder="–"
-                className="journal-rating-input font-display text-[44px] leading-none text-primary text-right w-[3.5ch] bg-transparent outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-xs placeholder:text-muted-foreground/60 transition-colors"
+                className="journal-rating-input font-display text-[44px] leading-none text-primary text-right w-[3.5ch] bg-transparent outline-none placeholder:text-muted-foreground/60 transition-colors"
               />
               <span className="font-display text-base text-muted-foreground">/ 100</span>
             </div>
@@ -309,7 +309,7 @@ function JournalBook({ open, onOpenChange, media, log, initialEntry, onSave }: L
           onChange={(e) => setNotes(e.target.value)}
           maxLength={limits.notes.maxLength}
           rows={5}
-          className="mt-1 block w-full min-w-0 border-0 border-none bg-transparent font-display text-base leading-[1.7] min-h-32 flex-1 resize-none overflow-y-auto [field-sizing:content] [overflow-wrap:anywhere] outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-xs placeholder:text-muted-foreground/60"
+          className="mt-1 block w-full min-w-0 border-0 border-none bg-transparent font-display text-base leading-[1.7] min-h-32 flex-1 resize-none overflow-y-auto [field-sizing:content] [overflow-wrap:anywhere] outline-none placeholder:text-muted-foreground/60"
           placeholder="Write your thoughts..."
         />
         <div className="mt-1 text-right text-xs text-muted-foreground">{noteCount}/{limits.notes.maxLength}</div>
@@ -407,32 +407,26 @@ function JournalBook({ open, onOpenChange, media, log, initialEntry, onSave }: L
             </Button>
           </div>
         ) : (
-          <ul className="space-y-0">
-            {cards.map((c, i) => (
-              <Fragment key={c.key}>
-                {i > 0 && (
-                  <div aria-hidden="true" className="my-[22px] text-center text-sm tracking-widest text-muted-foreground select-none">
-                    · · ·
-                  </div>
-                )}
-                <EntryCard
-                  card={c}
-                  media={media}
-                  expanded={Boolean(expanded[c.key])}
-                  onToggleExpanded={() => setExpanded((prev) => ({ ...prev, [c.key]: !prev[c.key] }))}
-                  onChange={(draft) => patchCard(c.key, (x) => ({ ...x, draft }))}
-                  onEdit={() => patchCard(c.key, (x) => ({ ...x, editing: true }))}
-                  onDone={() => patchCard(c.key, (x) => ({ ...x, editing: false }))}
-                  onDiscard={() => patchCard(c.key, (x) => ({ ...x, editing: false, draft: cardsFromEntries([x.saved!])[0].draft }))}
-                  onDelete={() =>
-                    c.isNew
-                      ? setCards((prev) => prev.filter((x) => x.key !== c.key))
-                      : patchCard(c.key, (x) => ({ ...x, deleted: true, editing: false }))
-                  }
-                  onUndo={() => patchCard(c.key, (x) => ({ ...x, deleted: false }))}
-                  canDelete={isEdit}
-                />
-              </Fragment>
+          <ul className="[&>li+li]:mt-5 [&>li+li]:border-t [&>li+li]:border-dashed [&>li+li]:border-muted-foreground/20 [&>li+li]:pt-5">
+            {cards.map((c) => (
+              <EntryCard
+                key={c.key}
+                card={c}
+                media={media}
+                expanded={Boolean(expanded[c.key])}
+                onToggleExpanded={() => setExpanded((prev) => ({ ...prev, [c.key]: !prev[c.key] }))}
+                onChange={(draft) => patchCard(c.key, (x) => ({ ...x, draft }))}
+                onEdit={() => patchCard(c.key, (x) => ({ ...x, editing: true }))}
+                onDone={() => patchCard(c.key, (x) => ({ ...x, editing: false }))}
+                onDiscard={() => patchCard(c.key, (x) => ({ ...x, editing: false, draft: cardsFromEntries([x.saved!])[0].draft }))}
+                onDelete={() =>
+                  c.isNew
+                    ? setCards((prev) => prev.filter((x) => x.key !== c.key))
+                    : patchCard(c.key, (x) => ({ ...x, deleted: true, editing: false }))
+                }
+                onUndo={() => patchCard(c.key, (x) => ({ ...x, deleted: false }))}
+                canDelete={isEdit}
+              />
             ))}
           </ul>
         )}

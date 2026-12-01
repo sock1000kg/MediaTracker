@@ -1,14 +1,13 @@
 import { startGoodreadsImport, startMalImport, startLetterboxdImport, ImportAlreadyRunningError } from "@/api/imports"
-import { fetchJob, fetchJobs } from "@/api/jobs"
 import { fetchApiKeysQueryOptions } from "@/queryOptions/fetchApiKeysQueryOptions"
 import { ApiError } from "@/api/clientWrapper"
 import { Button } from "@/components/ui/button"
 import { importAnnouncement, importStatusLabel, INITIAL_ANNOUNCED, type AnnouncedState, isRunning, isTerminal } from "@/lib/jobs"
 import { fetchLogsQueryOptions } from "@/queryOptions/fetchLogsQueryOptions"
 import type { ImportResult } from "@/types/imports"
-import type { JobInfo } from "@/types/jobs"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useEffect, useRef, useState } from "react"
+import { fetchJobQueryOptions, fetchLatestJobQueryOptions } from "@/queryOptions/jobQueryOptions"
 
 interface ImportCardProps {
     title: string
@@ -41,8 +40,7 @@ function ImportCard({
 
     // Resume: if the newest import job is still running, attach to it. Old finished summaries aren't shown.
     const latestQuery = useQuery({
-        queryKey: ["jobs", jobName, "latest"],
-        queryFn: () => fetchJobs(jobName, 1),
+        ...fetchLatestJobQueryOptions(jobName),
         staleTime: 0,
         gcTime: 0,
     })
@@ -53,10 +51,8 @@ function ImportCard({
         if (newest && isRunning(newest.status)) setJobId(newest.id)
     }, [latestQuery.data])
 
-    const jobQuery = useQuery<JobInfo, Error>({
-        queryKey: ["job", jobId],
-        queryFn: () => fetchJob(jobId!),
-        enabled: !!jobId,
+    const jobQuery = useQuery({
+        ...fetchJobQueryOptions(jobId),
         retry: (count, err) => !(err instanceof ApiError && err.status === 404) && count < 3,
         refetchInterval: (q) => (isTerminal(q.state.data?.status) ? false : 1000),
     })

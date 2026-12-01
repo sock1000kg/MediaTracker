@@ -2,12 +2,12 @@ import { useState, useRef, useEffect, useId } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { X } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { fetchTags } from "@/api/tags"
 import {
   normalizeTagName,
   tagKey,
 } from "@/lib/tagHelpers"
 import { useLimits } from "@/hooks/useLimits"
+import { fetchTagsQueryOptions } from "@/queryOptions/fetchTagsQueryOptions"
 
 interface TagInputProps {
   value: string[]
@@ -42,8 +42,7 @@ export function TagInput({
   const containerRef = useRef<HTMLDivElement>(null)
 
   const { data: allTags = [] } = useQuery({
-    queryKey: ["tags"],
-    queryFn: fetchTags,
+    ...fetchTagsQueryOptions(),
   })
 
   // Current tag keys in log
@@ -195,7 +194,7 @@ export function TagInput({
       <div
         className={cn(
           variant === "underlined"
-            ? "journal-field flex min-h-9 w-full flex-wrap items-center gap-1.5 px-0 py-1 text-sm focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 rounded-xs"
+            ? "journal-field flex min-h-9 w-full flex-wrap items-center gap-1.5 px-0 py-1 text-sm"
             : "flex min-h-10 w-full flex-wrap items-center gap-1.5 rounded-md border border-input bg-card px-2.5 py-1.5 text-sm focus-within:ring-2 focus-within:ring-ring",
           disabled && "opacity-60 cursor-not-allowed"
         )}

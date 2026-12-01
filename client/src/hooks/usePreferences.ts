@@ -19,10 +19,10 @@ export function usePreferences() {
     mutationFn: (patch: PreferencesPatch) => updatePreferences(patch),
     onMutate: async (patch) => {
       // No cached `me` yet: don't cancel the in-flight fetch, and skip the optimistic update
-      const previous = queryClient.getQueryData<UserProfile>(["me"])
+      const previous = queryClient.getQueryData<UserProfile>(fetchMeQueryOptions().queryKey)
       if (previous) {
-        await queryClient.cancelQueries({ queryKey: ["me"] })
-        queryClient.setQueryData<UserProfile>(["me"], {
+        await queryClient.cancelQueries({ queryKey: fetchMeQueryOptions().queryKey })
+        queryClient.setQueryData<UserProfile>(fetchMeQueryOptions().queryKey, {
           ...previous,
           preferences: mergePreferences(previous.preferences, patch),
         })
@@ -31,16 +31,16 @@ export function usePreferences() {
     },
     onError: (err, _patch, ctx) => {
       console.warn("Could not save preferences:", err instanceof Error ? err.message : err)
-      if (ctx?.previous) queryClient.setQueryData(["me"], ctx.previous)
+      if (ctx?.previous) queryClient.setQueryData(fetchMeQueryOptions().queryKey, ctx.previous)
     },
     onSuccess: (serverPrefs) => {
       // If `me` isn't cached yet, onSettled's invalidation loads it (with these prefs)
-      queryClient.setQueryData<UserProfile | undefined>(["me"], (old) =>
+      queryClient.setQueryData<UserProfile | undefined>(fetchMeQueryOptions().queryKey, (old) =>
         old ? { ...old, preferences: serverPrefs } : old
       )
     },
     onSettled: (_data, error, _patch, ctx) => {
-      if (error || !ctx?.previous) queryClient.invalidateQueries({ queryKey: ["me"] })
+      if (error || !ctx?.previous) queryClient.invalidateQueries({ queryKey: fetchMeQueryOptions().queryKey })
     },
   })
 

@@ -14,6 +14,18 @@ export interface MusicEnrichment {
     parentMediaId: string | null
 }
 
+/** Stores a new row under its MusicBrainz id; the Last.fm id stays on as an external id so re-logs still match it. */
+function moveToMusicBrainz(mediaData: MusicMediaData, musicBrainzId: string) {
+    const withIds = mediaData as { externalIds?: { provider: string; externalId?: string; id?: string }[] }
+    const extList = withIds.externalIds ?? []
+    if (mediaData.sourceId && !extList.some(e => e.provider === "lastfm")) {
+        extList.push({ provider: "lastfm", externalId: mediaData.sourceId })
+    }
+    withIds.externalIds = extList
+    mediaData.source = "musicbrainz"
+    mediaData.sourceId = musicBrainzId
+}
+
 /**
  * Log-time enrichment for media found through Last.fm: resolves it to MusicBrainz (album release group
  * or track recording) and the Cover Art Archive. Mutates `mediaData` for a new row and updates an
@@ -97,6 +109,8 @@ export async function enrichMusicOnLog(mediaData: MusicMediaData, parent: MusicP
                             }
                         }
 
+                        // A match moves the row to MusicBrainz, as a refresh would
+                        const recordingId = recRes.status === "found" ? recRes.recordingId : null
                         if (existingForCover) {
                             await mergeMediaDetails(existingForCover.id, updatedDetailsPatch as Record<string, Prisma.InputJsonValue | null>, prisma)
                             await prisma.media.update({
@@ -105,10 +119,12 @@ export async function enrichMusicOnLog(mediaData: MusicMediaData, parent: MusicP
                                     subtype: "track",
                                     syncedAt: now,
                                     syncCheckedAt: now,
+                                    ...(recordingId ? { provider: "musicbrainz", providerId: recordingId } : {}),
                                     ...(mediaData.imageUrl && !existingForCover.imageUrl ? { imageUrl: mediaData.imageUrl } : {}),
                                 },
                             })
                         } else {
+                            if (recordingId) moveToMusicBrainz(mediaData, recordingId)
                             mediaData.subtype = "track"
                             mediaData.syncedAt = now
                             mediaData.syncCheckedAt = now
@@ -149,6 +165,11 @@ export async function enrichMusicOnLog(mediaData: MusicMediaData, parent: MusicP
                     }
                 }
             }
+            if (!mbReleaseGroupId) {
+                // Last.fm gave no usable id: look the album up by artist + title
+                const rgRes = await musicBrainzClient.searchReleaseGroup(mediaData.creator ?? "", mediaData.title)
+                if (rgRes.status === "found") mbReleaseGroupId = rgRes.releaseGroupId
+            }
 
             if (mbReleaseGroupId) {
                 const extList = mediaExtIds.externalIds ?? []
@@ -178,6 +199,7 @@ export async function enrichMusicOnLog(mediaData: MusicMediaData, parent: MusicP
                         ;(mediaData as Record<string, unknown>).genres = mbGenres
                     }
 
+                    moveToMusicBrainz(mediaData, mbReleaseGroupId)
                     mediaData.subtype = "album"
                     mediaData.details = {
                         ...((mediaData.details as Record<string, unknown>) ?? {}),

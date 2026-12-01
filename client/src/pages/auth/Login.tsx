@@ -51,11 +51,11 @@ export default function Login() {
 
   return (
     <div className="relative flex min-h-screen flex-col items-center justify-center p-4 pt-20 sm:pt-24">
-      {/* Demo credentials card pinned top-right, or in normal flow above the login card under 640px */}
+      {/* Demo credentials card pinned top-right, or under the login card below 640px (above it, it covers the dude) */}
       {demo && (
         <aside
           aria-label="Demo credentials"
-          className="w-full max-w-sm mb-4 sm:mb-0 sm:w-auto sm:max-w-60 sm:absolute sm:top-3 sm:right-3 bg-card border border-border rounded-lg p-3 shadow-paper text-sm z-20"
+          className="order-last w-full max-w-sm mt-4 sm:order-none sm:mt-0 sm:w-auto sm:max-w-60 sm:absolute sm:top-3 sm:right-3 bg-card border border-border rounded-lg p-3 shadow-paper text-sm z-20"
         >
           <p className="font-display font-semibold mb-1">Just looking?</p>
           <div className="font-mono text-xs text-muted-foreground space-y-0.5 mb-2">
