@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
-import { fetchTags, createTag, renameTag, deleteTag } from "@/api/tags"
+import { createTag, renameTag, deleteTag } from "@/api/tags"
 import type { Tag } from "@/types/mainTypes"
 import { Button } from "@/components/ui/button"
 import {
@@ -14,14 +14,15 @@ import {
 import EmptyState from "@/components/EmptyState"
 import { normalizeTagName } from "@/lib/tagHelpers"
 import { useLimits } from "@/hooks/useLimits"
+import { fetchTagsQueryOptions } from "@/queryOptions/fetchTagsQueryOptions"
+import { fetchLogsQueryOptions } from "@/queryOptions/fetchLogsQueryOptions"
 
 export function TagsManagementForm() {
   const queryClient = useQueryClient()
   const limits = useLimits()
 
   const { data: tags = [], isLoading } = useQuery({
-    queryKey: ["tags"],
-    queryFn: fetchTags,
+    ...fetchTagsQueryOptions(),
   })
 
   // Create tag state
@@ -37,8 +38,8 @@ export function TagsManagementForm() {
   const [tagToDelete, setTagToDelete] = useState<Tag | null>(null)
 
   const invalidate = () => {
-    queryClient.invalidateQueries({ queryKey: ["tags"] })
-    queryClient.invalidateQueries({ queryKey: ["logs"] })
+    queryClient.invalidateQueries({ queryKey: fetchTagsQueryOptions().queryKey })
+    queryClient.invalidateQueries({ queryKey: fetchLogsQueryOptions().queryKey })
   }
 
   const createMutation = useMutation({

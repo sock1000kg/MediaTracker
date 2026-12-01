@@ -5,7 +5,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
-  fetchCollections,
   createCollection,
   addCollectionItem,
   removeCollectionItem,
@@ -13,6 +12,8 @@ import {
 import { normalizeCollectionName } from "@/lib/collectionHelpers"
 import { useLimits } from "@/hooks/useLimits"
 import type { Log } from "@/types/mainTypes"
+import { fetchLogsQueryOptions } from "@/queryOptions/fetchLogsQueryOptions"
+import { fetchCollectionsQueryOptions, fetchCollectionQueryOptions } from "@/queryOptions/collectionQueryOptions"
 
 interface AddToCollectionDialogProps {
   log: Log
@@ -27,8 +28,7 @@ export function AddToCollectionDialog({ log, open, onOpenChange }: AddToCollecti
   const [error, setError] = useState<string | null>(null)
 
   const { data: collections = [], isLoading } = useQuery({
-    queryKey: ["collections"],
-    queryFn: fetchCollections,
+    ...fetchCollectionsQueryOptions(),
     enabled: open,
   })
 
@@ -43,9 +43,9 @@ export function AddToCollectionDialog({ log, open, onOpenChange }: AddToCollecti
       }
     },
     onSuccess: (_, { collectionId }) => {
-      queryClient.invalidateQueries({ queryKey: ["collections"] })
-      queryClient.invalidateQueries({ queryKey: ["collection", collectionId] })
-      queryClient.invalidateQueries({ queryKey: ["logs"] })
+      queryClient.invalidateQueries({ queryKey: fetchCollectionsQueryOptions().queryKey })
+      queryClient.invalidateQueries({ queryKey: fetchCollectionQueryOptions(collectionId).queryKey })
+      queryClient.invalidateQueries({ queryKey: fetchLogsQueryOptions().queryKey })
     },
     onError: (err: unknown) => {
       setError(err instanceof Error ? err.message : "Failed to update collection")
@@ -61,9 +61,9 @@ export function AddToCollectionDialog({ log, open, onOpenChange }: AddToCollecti
     onSuccess: (created) => {
       setNewColName("")
       setError(null)
-      queryClient.invalidateQueries({ queryKey: ["collections"] })
-      queryClient.invalidateQueries({ queryKey: ["collection", created.id] })
-      queryClient.invalidateQueries({ queryKey: ["logs"] })
+      queryClient.invalidateQueries({ queryKey: fetchCollectionsQueryOptions().queryKey })
+      queryClient.invalidateQueries({ queryKey: fetchCollectionQueryOptions(created.id).queryKey })
+      queryClient.invalidateQueries({ queryKey: fetchLogsQueryOptions().queryKey })
     },
     onError: (err: unknown) => {
       setError(err instanceof Error ? err.message : "Failed to create collection")

@@ -22,8 +22,6 @@ import {
 } from "@/components/ui/alert-dialog"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import {
-  fetchCollections,
-  fetchCollection,
   createCollection,
   updateCollection,
   deleteCollection,
@@ -50,6 +48,10 @@ import type {
   DialogName,
   Log,
 } from "@/types/mainTypes"
+import { fetchTagsQueryOptions } from "@/queryOptions/fetchTagsQueryOptions"
+import { lettersBaseKey } from "@/queryOptions/letterQueryOptions"
+import { fetchLogsQueryOptions } from "@/queryOptions/fetchLogsQueryOptions"
+import { fetchCollectionsQueryOptions, fetchCollectionQueryOptions } from "@/queryOptions/collectionQueryOptions"
 
 export default function CollectionsSection() {
   const queryClient = useQueryClient()
@@ -79,8 +81,7 @@ export default function CollectionsSection() {
     data: collections = [],
     isLoading: isListLoading,
   } = useQuery({
-    queryKey: ["collections"],
-    queryFn: fetchCollections,
+    ...fetchCollectionsQueryOptions(),
   })
 
   // Query active collection detail
@@ -89,9 +90,7 @@ export default function CollectionsSection() {
     isLoading: isDetailLoading,
     error: detailError,
   } = useQuery({
-    queryKey: ["collection", selectedId],
-    queryFn: () => fetchCollection(selectedId!),
-    enabled: selectedId != null,
+    ...fetchCollectionQueryOptions(selectedId),
   })
 
   // Keep optimisticItems in sync with fetched activeCollection
@@ -121,7 +120,7 @@ export default function CollectionsSection() {
   const createMutation = useMutation({
     mutationFn: (values: CreateCollectionInput) => createCollection(values),
     onSuccess: (created) => {
-      queryClient.invalidateQueries({ queryKey: ["collections"] })
+      queryClient.invalidateQueries({ queryKey: fetchCollectionsQueryOptions().queryKey })
       setSelectedId(created.id)
     },
   })
@@ -132,8 +131,8 @@ export default function CollectionsSection() {
       return updateCollection(selectedId, values)
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["collections"] })
-      queryClient.invalidateQueries({ queryKey: ["collection", selectedId] })
+      queryClient.invalidateQueries({ queryKey: fetchCollectionsQueryOptions().queryKey })
+      queryClient.invalidateQueries({ queryKey: fetchCollectionQueryOptions(selectedId).queryKey })
     },
   })
 
@@ -145,8 +144,8 @@ export default function CollectionsSection() {
     onSuccess: () => {
       setDeleteDialogOpen(false)
       setSelectedId(null)
-      queryClient.invalidateQueries({ queryKey: ["collections"] })
-      queryClient.invalidateQueries({ queryKey: ["logs"] })
+      queryClient.invalidateQueries({ queryKey: fetchCollectionsQueryOptions().queryKey })
+      queryClient.invalidateQueries({ queryKey: fetchLogsQueryOptions().queryKey })
     },
   })
 
@@ -165,22 +164,22 @@ export default function CollectionsSection() {
       if (context?.previousItems) {
         setOptimisticItems(context.previousItems)
       }
-      queryClient.invalidateQueries({ queryKey: ["collection", selectedId] })
+      queryClient.invalidateQueries({ queryKey: fetchCollectionQueryOptions(selectedId).queryKey })
     },
     onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ["collections"] })
-      queryClient.invalidateQueries({ queryKey: ["collection", selectedId] })
+      queryClient.invalidateQueries({ queryKey: fetchCollectionsQueryOptions().queryKey })
+      queryClient.invalidateQueries({ queryKey: fetchCollectionQueryOptions(selectedId).queryKey })
     },
   })
 
   const editLogMutation = useMutation({
     mutationFn: ({ log, save }: { log: Log; save: JournalSave }) => editLog({ id: log.id, ...save.log }, save.entries),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["collection", selectedId] })
-      queryClient.invalidateQueries({ queryKey: ["collections"] })
-      queryClient.invalidateQueries({ queryKey: ["logs"] })
+      queryClient.invalidateQueries({ queryKey: fetchCollectionQueryOptions(selectedId).queryKey })
+      queryClient.invalidateQueries({ queryKey: fetchCollectionsQueryOptions().queryKey })
+      queryClient.invalidateQueries({ queryKey: fetchLogsQueryOptions().queryKey })
       queryClient.invalidateQueries({ queryKey: mediaChildrenBaseKey })
-      queryClient.invalidateQueries({ queryKey: ["tags"] })
+      queryClient.invalidateQueries({ queryKey: fetchTagsQueryOptions().queryKey })
       setOpenLogDialog(null)
     },
   })
@@ -188,11 +187,11 @@ export default function CollectionsSection() {
   const deleteLogMutation = useMutation({
     mutationFn: deleteLog,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["collection", selectedId] })
-      queryClient.invalidateQueries({ queryKey: ["collections"] })
-      queryClient.invalidateQueries({ queryKey: ["logs"] })
-      queryClient.invalidateQueries({ queryKey: ["letters"] })
-      queryClient.invalidateQueries({ queryKey: ["tags"] })
+      queryClient.invalidateQueries({ queryKey: fetchCollectionQueryOptions(selectedId).queryKey })
+      queryClient.invalidateQueries({ queryKey: fetchCollectionsQueryOptions().queryKey })
+      queryClient.invalidateQueries({ queryKey: fetchLogsQueryOptions().queryKey })
+      queryClient.invalidateQueries({ queryKey: lettersBaseKey })
+      queryClient.invalidateQueries({ queryKey: fetchTagsQueryOptions().queryKey })
       setOpenLogDialog(null)
     },
   })
@@ -236,9 +235,9 @@ export default function CollectionsSection() {
     if (!selectedId) return
     try {
       await removeCollectionItem(selectedId, logId)
-      queryClient.invalidateQueries({ queryKey: ["collection", selectedId] })
-      queryClient.invalidateQueries({ queryKey: ["collections"] })
-      queryClient.invalidateQueries({ queryKey: ["logs"] })
+      queryClient.invalidateQueries({ queryKey: fetchCollectionQueryOptions(selectedId).queryKey })
+      queryClient.invalidateQueries({ queryKey: fetchCollectionsQueryOptions().queryKey })
+      queryClient.invalidateQueries({ queryKey: fetchLogsQueryOptions().queryKey })
     } catch {
       // handled by react-query
     }
@@ -252,9 +251,9 @@ export default function CollectionsSection() {
     for (const id of diff.removed) {
       await removeCollectionItem(selectedId, id)
     }
-    queryClient.invalidateQueries({ queryKey: ["collection", selectedId] })
-    queryClient.invalidateQueries({ queryKey: ["collections"] })
-    queryClient.invalidateQueries({ queryKey: ["logs"] })
+    queryClient.invalidateQueries({ queryKey: fetchCollectionQueryOptions(selectedId).queryKey })
+    queryClient.invalidateQueries({ queryKey: fetchCollectionsQueryOptions().queryKey })
+    queryClient.invalidateQueries({ queryKey: fetchLogsQueryOptions().queryKey })
   }
 
   // Live polite region always mounted

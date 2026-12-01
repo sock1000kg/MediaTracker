@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { ChevronDown, ChevronUp } from "lucide-react"
-import { getTvSeasons, searchTv } from "@/api/search"
+import { searchTv } from "@/api/search"
 import { Button } from "@/components/ui/button"
 import { Cover } from "@/components/media-view/Cover"
 import { RowShell } from "@/components/media-view/RowShell"
@@ -28,6 +28,8 @@ import {
 } from "@/lib/resultView"
 import type { Log } from "@/types/mainTypes"
 import type { TvResult, TvSeasonResult } from "@/types/search"
+import { fetchTvSeasonsQueryOptions } from "@/queryOptions/fetchTvSeasonsQueryOptions"
+import { searchQueryKeys } from "@/queryOptions/searchQueryKeys"
 
 interface TvShowItemProps {
   show: TvResult
@@ -53,9 +55,8 @@ function TvShowItem({ show, view, logs, onLog }: TvShowItemProps) {
     isLoading: seasonsLoading,
     error: seasonsError,
   } = useQuery({
-    queryKey: ["tvSeasons", tmdbId],
+    ...fetchTvSeasonsQueryOptions(tmdbId),
     ...SEARCH_QUERY_OPTIONS,
-    queryFn: () => getTvSeasons(tmdbId),
     enabled: expanded && !Number.isNaN(tmdbId),
   })
 
@@ -252,7 +253,7 @@ export function TvSearchSection() {
   const [hideLogged, toggleHideLogged] = useHideLogged("tv")
 
   const search = useProviderSearch<TvResult>({
-    queryKey: ["searchTv", query, year],
+    queryKey: searchQueryKeys.tv(query, year),
     query,
     fetchPage: (page) => searchTv(query, page, { year: year ? Number(year) : undefined }),
     hideLogged,

@@ -10,13 +10,14 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { ProviderAttribution } from "@/components/search/ProviderAttribution"
 import { formatTrackDuration, MUSICBRAINZ_URL, MUSICBRAINZ_ATTRIBUTION_TEXT } from "@/lib/musicFormat"
-import { getAlbumTracks } from "@/api/search"
 import { createMediaAndLog } from "@/api/media"
 import { editLog } from "@/api/logs"
 import { findLogForResult, isResultLogged } from "@/lib/utils"
 import { fetchLogsQueryOptions } from "@/queryOptions/fetchLogsQueryOptions"
 import { fetchMediasQueryOptions } from "@/queryOptions/fetchMediasQueryOptions"
 import { SEARCH_QUERY_OPTIONS } from "@/lib/searchQuery"
+import { fetchTagsQueryOptions } from "@/queryOptions/fetchTagsQueryOptions"
+import { albumTracksBaseKey, fetchAlbumTracksQueryOptions } from "@/queryOptions/fetchAlbumTracksQueryOptions"
 
 interface AlbumItemProps {
   album: MusicResult
@@ -47,14 +48,8 @@ export function AlbumItem({ album, view, logs, onLog, onMore, onErrorToast }: Al
     isLoading: tracksLoading,
     error: tracksError,
   } = useQuery({
-    queryKey: ["albumTracks", album.sourceId, album.creator, album.title],
+    ...fetchAlbumTracksQueryOptions({ artist: album.creator ?? undefined, album: album.title, mbid }),
     ...SEARCH_QUERY_OPTIONS,
-    queryFn: () =>
-      getAlbumTracks({
-        artist: album.creator ?? undefined,
-        album: album.title,
-        mbid,
-      }),
     enabled: expanded,
   })
 
@@ -82,8 +77,8 @@ export function AlbumItem({ album, view, logs, onLog, onMore, onErrorToast }: Al
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: fetchLogsQueryOptions().queryKey })
       queryClient.invalidateQueries({ queryKey: fetchMediasQueryOptions().queryKey })
-      queryClient.invalidateQueries({ queryKey: ["albumTracks"] })
-      queryClient.invalidateQueries({ queryKey: ["tags"] })
+      queryClient.invalidateQueries({ queryKey: albumTracksBaseKey })
+      queryClient.invalidateQueries({ queryKey: fetchTagsQueryOptions().queryKey })
     },
     onError: (err, variables, context: { prevRating?: number | null } | undefined) => {
       // Rollback optimistic rating

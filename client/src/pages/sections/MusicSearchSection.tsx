@@ -13,6 +13,8 @@ import { useStoredView } from "@/hooks/useStoredView"
 import { isResultLogged } from "@/lib/utils"
 import { CLIENT_PROVIDERS } from "@/lib/providers"
 import type { MusicResult, MusicTrackResult } from "@/types/search"
+import { albumTracksBaseKey } from "@/queryOptions/fetchAlbumTracksQueryOptions"
+import { searchQueryKeys } from "@/queryOptions/searchQueryKeys"
 
 type MusicMode = "albums" | "tracks"
 
@@ -37,12 +39,12 @@ export function MusicSearchSection() {
   const [hideLogged, toggleHideLogged] = useHideLogged("music")
 
   const search = useProviderSearch<MusicResult>({
-    queryKey: ["searchMusic", searchMode, query],
+    queryKey: searchQueryKeys.music(searchMode, query),
     query,
     fetchPage: (page) => (searchMode === "tracks" ? searchTracks(query, page) : searchAlbums(query, page)),
     hideLogged,
   })
-  const { openLog, dialog, entryCountFor } = useSearchLogging<MusicResult | MusicTrackResult>(search.logs, [["albumTracks"]])
+  const { openLog, dialog, entryCountFor } = useSearchLogging<MusicResult | MusicTrackResult>(search.logs, [albumTracksBaseKey])
 
   const handleSearch = () => {
     if (inputValue.trim()) setQuery(inputValue.trim())
