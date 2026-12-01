@@ -13,6 +13,7 @@ import { isResultLogged } from "@/lib/utils"
 import { ANIME_SORT_OPTIONS, ANIME_TYPE_OPTIONS } from "@/lib/animeFormat"
 import { CLIENT_PROVIDERS } from "@/lib/providers"
 import type { AnimeKind, AnimeResult, AnimeSort } from "@/types/search"
+import { searchQueryKeys } from "@/queryOptions/searchQueryKeys"
 
 const MODE_OPTIONS: { value: AnimeKind; label: string }[] = [
   { value: "anime", label: "Anime" },
@@ -30,7 +31,7 @@ export function AnimeSearchSection() {
   const [hideLogged, toggleHideLogged] = useHideLogged("anime")
 
   const search = useProviderSearch<AnimeResult>({
-    queryKey: ["searchAnime", searchMode, query, type, sort],
+    queryKey: searchQueryKeys.anime(searchMode, query, type, sort),
     query,
     fetchPage: (page) => searchAnime(query, page, { type: type || undefined, sort: sort === "relevance" ? undefined : sort }, searchMode),
     hideLogged,

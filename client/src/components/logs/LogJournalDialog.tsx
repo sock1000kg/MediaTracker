@@ -15,7 +15,7 @@ import { AddToCollectionDialog } from "@/components/collections/AddToCollectionD
 import { EntryCard, type EntryMediaInfo } from "@/components/logs/EntryCard"
 import { WriteLetterDialog } from "@/components/letters/WriteLetterDialog"
 import { RelogPrompt } from "@/components/letters/RelogPrompt"
-import { lettersQueryOptions } from "@/queryOptions/letterQueryOptions"
+import { lettersBaseKey, lettersQueryOptions } from "@/queryOptions/letterQueryOptions"
 import type { Letter } from "@/types/letters"
 import { aspectForMedia } from "@/lib/mediaView"
 import { cleanEntry, hasEntryContent } from "@/lib/logStatus"
@@ -158,7 +158,7 @@ function JournalBook({ open, onOpenChange, media, log, initialEntry, onSave }: L
   /** After a save that added an entry: was a letter waiting for exactly that? */
   const lookForRelogLetter = async (logId: string) => {
     try {
-      await queryClient.invalidateQueries({ queryKey: ["letters"] })
+      await queryClient.invalidateQueries({ queryKey: lettersBaseKey })
       const letters = await queryClient.fetchQuery({ ...lettersQueryOptions(), staleTime: 0 })
       const waiting = Array.isArray(letters)
         ? letters.find((l) => l.logId === logId && l.opensOnRelog && l.state === "ready")
@@ -187,7 +187,7 @@ function JournalBook({ open, onOpenChange, media, log, initialEntry, onSave }: L
           await onSave({ log: changed, ...(entries ? { entries } : {}) })
           // The page that saved refetches the logs; the letters are refreshed here
           if (entries?.create?.length) void lookForRelogLetter(log.id)
-          else void queryClient.invalidateQueries({ queryKey: ["letters"] })
+          else void queryClient.invalidateQueries({ queryKey: lettersBaseKey })
         }
       } else {
         const first = cards[0]?.draft

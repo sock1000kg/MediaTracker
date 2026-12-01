@@ -17,6 +17,7 @@ import { useStoredView } from "@/hooks/useStoredView"
 import { isResultLogged } from "@/lib/utils"
 import { CLIENT_PROVIDERS } from "@/lib/providers"
 import type { BookResult, BookSearchFilters, BookSort } from "@/types/search"
+import { searchQueryKeys } from "@/queryOptions/searchQueryKeys"
 
 const LANGUAGES: { value: string, label: string }[] = [
     { value: "eng", label: "English" },
@@ -78,7 +79,7 @@ export default function BooksSearchSection() {
   const limits = useLimits()
 
   const search = useProviderSearch<BookResult>({
-    queryKey: ["searchBooks", query, appliedFilters],
+    queryKey: searchQueryKeys.books(query, appliedFilters),
     query,
     fetchPage: (page) => searchBooks(query, page, appliedFilters),
     hideLogged,

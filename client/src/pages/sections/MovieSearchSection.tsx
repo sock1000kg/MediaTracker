@@ -13,6 +13,7 @@ import { isResultLogged } from "@/lib/utils"
 import { parseYear } from "@/lib/searchQuery"
 import { CLIENT_PROVIDERS } from "@/lib/providers"
 import type { MovieResult } from "@/types/search"
+import { searchQueryKeys } from "@/queryOptions/searchQueryKeys"
 
 export function MovieSearchSection() {
   const [inputValue, setInputValue] = useState("")
@@ -24,7 +25,7 @@ export function MovieSearchSection() {
   const [hideLogged, toggleHideLogged] = useHideLogged("movies")
 
   const search = useProviderSearch<MovieResult>({
-    queryKey: ["searchMovies", query, year],
+    queryKey: searchQueryKeys.movies(query, year),
     query,
     fetchPage: (page) => searchMovies(query, page, { year: year ? Number(year) : undefined }),
     hideLogged,

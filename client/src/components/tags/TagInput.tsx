@@ -2,12 +2,12 @@ import { useState, useRef, useEffect, useId } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { X } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { fetchTags } from "@/api/tags"
 import {
   normalizeTagName,
   tagKey,
 } from "@/lib/tagHelpers"
 import { useLimits } from "@/hooks/useLimits"
+import { fetchTagsQueryOptions } from "@/queryOptions/fetchTagsQueryOptions"
 
 interface TagInputProps {
   value: string[]
@@ -42,8 +42,7 @@ export function TagInput({
   const containerRef = useRef<HTMLDivElement>(null)
 
   const { data: allTags = [] } = useQuery({
-    queryKey: ["tags"],
-    queryFn: fetchTags,
+    ...fetchTagsQueryOptions(),
   })
 
   // Current tag keys in log

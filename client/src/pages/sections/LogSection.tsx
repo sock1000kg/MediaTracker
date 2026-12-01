@@ -22,7 +22,7 @@ import { LogJournalDialog, type JournalSave } from "@/components/logs/LogJournal
 import { ConfirmDeleteDialog } from "@/components/dialogs/ConfirmDeleteDialog"
 import { LettersDialog } from "@/components/letters/LettersDialog"
 import { WaxSeal } from "@/components/letters/WaxSeal"
-import { letterSummaryQueryOptions } from "@/queryOptions/letterQueryOptions"
+import { letterSummaryQueryOptions, lettersBaseKey } from "@/queryOptions/letterQueryOptions"
 
 // --- NEW IMPORTS ---
 import { DataControls } from "@/components/ui/DataControls" 
@@ -31,6 +31,8 @@ import { AVAILABLE_SORT_FIELDS_LOGS, type SortCriterion, type SortField } from "
 import type { DialogName, Log } from "@/types/mainTypes"
 import { logDateOf } from "@/lib/logEntries"
 import { RATING_BUCKETS, getCategories, ratingBucket, readStoredString, sourceLabel, writeStoredString } from "@/lib/utils"
+import { mediaChildrenBaseKey } from "@/queryOptions/fetchMediaChildrenQueryOptions"
+import { fetchTagsQueryOptions } from "@/queryOptions/fetchTagsQueryOptions"
 
 const VIEWS = ["list", "grid"] as const
 type LogView = (typeof VIEWS)[number]
@@ -83,9 +85,9 @@ export default function LogsSection() {
     mutationFn: deleteLog,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: fetchLogsQueryOptions().queryKey })
-      queryClient.invalidateQueries({ queryKey: ["tags"] })
+      queryClient.invalidateQueries({ queryKey: fetchTagsQueryOptions().queryKey })
       // Its letters went with it
-      queryClient.invalidateQueries({ queryKey: ["letters"] })
+      queryClient.invalidateQueries({ queryKey: lettersBaseKey })
     },
   })
 
@@ -93,7 +95,8 @@ export default function LogsSection() {
     mutationFn: ({ log, save }: { log: Log; save: JournalSave }) => editLog({ id: log.id, ...save.log }, save.entries),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: fetchLogsQueryOptions().queryKey })
-      queryClient.invalidateQueries({ queryKey: ["tags"] })
+      queryClient.invalidateQueries({ queryKey: mediaChildrenBaseKey })
+      queryClient.invalidateQueries({ queryKey: fetchTagsQueryOptions().queryKey })
     },
   })
 

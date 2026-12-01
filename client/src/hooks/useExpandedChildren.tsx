@@ -2,12 +2,14 @@ import { useState, useMemo, useCallback } from "react"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import type { Log, Media } from "@/types/mainTypes"
 import type { MediaResult, MusicResult, TvResult, TvSeasonResult, MusicTrackResult } from "@/types/search"
-import { getMediaChildren, createMediaAndLog } from "@/api/media"
-import { getAlbumTracks } from "@/api/search"
+import { createMediaAndLog } from "@/api/media"
 import { LogJournalDialog, type JournalSave } from "@/components/logs/LogJournalDialog"
 import { initialEntryOfResult, journalMediaOfResult } from "@/lib/journalDraft"
 import { fetchLogsQueryOptions } from "@/queryOptions/fetchLogsQueryOptions"
 import { fetchMediasQueryOptions } from "@/queryOptions/fetchMediasQueryOptions"
+import { fetchMediaChildrenQueryOptions } from "@/queryOptions/fetchMediaChildrenQueryOptions"
+import { fetchTagsQueryOptions } from "@/queryOptions/fetchTagsQueryOptions"
+import { albumTracksBaseKey, fetchAlbumTracksQueryOptions } from "@/queryOptions/fetchAlbumTracksQueryOptions"
 
 export interface MergedChildItem {
   id: string
@@ -131,8 +133,7 @@ export function useExpandedChildren({ log, expanded, childrenLogs }: UseExpanded
 
   // 1. Fetch logged children from DB (if not passed as childrenLogs prop)
   const { data: fetchedChildren = [], isLoading: queryLoading } = useQuery({
-    queryKey: ["mediaChildren", media.id],
-    queryFn: () => getMediaChildren(media.id),
+    ...fetchMediaChildrenQueryOptions(media.id),
     enabled: expanded && !childrenLogs,
   })
 
@@ -173,16 +174,14 @@ export function useExpandedChildren({ log, expanded, childrenLogs }: UseExpanded
     isLoading: tracklistLoading,
     isError: tracklistError,
   } = useQuery({
-    queryKey: ["albumTracks", mbReleaseGroupId || mbid || `${media.creator}:${media.title}`],
+    ...fetchAlbumTracksQueryOptions({
+      releaseGroupId: mbReleaseGroupId,
+      mbid: !mbReleaseGroupId ? mbid : undefined,
+      artist: media.creator ?? undefined,
+      album: media.title,
+    }),
     staleTime: 1000 * 60 * 60 * 24, // long staleTime
     enabled: expanded && isMusicAlbum,
-    queryFn: () =>
-      getAlbumTracks({
-        releaseGroupId: mbReleaseGroupId,
-        mbid: !mbReleaseGroupId ? mbid : undefined,
-        artist: media.creator ?? undefined,
-        album: media.title,
-      }),
   })
 
   // 3. Merging logic
@@ -387,9 +386,9 @@ export function useExpandedChildren({ log, expanded, childrenLogs }: UseExpanded
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: fetchLogsQueryOptions().queryKey })
       queryClient.invalidateQueries({ queryKey: fetchMediasQueryOptions().queryKey })
-      queryClient.invalidateQueries({ queryKey: ["mediaChildren", media.id] })
-      queryClient.invalidateQueries({ queryKey: ["albumTracks"] })
-      queryClient.invalidateQueries({ queryKey: ["tags"] })
+      queryClient.invalidateQueries({ queryKey: fetchMediaChildrenQueryOptions(media.id).queryKey })
+      queryClient.invalidateQueries({ queryKey: albumTracksBaseKey })
+      queryClient.invalidateQueries({ queryKey: fetchTagsQueryOptions().queryKey })
     },
   })
 

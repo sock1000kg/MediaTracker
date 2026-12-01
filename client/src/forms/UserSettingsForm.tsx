@@ -120,7 +120,7 @@ function ProfileSection({ me }: { me: UserProfile }) {
   const mutation = useMutation({
     mutationFn: (name: string) => updateProfile(name),
     onSuccess: (profile) => {
-      queryClient.setQueryData<UserProfile | undefined>(["me"], (old) =>
+      queryClient.setQueryData<UserProfile | undefined>(fetchMeQueryOptions().queryKey, (old) =>
         old ? { ...old, displayName: profile.displayName ?? displayName.trim() } : old
       )
       flashSaved("Saved")

@@ -597,9 +597,10 @@ export async function findMediaChildren(parentId: string, userId: string, client
         const userLog = c.logs[0] ? mapLogWithTags(c.logs[0]) : null
         const formatted = formatMedia(c)!
         const { logs: _logs, ...mediaData } = formatted
+        // The log carries its media like every other log, so the client can open it for editing
         return {
             ...mediaData,
-            log: userLog,
+            log: userLog ? { ...userLog, media: mediaData } : null,
         }
     })
 }
