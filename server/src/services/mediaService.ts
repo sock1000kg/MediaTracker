@@ -25,7 +25,7 @@ import { rejectEntryKeys, rejectLogTitle } from "@/schemas/logSchemas.js"
 import { createMediaAndLogSchema } from "@/schemas/search/searchSchemas.js"
 import { AppError } from "@/api/domain/error.js"
 
-import { enrichMusicOnLog } from "@/services/musicEnrichment.js"
+import { enrichMusicOnLog } from "@/services/search/musicBrainzSearchService.js"
 import { enrichTmdbOnLog } from "@/services/search/tmdbSearchService.js"
 import { enrichRawgOnLog } from "@/services/search/rawgSearchService.js"
 import { validateSchema } from "@/utilities.js" 

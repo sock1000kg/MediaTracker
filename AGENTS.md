@@ -55,7 +55,7 @@ NODE_ENV=test NODE_OPTIONS=--experimental-vm-modules npx jest --runInBand
 
 - **Search Providers & External Registry:**
   - Provider registry & rules: `server/src/providers/registry.ts`, `server/src/providers/providerFetch.ts`. To add a provider, add a registry entry first; refer to [`client/public/docs/providers.html`](client/public/docs/providers.html) for full provider rules and attribution specs.
-  - Server providers: `server/src/services/search/` (TMDB for movies/TV, OpenLibrary for books, RAWG for video games, BoardGameGeek for board games, MusicBrainz / Last.fm for music).
+  - Server providers: `server/src/services/search/` (TMDB for movies/TV, OpenLibrary for books, RAWG for video games, BoardGameGeek for board games, MusicBrainz / Cover Art Archive for music).
   - Search routes & controllers: `server/src/api/routes/searchRoutes.ts`, `server/src/api/controllers/searchControllers.ts`.
   - Client search hooks: `client/src/hooks/useProviderSearch.ts`, `client/src/hooks/useSearchLogging.tsx`, `client/src/hooks/useHideLogged.ts`.
   - Client search UI sections: `client/src/pages/sections/*SearchSection.tsx`.
@@ -63,7 +63,7 @@ NODE_ENV=test NODE_OPTIONS=--experimental-vm-modules npx jest --runInBand
   - Client provider links: `client/src/lib/providers.ts`, `client/src/lib/providerLinks.ts`.
 - **Job Queue:**
   - Queue setup & BullMQ / Valkey driver: `server/src/queue/` (`bullmqQueue.ts`, `limits.ts`, `index.ts`).
-  - Queue job handlers: `server/src/queue/handlers/` (`goodreadsImport.ts`, `malImport.ts`, `letterboxdImport.ts`, `tmdbRefresh.ts`, `musicCoverBackfill.ts`, `demoReset.ts`).
+  - Queue job handlers: `server/src/queue/handlers/` (`goodreadsImport.ts`, `malImport.ts`, `letterboxdImport.ts`, `tmdbRefresh.ts`, `demoReset.ts`).
   - In-memory queue fallback for tests and development without Redis: `server/src/queue/memoryQueue.ts`.
 - **Database Migrations:**
   - Prisma schema: `server/src/prisma/schema.prisma`.
@@ -110,5 +110,5 @@ NODE_ENV=test NODE_OPTIONS=--experimental-vm-modules npx jest --runInBand
 ## 9. Authentication & Tokens
 
 - **Hashed Refresh Tokens:** Never store a raw refresh token; use the helper in `server/src/repositories/authRepository.ts` (`hashRefreshToken`) which stores and queries by SHA-256 hex (`tokenHash`).
-- **API Key Service Enum:** API keys are strictly constrained by the `ApiKeyService` enum (`lastfm`, `tmdb`, `rawg`, `bgg`, `google_books`).
+- **API Key Service Enum:** API keys are strictly constrained by the `ApiKeyService` enum (`tmdb`, `rawg`, `bgg`).
 

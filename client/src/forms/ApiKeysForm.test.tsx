@@ -35,8 +35,8 @@ describe("ApiKeyForm", () => {
     )
     expect(p2).toBeInTheDocument()
 
-    // All four services shown
-    expect(screen.getByText("Last.fm")).toBeInTheDocument()
+    // All three services shown, Last.fm removed
+    expect(screen.queryByText("Last.fm")).toBeNull()
     // TMDB's label is its logo (their attribution rules), with the "not endorsed" notice under the input
     expect(screen.getByRole("img", { name: "TMDB" })).toBeInTheDocument()
     expect(screen.getByText(/not endorsed or certified by TMDB/)).toBeInTheDocument()

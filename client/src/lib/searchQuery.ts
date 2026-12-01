@@ -10,9 +10,11 @@ export const SEARCH_QUERY_OPTIONS = {
 /** Placeholder for every search page's main input. */
 export const SEARCH_PLACEHOLDER = "Type a name..."
 
+/** MusicBrainz ranks by text match, not popularity: the artist's name is what finds the right release. */
+export const MUSIC_SEARCH_PLACEHOLDER = "Album or song, plus the artist"
+
 /** Server errors for a missing per-user provider key → the provider to tell the user about. */
 export const MISSING_KEY_PROVIDERS: Record<string, string> = {
-  "Missing Music API Key": "Last.fm",
   "Missing Movie API Key": "TMDB",
   "Missing TV API Key": "TMDB",
   "Missing Game API Key": "RAWG",

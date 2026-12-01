@@ -62,7 +62,10 @@ describe("Media refresh endpoint POST /media/:id/refresh (F1)", () => {
         await prisma.userLogs.deleteMany({ where: { userId: { in: [userAId, userBId] } } })
         await prisma.media.deleteMany({
             where: {
-                providerId: { startsWith: "test-ref-" },
+                OR: [
+                    { providerId: { startsWith: "test-ref-" } },
+                    { providerId: { in: ["rg-parent-childlog", "rg-ratelimit", "rg-album-refresh-1", "rg-album-notags-refresh", "rg-album-fail-refresh"] } },
+                ],
             },
         })
         await prisma.user.deleteMany({ where: { username: { in: ["RefreshUserA", "RefreshUserB"] } } })
@@ -129,24 +132,18 @@ describe("Media refresh endpoint POST /media/:id/refresh (F1)", () => {
             data: {
                 title: "Parent Album",
                 creator: "Artist",
-                provider: "lastfm",
-                providerId: "test-ref-album-childlog",
+                provider: "musicbrainz",
+                providerId: "rg-parent-childlog",
                 mediaTypeId: musicType.id,
                 userId: userAId,
                 subtype: "album",
-                externalIds: {
-                    create: {
-                        provider: "musicbrainz",
-                        externalId: "rg-parent-childlog",
-                    },
-                },
             },
         })
         const track = await prisma.media.create({
             data: {
                 title: "Child Track",
                 creator: "Artist",
-                provider: "lastfm",
+                provider: "musicbrainz",
                 providerId: "test-ref-track-childlog",
                 parentId: album.id,
                 mediaTypeId: musicType.id,
@@ -187,7 +184,7 @@ describe("Media refresh endpoint POST /media/:id/refresh (F1)", () => {
             data: {
                 title: "Rate Limited Album",
                 creator: "Artist",
-                provider: "lastfm",
+                provider: "musicbrainz",
                 providerId: "test-ref-album-ratelimit",
                 mediaTypeId: musicType.id,
                 userId: userAId,
@@ -660,8 +657,8 @@ describe("Media refresh endpoint POST /media/:id/refresh (F1)", () => {
                 title: "Old Lastfm Album",
                 creator: "Old Artist",
                 year: 1990,
-                provider: "lastfm",
-                providerId: "test-lastfm-refresh-album",
+                provider: "musicbrainz",
+                providerId: rgid,
                 mediaTypeId: musicType.id,
                 userId: userAId,
                 subtype: "album",
@@ -723,7 +720,7 @@ describe("Media refresh endpoint POST /media/:id/refresh (F1)", () => {
         expect(logAfter.notes).toBe("My review notes")
     })
 
-    test("Music refresh (album): converting to MusicBrainz with no genres clears the old Last.fm tags", async () => {
+    test("Music refresh (album): no MusicBrainz genres clears the stored genres", async () => {
         const musicType = await prisma.mediaType.findFirstOrThrow({ where: { name: "music" } })
         const rgid = "rg-album-notags-refresh"
         const media = await prisma.media.create({
@@ -731,8 +728,8 @@ describe("Media refresh endpoint POST /media/:id/refresh (F1)", () => {
                 title: "No MB Tags Album",
                 creator: "Artist Without Tags",
                 year: 2005,
-                provider: "lastfm",
-                providerId: "test-lastfm-refresh-notags",
+                provider: "musicbrainz",
+                providerId: rgid,
                 mediaTypeId: musicType.id,
                 userId: userAId,
                 subtype: "album",
@@ -762,7 +759,7 @@ describe("Media refresh endpoint POST /media/:id/refresh (F1)", () => {
             genres: [], // Empty MB genres!
         })
 
-        // Tags Last.fm left on the row before the conversion
+        // Genres stored before the refresh
         await setMediaGenres(media.id, ["dream pop", "slowcore"], "music", prisma)
 
         const res = await request(app)
@@ -787,8 +784,8 @@ describe("Media refresh endpoint POST /media/:id/refresh (F1)", () => {
                 title: "Unchanged Album Title",
                 creator: "Unchanged Artist",
                 year: 2001,
-                provider: "lastfm",
-                providerId: "test-lastfm-refresh-fail",
+                provider: "musicbrainz",
+                providerId: rgid,
                 mediaTypeId: musicType.id,
                 userId: userAId,
                 subtype: "album",
@@ -822,113 +819,15 @@ describe("Media refresh endpoint POST /media/:id/refresh (F1)", () => {
         expect(after.creator).toBe("Unchanged Artist")
     })
 
-    test("Music refresh (album): with no MusicBrainz match by id or by artist + title, returns 404 'MusicBrainz has no match for this'", async () => {
+    test("Music refresh (track): calls getRecording with its providerId and not a search", async () => {
         const musicType = await prisma.mediaType.findFirstOrThrow({ where: { name: "music" } })
-        const media = await prisma.media.create({
-            data: {
-                title: "Orphan Release Title",
-                creator: "Orphan Artist",
-                year: 2002,
-                provider: "lastfm",
-                providerId: "test-lastfm-orphan-release-mbid",
-                mediaTypeId: musicType.id,
-                userId: userAId,
-                subtype: "album",
-            },
-        })
-        await prisma.userLogs.create({
-            data: {
-                userId: userAId,
-                mediaId: media.id,
-                status: "wishlist",
-            },
-        })
-
-        jest.spyOn(musicBrainzClient, "resolveReleaseGroupForRelease").mockResolvedValue({
-            status: "none",
-        })
-        jest.spyOn(musicBrainzClient, "searchReleaseGroup").mockResolvedValue({ status: "none" })
-
-        const res = await request(app)
-            .post(`/media/${media.id}/refresh`)
-            .set("Authorization", `Bearer ${tokenA}`)
-
-        expect(res.statusCode).toBe(404)
-        expect(res.body.message).toBe("MusicBrainz has no match for this")
-    })
-
-    test("Music refresh (album): an album with no MusicBrainz id is found by artist + title and moves to MusicBrainz", async () => {
-        const musicType = await prisma.mediaType.findFirstOrThrow({ where: { name: "music" } })
-        const media = await prisma.media.create({
-            data: {
-                title: "Searchable Album",
-                creator: "Searchable Artist",
-                provider: "lastfm",
-                providerId: "https://www.last.fm/music/Searchable+Artist/Searchable+Album",
-                mediaTypeId: musicType.id,
-                userId: userAId,
-                subtype: "album",
-            },
-        })
-        await prisma.userLogs.create({ data: { userId: userAId, mediaId: media.id, status: "wishlist" } })
-
-        const searchSpy = jest.spyOn(musicBrainzClient, "searchReleaseGroup").mockResolvedValue({
-            status: "found",
-            releaseGroupId: "rg-searched-1",
-        })
-        jest.spyOn(musicBrainzClient, "getReleaseGroup").mockResolvedValue({
-            id: "rg-searched-1",
-            title: "Searchable Album",
-            "artist-credit": [{ name: "Searchable Artist" }],
-            "primary-type": "Album",
-            "secondary-types": [],
-            genres: [],
-        })
-
-        const res = await request(app)
-            .post(`/media/${media.id}/refresh`)
-            .set("Authorization", `Bearer ${tokenA}`)
-
-        expect(res.statusCode).toBe(200)
-        expect(searchSpy).toHaveBeenCalledWith("Searchable Artist", "Searchable Album")
-        const saved = await prisma.media.findUniqueOrThrow({ where: { id: media.id } })
-        expect(saved.provider).toBe("musicbrainz")
-        expect(saved.providerId).toBe("rg-searched-1")
-    })
-
-    test("Music refresh (album): MusicBrainz down during the artist + title search returns 503", async () => {
-        const musicType = await prisma.mediaType.findFirstOrThrow({ where: { name: "music" } })
-        const media = await prisma.media.create({
-            data: {
-                title: "Down Album",
-                creator: "Down Artist",
-                provider: "lastfm",
-                providerId: "https://www.last.fm/music/Down+Artist/Down+Album",
-                mediaTypeId: musicType.id,
-                userId: userAId,
-                subtype: "album",
-            },
-        })
-        await prisma.userLogs.create({ data: { userId: userAId, mediaId: media.id, status: "wishlist" } })
-        jest.spyOn(musicBrainzClient, "searchReleaseGroup").mockResolvedValue({ status: "failed" })
-
-        const res = await request(app)
-            .post(`/media/${media.id}/refresh`)
-            .set("Authorization", `Bearer ${tokenA}`)
-
-        expect(res.statusCode).toBe(503)
-        const saved = await prisma.media.findUniqueOrThrow({ where: { id: media.id } })
-        expect(saved.provider).toBe("lastfm")
-    })
-
-    test("Music refresh (track): updates track provider fields, duration, and leaves log untouched", async () => {
-        const musicType = await prisma.mediaType.findFirstOrThrow({ where: { name: "music" } })
+        const recordingId = "test-ref-rec-refresh-1"
         const media = await prisma.media.create({
             data: {
                 title: "Old Track Title",
                 creator: "Old Track Artist",
-                provider: "lastfm",
-                providerId: "test-lastfm-track-refresh-1",
+                provider: "musicbrainz",
+                providerId: recordingId,
                 mediaTypeId: musicType.id,
                 userId: systemUserId,
                 subtype: "track",
@@ -943,21 +842,28 @@ describe("Media refresh endpoint POST /media/:id/refresh (F1)", () => {
             },
         })
 
-        jest.spyOn(musicBrainzClient, "resolveTrackRecording").mockResolvedValue({
-            status: "found",
-            recordingId: "rec-refresh-999",
+        const recordingSpy = jest.spyOn(musicBrainzClient, "getRecording").mockResolvedValue({
+            id: recordingId,
             title: "Refreshed MB Track Title",
-            artist: "Refreshed MB Track Artist",
-            lengthMs: 215000,
-            releaseGroupId: "rg-parent-track-999",
-            imageUrl: "https://coverartarchive.org/release-group/rg-parent-track-999/front-250",
+            length: 215000,
+            "artist-credit": [{ name: "Refreshed MB Track Artist" }],
+            releases: [
+                {
+                    id: "rel-track-1",
+                    status: "Official",
+                    "release-group": { id: "rg-parent-track-999", "primary-type": "Album", "secondary-types": [] },
+                },
+            ],
         })
+        const searchSpy = jest.spyOn(musicBrainzClient, "searchRecordings")
 
         const res = await request(app)
             .post(`/media/${media.id}/refresh`)
             .set("Authorization", `Bearer ${tokenA}`)
 
         expect(res.statusCode).toBe(200)
+        expect(recordingSpy).toHaveBeenCalledWith(recordingId)
+        expect(searchSpy).not.toHaveBeenCalled()
 
         const updated = await prisma.media.findUniqueOrThrow({
             where: { id: media.id },
@@ -965,6 +871,7 @@ describe("Media refresh endpoint POST /media/:id/refresh (F1)", () => {
         })
         expect(updated.title).toBe("Refreshed MB Track Title")
         expect(updated.creator).toBe("Refreshed MB Track Artist")
+        expect(updated.providerId).toBe(recordingId)
         expect(updated.imageUrl).toBe("https://coverartarchive.org/release-group/rg-parent-track-999/front-250")
 
         const details = updated.details as Record<string, unknown>
@@ -973,80 +880,64 @@ describe("Media refresh endpoint POST /media/:id/refresh (F1)", () => {
         expect(updated.syncCheckedAt).toBeDefined()
 
         const mbExt = updated.externalIds.find(e => e.provider === "musicbrainz")
-        expect(mbExt?.externalId).toBe("rec-refresh-999")
+        expect(mbExt?.externalId).toBe(recordingId)
 
         const logAfter = await prisma.userLogs.findUniqueOrThrow({ where: { id: log.id } })
         expect(logAfter.rating).toBe(88)
     })
 
-    test("Music refresh (track): an older row with only Media.subtype is refreshed as a track and joins its album", async () => {
-        const musicType = await prisma.mediaType.findFirstOrThrow({ where: { name: "music" } })
-        const album = await prisma.media.create({
-            data: {
-                title: "In Rainbows", creator: "Radiohead", provider: "lastfm", providerId: "test-album-in-rainbows",
-                subtype: "album", mediaTypeId: musicType.id, userId: systemUserId,
-            },
-        })
-        await prisma.mediaExternalId.create({
-            data: { mediaId: album.id, provider: "musicbrainz", externalId: "rg-in-rainbows-test" },
-        })
-        // Like "15 Steps": logged before subtype existed, sourceId is a Last.fm URL
-        const track = await prisma.media.create({
-            data: {
-                title: "15 Steps", creator: "Radiohead", provider: "lastfm",
-                providerId: "https://www.last.fm/music/Radiohead/_/15+Steps-test",
-                subtype: "track", mediaTypeId: musicType.id, userId: systemUserId,
-            },
-        })
-        await prisma.userLogs.create({ data: { userId: userAId, mediaId: track.id, status: "completed" } })
-
-        const spy = jest.spyOn(musicBrainzClient, "resolveTrackRecording").mockResolvedValue({
-            status: "found", recordingId: "rec-15-step", title: "15 Step", artist: "Radiohead", lengthMs: 237000,
-            releaseGroupId: "rg-in-rainbows-test",
-            imageUrl: "https://coverartarchive.org/release-group/rg-in-rainbows-test/front-250",
-        })
-
-        const res = await request(app).post(`/media/${track.id}/refresh`).set("Authorization", `Bearer ${tokenA}`)
-        expect(res.statusCode).toBe(200)
-        expect(spy).toHaveBeenCalledWith("Radiohead", "15 Steps")
-
-        const updated = await prisma.media.findUniqueOrThrow({ where: { id: track.id } })
-        expect(updated.parentId).toBe(album.id)
-        expect(updated.imageUrl).toBe("https://coverartarchive.org/release-group/rg-in-rainbows-test/front-250")
-        expect(updated.subtype).toBe("track")
-    })
-
-    test("Music refresh (track): a track MusicBrainz can't find returns 404 'MusicBrainz has no match for this'", async () => {
+    test("Music refresh (track): getRecording null returns 404 'The provider no longer has this item'", async () => {
         const musicType = await prisma.mediaType.findFirstOrThrow({ where: { name: "music" } })
         const media = await prisma.media.create({
             data: {
                 title: "Ghost Track",
                 creator: "Ghost Artist",
-                provider: "lastfm",
-                providerId: "test-lastfm-ghost-track",
+                provider: "musicbrainz",
+                providerId: "test-ref-rec-gone",
                 mediaTypeId: musicType.id,
                 userId: userAId,
                 subtype: "track",
             },
         })
         await prisma.userLogs.create({
-            data: {
-                userId: userAId,
-                mediaId: media.id,
-                status: "completed",
-            },
+            data: { userId: userAId, mediaId: media.id, status: "completed" },
         })
 
-        jest.spyOn(musicBrainzClient, "resolveTrackRecording").mockResolvedValue({
-            status: "none",
-        })
+        jest.spyOn(musicBrainzClient, "getRecording").mockResolvedValue(null)
 
         const res = await request(app)
             .post(`/media/${media.id}/refresh`)
             .set("Authorization", `Bearer ${tokenA}`)
 
         expect(res.statusCode).toBe(404)
-        expect(res.body.message).toBe("MusicBrainz has no match for this")
+        expect(res.body.message).toBe("The provider no longer has this item")
+    })
+
+    test("Music refresh (track): getRecording throwing returns 503", async () => {
+        const musicType = await prisma.mediaType.findFirstOrThrow({ where: { name: "music" } })
+        const media = await prisma.media.create({
+            data: {
+                title: "Down Track",
+                creator: "Down Artist",
+                provider: "musicbrainz",
+                providerId: "test-ref-rec-down",
+                mediaTypeId: musicType.id,
+                userId: userAId,
+                subtype: "track",
+            },
+        })
+        await prisma.userLogs.create({
+            data: { userId: userAId, mediaId: media.id, status: "completed" },
+        })
+
+        jest.spyOn(musicBrainzClient, "getRecording").mockRejectedValue(new Error("MusicBrainz timeout"))
+
+        const res = await request(app)
+            .post(`/media/${media.id}/refresh`)
+            .set("Authorization", `Bearer ${tokenA}`)
+
+        expect(res.statusCode).toBe(503)
+        expect(res.body.message).toBe("Provider is unavailable")
     })
 
     test("AniList refresh: updates anime fields and leaves user log untouched", async () => {

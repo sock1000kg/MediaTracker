@@ -606,28 +606,38 @@
     {
       "mediaTypeName": "music",
       "media": {
+        "mediaType": "music",
+        "subtype": "album",
         "title": "Loveless",
         "creator": "my bloody valentine",
-        "year": null,
+        "year": "1991",
         "description": null,
-        "source": "lastfm",
-        "imageUrl": "https://coverartarchive.org/release/09a09037-1ebd-3d38-a128-38ab11e6b0fe/front-250",
-        "sourceId": "09a09037-1ebd-3d38-a128-38ab11e6b0fe",
-        "genres": [
-          "shoegaze",
-          "dream pop",
-          "noise pop",
-          "90s"
-        ],
-        "subtype": "album",
-        "releaseDate": null,
-        "details": null,
+        "source": "musicbrainz",
+        "sourceId": "cb76227e-3ac0-3002-9a10-615a5b73cc59",
+        "imageUrl": "https://coverartarchive.org/release-group/cb76227e-3ac0-3002-9a10-615a5b73cc59/front-250",
         "externalIds": [
           {
-            "provider": "lastfm",
-            "externalId": "09a09037-1ebd-3d38-a128-38ab11e6b0fe"
+            "provider": "musicbrainz",
+            "id": "cb76227e-3ac0-3002-9a10-615a5b73cc59"
           }
-        ]
+        ],
+        "creators": [
+          {
+            "name": "my bloody valentine",
+            "role": "artist"
+          }
+        ],
+        "releaseDate": "1991-11-04",
+        "genres": [
+          "shoegaze",
+          "noise pop",
+          "dream pop",
+          "rock",
+          "alternative rock"
+        ],
+        "details": {
+          "format": "Album"
+        }
       },
       "log": {
         "status": "completed",
@@ -649,27 +659,38 @@
     {
       "mediaTypeName": "music",
       "media": {
+        "mediaType": "music",
+        "subtype": "album",
         "title": "Souvlaki",
         "creator": "Slowdive",
-        "year": null,
+        "year": "1993",
         "description": null,
-        "source": "lastfm",
-        "imageUrl": "https://coverartarchive.org/release/07d02411-6722-4071-8130-14fb8512288a/front-250",
-        "sourceId": "07d02411-6722-4071-8130-14fb8512288a",
+        "source": "musicbrainz",
+        "sourceId": "46482030-ef12-319c-9c5a-5d04c39d574b",
+        "imageUrl": "https://coverartarchive.org/release-group/46482030-ef12-319c-9c5a-5d04c39d574b/front-250",
+        "externalIds": [
+          {
+            "provider": "musicbrainz",
+            "id": "46482030-ef12-319c-9c5a-5d04c39d574b"
+          }
+        ],
+        "creators": [
+          {
+            "name": "Slowdive",
+            "role": "artist"
+          }
+        ],
+        "releaseDate": "1993-06-01",
         "genres": [
           "shoegaze",
           "dream pop",
-          "90s"
+          "alternative rock",
+          "ambient",
+          "psychedelic"
         ],
-        "subtype": "album",
-        "releaseDate": null,
-        "details": null,
-        "externalIds": [
-          {
-            "provider": "lastfm",
-            "externalId": "07d02411-6722-4071-8130-14fb8512288a"
-          }
-        ]
+        "details": {
+          "format": "Album"
+        }
       },
       "log": {
         "status": "completed",
@@ -691,29 +712,38 @@
     {
       "mediaTypeName": "music",
       "media": {
+        "mediaType": "music",
+        "subtype": "album",
         "title": "Heaven or Las Vegas",
         "creator": "Cocteau Twins",
-        "year": null,
+        "year": "1990",
         "description": null,
-        "source": "lastfm",
-        "imageUrl": "https://coverartarchive.org/release/151d2e60-8dad-4934-a8a3-6cccbd2f5d31/front-250",
-        "sourceId": "151d2e60-8dad-4934-a8a3-6cccbd2f5d31",
-        "genres": [
-          "dream pop",
-          "shoegaze",
-          "ethereal",
-          "ethereal wave",
-          "90s"
-        ],
-        "subtype": "album",
-        "releaseDate": null,
-        "details": null,
+        "source": "musicbrainz",
+        "sourceId": "12fab6b9-4eaf-33b0-963e-cae03ac332fe",
+        "imageUrl": "https://coverartarchive.org/release-group/12fab6b9-4eaf-33b0-963e-cae03ac332fe/front-250",
         "externalIds": [
           {
-            "provider": "lastfm",
-            "externalId": "151d2e60-8dad-4934-a8a3-6cccbd2f5d31"
+            "provider": "musicbrainz",
+            "id": "12fab6b9-4eaf-33b0-963e-cae03ac332fe"
           }
-        ]
+        ],
+        "creators": [
+          {
+            "name": "Cocteau Twins",
+            "role": "artist"
+          }
+        ],
+        "releaseDate": "1990-08-21",
+        "genres": [
+          "dream pop",
+          "downtempo",
+          "ethereal wave",
+          "rock",
+          "shoegaze"
+        ],
+        "details": {
+          "format": "Album"
+        }
       },
       "log": {
         "status": "completed",
@@ -734,28 +764,38 @@
     {
       "mediaTypeName": "music",
       "media": {
+        "mediaType": "music",
+        "subtype": "album",
         "title": "Ágætis byrjun",
         "creator": "Sigur Rós",
-        "year": null,
+        "year": "1999",
         "description": null,
-        "source": "lastfm",
-        "imageUrl": "https://coverartarchive.org/release/0041638d-a5fc-3449-91e8-878b48d81815/front-250",
-        "sourceId": "0041638d-a5fc-3449-91e8-878b48d81815",
-        "genres": [
-          "post-rock",
-          "experimental",
-          "icelandic",
-          "post rock"
-        ],
-        "subtype": "album",
-        "releaseDate": null,
-        "details": null,
+        "source": "musicbrainz",
+        "sourceId": "62b427b8-1c52-34e7-b250-da2aa3e44860",
+        "imageUrl": "https://coverartarchive.org/release-group/62b427b8-1c52-34e7-b250-da2aa3e44860/front-250",
         "externalIds": [
           {
-            "provider": "lastfm",
-            "externalId": "0041638d-a5fc-3449-91e8-878b48d81815"
+            "provider": "musicbrainz",
+            "id": "62b427b8-1c52-34e7-b250-da2aa3e44860"
           }
-        ]
+        ],
+        "creators": [
+          {
+            "name": "Sigur Rós",
+            "role": "artist"
+          }
+        ],
+        "releaseDate": null,
+        "genres": [
+          "post-rock",
+          "ambient",
+          "alternative rock",
+          "art rock",
+          "chamber pop"
+        ],
+        "details": {
+          "format": "Album"
+        }
       },
       "log": {
         "status": "completed",
@@ -775,29 +815,38 @@
     {
       "mediaTypeName": "music",
       "media": {
+        "mediaType": "music",
+        "subtype": "album",
         "title": "In Rainbows",
         "creator": "Radiohead",
-        "year": null,
+        "year": "2007",
         "description": null,
-        "source": "lastfm",
-        "imageUrl": "https://coverartarchive.org/release/1475431a-cfd3-43ad-bf09-b3826118446f/front-250",
-        "sourceId": "1475431a-cfd3-43ad-bf09-b3826118446f",
-        "genres": [
-          "alternative rock",
-          "alternative",
-          "art rock",
-          "rock",
-          "best of 2007"
-        ],
-        "subtype": "album",
-        "releaseDate": null,
-        "details": null,
+        "source": "musicbrainz",
+        "sourceId": "6e335887-60ba-38f0-95af-fae7774336bf",
+        "imageUrl": "https://coverartarchive.org/release-group/6e335887-60ba-38f0-95af-fae7774336bf/front-250",
         "externalIds": [
           {
-            "provider": "lastfm",
-            "externalId": "1475431a-cfd3-43ad-bf09-b3826118446f"
+            "provider": "musicbrainz",
+            "id": "6e335887-60ba-38f0-95af-fae7774336bf"
           }
-        ]
+        ],
+        "creators": [
+          {
+            "name": "Radiohead",
+            "role": "artist"
+          }
+        ],
+        "releaseDate": "2007-10-10",
+        "genres": [
+          "alternative rock",
+          "rock",
+          "art rock",
+          "electronic",
+          "indie rock"
+        ],
+        "details": {
+          "format": "Album"
+        }
       },
       "log": {
         "status": "completed",
@@ -818,29 +867,37 @@
     {
       "mediaTypeName": "music",
       "media": {
+        "mediaType": "music",
+        "subtype": "album",
         "title": "Blonde",
         "creator": "Frank Ocean",
-        "year": null,
+        "year": "2016",
         "description": null,
-        "source": "lastfm",
-        "imageUrl": "https://coverartarchive.org/release/08f54f68-7c89-4e22-8a0f-ac2b06e48568/front-250",
-        "sourceId": "08f54f68-7c89-4e22-8a0f-ac2b06e48568",
-        "genres": [
-          "alternative rnb",
-          "art pop",
-          "Neo-Soul",
-          "rnb",
-          "ambient pop"
-        ],
-        "subtype": "album",
-        "releaseDate": null,
-        "details": null,
+        "source": "musicbrainz",
+        "sourceId": "0da340a0-6ad7-4fc2-a272-6f94393a7831",
+        "imageUrl": "https://coverartarchive.org/release-group/0da340a0-6ad7-4fc2-a272-6f94393a7831/front-250",
         "externalIds": [
           {
-            "provider": "lastfm",
-            "externalId": "08f54f68-7c89-4e22-8a0f-ac2b06e48568"
+            "provider": "musicbrainz",
+            "id": "0da340a0-6ad7-4fc2-a272-6f94393a7831"
           }
-        ]
+        ],
+        "creators": [
+          {
+            "name": "Frank Ocean",
+            "role": "artist"
+          }
+        ],
+        "releaseDate": "2016-08-20",
+        "genres": [
+          "neo soul",
+          "alternative r&b",
+          "art pop",
+          "contemporary r&b"
+        ],
+        "details": {
+          "format": "Album"
+        }
       },
       "log": {
         "status": "dropped",
@@ -854,28 +911,36 @@
     {
       "mediaTypeName": "music",
       "media": {
+        "mediaType": "music",
+        "subtype": "album",
         "title": "Spirit of Eden",
         "creator": "Talk Talk",
-        "year": null,
+        "year": "1988",
         "description": null,
-        "source": "lastfm",
-        "imageUrl": "https://coverartarchive.org/release/0331c46f-b9b6-4bb9-8c96-5d94ecbde08a/front-250",
-        "sourceId": "0331c46f-b9b6-4bb9-8c96-5d94ecbde08a",
+        "source": "musicbrainz",
+        "sourceId": "fd29e2cd-9bd7-32c6-adf9-ce80ab1cadfc",
+        "imageUrl": "https://coverartarchive.org/release-group/fd29e2cd-9bd7-32c6-adf9-ce80ab1cadfc/front-250",
+        "externalIds": [
+          {
+            "provider": "musicbrainz",
+            "id": "fd29e2cd-9bd7-32c6-adf9-ce80ab1cadfc"
+          }
+        ],
+        "creators": [
+          {
+            "name": "Talk Talk",
+            "role": "artist"
+          }
+        ],
+        "releaseDate": "1988-09-16",
         "genres": [
           "post-rock",
           "art rock",
-          "experimental",
-          "80s"
+          "ambient"
         ],
-        "subtype": "album",
-        "releaseDate": null,
-        "details": null,
-        "externalIds": [
-          {
-            "provider": "lastfm",
-            "externalId": "0331c46f-b9b6-4bb9-8c96-5d94ecbde08a"
-          }
-        ]
+        "details": {
+          "format": "Album"
+        }
       },
       "log": {
         "status": "wishlist",
@@ -889,29 +954,37 @@
     {
       "mediaTypeName": "music",
       "media": {
+        "mediaType": "music",
+        "subtype": "album",
         "title": "Carrie & Lowell",
         "creator": "Sufjan Stevens",
-        "year": null,
+        "year": "2015",
         "description": null,
-        "source": "lastfm",
-        "imageUrl": "https://coverartarchive.org/release/395152c9-1ba2-4c44-80ab-5d1488818344/front-250",
-        "sourceId": "395152c9-1ba2-4c44-80ab-5d1488818344",
+        "source": "musicbrainz",
+        "sourceId": "21666540-83c8-4c54-9be1-0363a0848f33",
+        "imageUrl": "https://coverartarchive.org/release-group/21666540-83c8-4c54-9be1-0363a0848f33/front-250",
+        "externalIds": [
+          {
+            "provider": "musicbrainz",
+            "id": "21666540-83c8-4c54-9be1-0363a0848f33"
+          }
+        ],
+        "creators": [
+          {
+            "name": "Sufjan Stevens",
+            "role": "artist"
+          }
+        ],
+        "releaseDate": "2015-03-31",
         "genres": [
           "indie folk",
           "singer-songwriter",
-          "best of 2015",
           "folk",
-          "chamber folk"
+          "rock"
         ],
-        "subtype": "album",
-        "releaseDate": null,
-        "details": null,
-        "externalIds": [
-          {
-            "provider": "lastfm",
-            "externalId": "395152c9-1ba2-4c44-80ab-5d1488818344"
-          }
-        ]
+        "details": {
+          "format": "Album"
+        }
       },
       "log": {
         "status": "completed",
@@ -931,29 +1004,36 @@
     {
       "mediaTypeName": "music",
       "media": {
+        "mediaType": "music",
+        "subtype": "album",
         "title": "Have One on Me",
         "creator": "Joanna Newsom",
-        "year": null,
+        "year": "2010",
         "description": null,
-        "source": "lastfm",
-        "imageUrl": "https://coverartarchive.org/release/58a1015b-b297-415e-9581-f889a0e668eb/front-250",
-        "sourceId": "58a1015b-b297-415e-9581-f889a0e668eb",
-        "genres": [
-          "folk",
-          "chamber folk",
-          "progressive folk",
-          "best of 2010",
-          "singer-songwriter"
-        ],
-        "subtype": "album",
-        "releaseDate": null,
-        "details": null,
+        "source": "musicbrainz",
+        "sourceId": "09425c87-54fa-4438-b13e-3e35b70a7953",
+        "imageUrl": "https://coverartarchive.org/release-group/09425c87-54fa-4438-b13e-3e35b70a7953/front-250",
         "externalIds": [
           {
-            "provider": "lastfm",
-            "externalId": "58a1015b-b297-415e-9581-f889a0e668eb"
+            "provider": "musicbrainz",
+            "id": "09425c87-54fa-4438-b13e-3e35b70a7953"
           }
-        ]
+        ],
+        "creators": [
+          {
+            "name": "Joanna Newsom",
+            "role": "artist"
+          }
+        ],
+        "releaseDate": "2010-02-03",
+        "genres": [
+          "alternative folk",
+          "folk",
+          "indie folk"
+        ],
+        "details": {
+          "format": "Album"
+        }
       },
       "log": {
         "status": "wishlist",
@@ -967,29 +1047,38 @@
     {
       "mediaTypeName": "music",
       "media": {
+        "mediaType": "music",
+        "subtype": "album",
         "title": "Since I Left You",
         "creator": "The Avalanches",
-        "year": null,
+        "year": "2000",
         "description": null,
-        "source": "lastfm",
-        "imageUrl": "https://coverartarchive.org/release/0ae16051-e092-3919-ba51-976dfc027cc0/front-250",
-        "sourceId": "0ae16051-e092-3919-ba51-976dfc027cc0",
-        "genres": [
-          "plunderphonics",
-          "electronic",
-          "dance",
-          "turntablism",
-          "electronica"
-        ],
-        "subtype": "album",
-        "releaseDate": null,
-        "details": null,
+        "source": "musicbrainz",
+        "sourceId": "28438e4f-3710-459f-a332-a1eba9dd1f26",
+        "imageUrl": "https://coverartarchive.org/release-group/28438e4f-3710-459f-a332-a1eba9dd1f26/front-250",
         "externalIds": [
           {
-            "provider": "lastfm",
-            "externalId": "0ae16051-e092-3919-ba51-976dfc027cc0"
+            "provider": "musicbrainz",
+            "id": "28438e4f-3710-459f-a332-a1eba9dd1f26"
           }
-        ]
+        ],
+        "creators": [
+          {
+            "name": "The Avalanches",
+            "role": "artist"
+          }
+        ],
+        "releaseDate": "2000-11-27",
+        "genres": [
+          "electronic",
+          "plunderphonics",
+          "alternative dance",
+          "electronica",
+          "sampledelia"
+        ],
+        "details": {
+          "format": "Album"
+        }
       },
       "log": {
         "status": "in progress",
@@ -1002,29 +1091,37 @@
     {
       "mediaTypeName": "music",
       "media": {
+        "mediaType": "music",
+        "subtype": "album",
         "title": "Pink Moon",
         "creator": "Nick Drake",
-        "year": null,
+        "year": "1972",
         "description": null,
-        "source": "lastfm",
-        "imageUrl": "https://coverartarchive.org/release/278903c5-465e-4dfe-b278-10e7ce02f0d3/front-250",
-        "sourceId": "278903c5-465e-4dfe-b278-10e7ce02f0d3",
-        "genres": [
-          "folk",
-          "singer-songwriter",
-          "acoustic",
-          "70s",
-          "contemporary folk"
-        ],
-        "subtype": "album",
-        "releaseDate": null,
-        "details": null,
+        "source": "musicbrainz",
+        "sourceId": "740ec10a-e887-38a6-a04d-fe2069c9e2a7",
+        "imageUrl": "https://coverartarchive.org/release-group/740ec10a-e887-38a6-a04d-fe2069c9e2a7/front-250",
         "externalIds": [
           {
-            "provider": "lastfm",
-            "externalId": "278903c5-465e-4dfe-b278-10e7ce02f0d3"
+            "provider": "musicbrainz",
+            "id": "740ec10a-e887-38a6-a04d-fe2069c9e2a7"
           }
-        ]
+        ],
+        "creators": [
+          {
+            "name": "Nick Drake",
+            "role": "artist"
+          }
+        ],
+        "releaseDate": "1972-02-25",
+        "genres": [
+          "folk",
+          "contemporary folk",
+          "folk pop",
+          "singer-songwriter"
+        ],
+        "details": {
+          "format": "Album"
+        }
       },
       "log": {
         "status": "completed",
@@ -1045,28 +1142,35 @@
     {
       "mediaTypeName": "music",
       "media": {
+        "mediaType": "music",
+        "subtype": "album",
         "title": "Floral Shoppe",
         "creator": "Macintosh Plus",
-        "year": null,
+        "year": "2011",
         "description": null,
-        "source": "lastfm",
-        "imageUrl": "https://coverartarchive.org/release/165a3396-c023-42f5-a1fb-174b262ef862/front-250",
-        "sourceId": "165a3396-c023-42f5-a1fb-174b262ef862",
-        "genres": [
-          "vaporwave",
-          "electronic",
-          "plunderphonics",
-          "ambient"
-        ],
-        "subtype": "album",
-        "releaseDate": null,
-        "details": null,
+        "source": "musicbrainz",
+        "sourceId": "86c8d6a2-397a-4231-af6a-6b0e198fa407",
+        "imageUrl": "https://coverartarchive.org/release-group/86c8d6a2-397a-4231-af6a-6b0e198fa407/front-250",
         "externalIds": [
           {
-            "provider": "lastfm",
-            "externalId": "165a3396-c023-42f5-a1fb-174b262ef862"
+            "provider": "musicbrainz",
+            "id": "86c8d6a2-397a-4231-af6a-6b0e198fa407"
           }
-        ]
+        ],
+        "creators": [
+          {
+            "name": "Macintosh Plus",
+            "role": "artist"
+          }
+        ],
+        "releaseDate": "2011-12-09",
+        "genres": [
+          "vaporwave",
+          "electronic"
+        ],
+        "details": {
+          "format": "Album"
+        }
       },
       "log": {
         "status": "dropped",
@@ -1080,42 +1184,66 @@
     {
       "mediaTypeName": "music",
       "media": {
+        "mediaType": "music",
         "title": "Only Shallow",
         "creator": "my bloody valentine",
-        "imageUrl": "https://coverartarchive.org/release/09a09037-1ebd-3d38-a128-38ab11e6b0fe/front-250",
-        "source": "lastfm",
-        "sourceId": "lastfm:09a09037-1ebd-3d38-a128-38ab11e6b0fe#1",
-        "year": null,
-        "genres": [],
-        "position": 1,
-        "subtype": "track",
-        "releaseDate": null,
+        "creators": [
+          {
+            "name": "my bloody valentine",
+            "role": "artist"
+          }
+        ],
+        "year": "1991",
+        "description": null,
+        "source": "musicbrainz",
+        "imageUrl": "https://coverartarchive.org/release-group/cb76227e-3ac0-3002-9a10-615a5b73cc59/front-250",
+        "sourceId": "af87f70f-14e1-452b-ba66-b3e1be7fbdf1",
+        "inLibrary": false,
+        "myLog": null,
         "details": {
-          "durationSec": 240
+          "durationSec": 257
         },
+        "subtype": "track",
         "externalIds": [
           {
-            "provider": "lastfm",
-            "externalId": "lastfm:09a09037-1ebd-3d38-a128-38ab11e6b0fe#1"
+            "provider": "musicbrainz",
+            "id": "af87f70f-14e1-452b-ba66-b3e1be7fbdf1"
           }
         ]
       },
       "parent": {
-        "title": "Loveless",
-        "imageUrl": "https://coverartarchive.org/release/09a09037-1ebd-3d38-a128-38ab11e6b0fe/front-250",
-        "source": "lastfm",
-        "sourceId": "09a09037-1ebd-3d38-a128-38ab11e6b0fe",
-        "year": null,
-        "genres": [],
+        "mediaType": "music",
         "subtype": "album",
-        "releaseDate": null,
-        "details": null,
+        "title": "Loveless",
+        "creator": "my bloody valentine",
+        "year": "1991",
+        "description": null,
+        "source": "musicbrainz",
+        "sourceId": "cb76227e-3ac0-3002-9a10-615a5b73cc59",
+        "imageUrl": "https://coverartarchive.org/release-group/cb76227e-3ac0-3002-9a10-615a5b73cc59/front-250",
         "externalIds": [
           {
-            "provider": "lastfm",
-            "externalId": "09a09037-1ebd-3d38-a128-38ab11e6b0fe"
+            "provider": "musicbrainz",
+            "id": "cb76227e-3ac0-3002-9a10-615a5b73cc59"
           }
-        ]
+        ],
+        "creators": [
+          {
+            "name": "my bloody valentine",
+            "role": "artist"
+          }
+        ],
+        "releaseDate": "1991-11-04",
+        "genres": [
+          "shoegaze",
+          "noise pop",
+          "dream pop",
+          "rock",
+          "alternative rock"
+        ],
+        "details": {
+          "format": "Album"
+        }
       },
       "log": {
         "status": "completed",
@@ -1133,42 +1261,66 @@
     {
       "mediaTypeName": "music",
       "media": {
+        "mediaType": "music",
         "title": "Loomer",
         "creator": "my bloody valentine",
-        "imageUrl": "https://coverartarchive.org/release/09a09037-1ebd-3d38-a128-38ab11e6b0fe/front-250",
-        "source": "lastfm",
-        "sourceId": "lastfm:09a09037-1ebd-3d38-a128-38ab11e6b0fe#2",
-        "year": null,
-        "genres": [],
-        "position": 2,
-        "subtype": "track",
-        "releaseDate": null,
+        "creators": [
+          {
+            "name": "my bloody valentine",
+            "role": "artist"
+          }
+        ],
+        "year": "1991",
+        "description": null,
+        "source": "musicbrainz",
+        "imageUrl": "https://coverartarchive.org/release-group/cb76227e-3ac0-3002-9a10-615a5b73cc59/front-250",
+        "sourceId": "6a2674c4-c04f-4814-9666-3831ba96c296",
+        "inLibrary": false,
+        "myLog": null,
         "details": {
           "durationSec": 158
         },
+        "subtype": "track",
         "externalIds": [
           {
-            "provider": "lastfm",
-            "externalId": "lastfm:09a09037-1ebd-3d38-a128-38ab11e6b0fe#2"
+            "provider": "musicbrainz",
+            "id": "6a2674c4-c04f-4814-9666-3831ba96c296"
           }
         ]
       },
       "parent": {
-        "title": "Loveless",
-        "imageUrl": "https://coverartarchive.org/release/09a09037-1ebd-3d38-a128-38ab11e6b0fe/front-250",
-        "source": "lastfm",
-        "sourceId": "09a09037-1ebd-3d38-a128-38ab11e6b0fe",
-        "year": null,
-        "genres": [],
+        "mediaType": "music",
         "subtype": "album",
-        "releaseDate": null,
-        "details": null,
+        "title": "Loveless",
+        "creator": "my bloody valentine",
+        "year": "1991",
+        "description": null,
+        "source": "musicbrainz",
+        "sourceId": "cb76227e-3ac0-3002-9a10-615a5b73cc59",
+        "imageUrl": "https://coverartarchive.org/release-group/cb76227e-3ac0-3002-9a10-615a5b73cc59/front-250",
         "externalIds": [
           {
-            "provider": "lastfm",
-            "externalId": "09a09037-1ebd-3d38-a128-38ab11e6b0fe"
+            "provider": "musicbrainz",
+            "id": "cb76227e-3ac0-3002-9a10-615a5b73cc59"
           }
-        ]
+        ],
+        "creators": [
+          {
+            "name": "my bloody valentine",
+            "role": "artist"
+          }
+        ],
+        "releaseDate": "1991-11-04",
+        "genres": [
+          "shoegaze",
+          "noise pop",
+          "dream pop",
+          "rock",
+          "alternative rock"
+        ],
+        "details": {
+          "format": "Album"
+        }
       },
       "log": {
         "status": "completed",
@@ -1183,42 +1335,66 @@
     {
       "mediaTypeName": "music",
       "media": {
+        "mediaType": "music",
         "title": "Touched",
         "creator": "my bloody valentine",
-        "imageUrl": "https://coverartarchive.org/release/09a09037-1ebd-3d38-a128-38ab11e6b0fe/front-250",
-        "source": "lastfm",
-        "sourceId": "lastfm:09a09037-1ebd-3d38-a128-38ab11e6b0fe#3",
-        "year": null,
-        "genres": [],
-        "position": 3,
-        "subtype": "track",
-        "releaseDate": null,
+        "creators": [
+          {
+            "name": "my bloody valentine",
+            "role": "artist"
+          }
+        ],
+        "year": "1991",
+        "description": null,
+        "source": "musicbrainz",
+        "imageUrl": "https://coverartarchive.org/release-group/cb76227e-3ac0-3002-9a10-615a5b73cc59/front-250",
+        "sourceId": "8a6bf147-79af-466a-a2e9-53b32b0311f8",
+        "inLibrary": false,
+        "myLog": null,
         "details": {
-          "durationSec": 56
+          "durationSec": 57
         },
+        "subtype": "track",
         "externalIds": [
           {
-            "provider": "lastfm",
-            "externalId": "lastfm:09a09037-1ebd-3d38-a128-38ab11e6b0fe#3"
+            "provider": "musicbrainz",
+            "id": "8a6bf147-79af-466a-a2e9-53b32b0311f8"
           }
         ]
       },
       "parent": {
-        "title": "Loveless",
-        "imageUrl": "https://coverartarchive.org/release/09a09037-1ebd-3d38-a128-38ab11e6b0fe/front-250",
-        "source": "lastfm",
-        "sourceId": "09a09037-1ebd-3d38-a128-38ab11e6b0fe",
-        "year": null,
-        "genres": [],
+        "mediaType": "music",
         "subtype": "album",
-        "releaseDate": null,
-        "details": null,
+        "title": "Loveless",
+        "creator": "my bloody valentine",
+        "year": "1991",
+        "description": null,
+        "source": "musicbrainz",
+        "sourceId": "cb76227e-3ac0-3002-9a10-615a5b73cc59",
+        "imageUrl": "https://coverartarchive.org/release-group/cb76227e-3ac0-3002-9a10-615a5b73cc59/front-250",
         "externalIds": [
           {
-            "provider": "lastfm",
-            "externalId": "09a09037-1ebd-3d38-a128-38ab11e6b0fe"
+            "provider": "musicbrainz",
+            "id": "cb76227e-3ac0-3002-9a10-615a5b73cc59"
           }
-        ]
+        ],
+        "creators": [
+          {
+            "name": "my bloody valentine",
+            "role": "artist"
+          }
+        ],
+        "releaseDate": "1991-11-04",
+        "genres": [
+          "shoegaze",
+          "noise pop",
+          "dream pop",
+          "rock",
+          "alternative rock"
+        ],
+        "details": {
+          "format": "Album"
+        }
       },
       "log": {
         "status": "completed",
@@ -1233,42 +1409,66 @@
     {
       "mediaTypeName": "music",
       "media": {
+        "mediaType": "music",
         "title": "To Here Knows When",
         "creator": "my bloody valentine",
-        "imageUrl": "https://coverartarchive.org/release/09a09037-1ebd-3d38-a128-38ab11e6b0fe/front-250",
-        "source": "lastfm",
-        "sourceId": "lastfm:09a09037-1ebd-3d38-a128-38ab11e6b0fe#4",
-        "year": null,
-        "genres": [],
-        "position": 4,
-        "subtype": "track",
-        "releaseDate": null,
+        "creators": [
+          {
+            "name": "my bloody valentine",
+            "role": "artist"
+          }
+        ],
+        "year": "1991",
+        "description": null,
+        "source": "musicbrainz",
+        "imageUrl": "https://coverartarchive.org/release-group/cb76227e-3ac0-3002-9a10-615a5b73cc59/front-250",
+        "sourceId": "0b1e6ba5-ca30-4c7b-91b6-f2cfd4c29105",
+        "inLibrary": false,
+        "myLog": null,
         "details": {
-          "durationSec": 430
+          "durationSec": 331
         },
+        "subtype": "track",
         "externalIds": [
           {
-            "provider": "lastfm",
-            "externalId": "lastfm:09a09037-1ebd-3d38-a128-38ab11e6b0fe#4"
+            "provider": "musicbrainz",
+            "id": "0b1e6ba5-ca30-4c7b-91b6-f2cfd4c29105"
           }
         ]
       },
       "parent": {
-        "title": "Loveless",
-        "imageUrl": "https://coverartarchive.org/release/09a09037-1ebd-3d38-a128-38ab11e6b0fe/front-250",
-        "source": "lastfm",
-        "sourceId": "09a09037-1ebd-3d38-a128-38ab11e6b0fe",
-        "year": null,
-        "genres": [],
+        "mediaType": "music",
         "subtype": "album",
-        "releaseDate": null,
-        "details": null,
+        "title": "Loveless",
+        "creator": "my bloody valentine",
+        "year": "1991",
+        "description": null,
+        "source": "musicbrainz",
+        "sourceId": "cb76227e-3ac0-3002-9a10-615a5b73cc59",
+        "imageUrl": "https://coverartarchive.org/release-group/cb76227e-3ac0-3002-9a10-615a5b73cc59/front-250",
         "externalIds": [
           {
-            "provider": "lastfm",
-            "externalId": "09a09037-1ebd-3d38-a128-38ab11e6b0fe"
+            "provider": "musicbrainz",
+            "id": "cb76227e-3ac0-3002-9a10-615a5b73cc59"
           }
-        ]
+        ],
+        "creators": [
+          {
+            "name": "my bloody valentine",
+            "role": "artist"
+          }
+        ],
+        "releaseDate": "1991-11-04",
+        "genres": [
+          "shoegaze",
+          "noise pop",
+          "dream pop",
+          "rock",
+          "alternative rock"
+        ],
+        "details": {
+          "format": "Album"
+        }
       },
       "log": {
         "status": "completed",
@@ -1286,42 +1486,66 @@
     {
       "mediaTypeName": "music",
       "media": {
+        "mediaType": "music",
         "title": "When You Sleep",
         "creator": "my bloody valentine",
-        "imageUrl": "https://coverartarchive.org/release/09a09037-1ebd-3d38-a128-38ab11e6b0fe/front-250",
-        "source": "lastfm",
-        "sourceId": "lastfm:09a09037-1ebd-3d38-a128-38ab11e6b0fe#5",
-        "year": null,
-        "genres": [],
-        "position": 5,
-        "subtype": "track",
-        "releaseDate": null,
+        "creators": [
+          {
+            "name": "my bloody valentine",
+            "role": "artist"
+          }
+        ],
+        "year": "1991",
+        "description": null,
+        "source": "musicbrainz",
+        "imageUrl": "https://coverartarchive.org/release-group/cb76227e-3ac0-3002-9a10-615a5b73cc59/front-250",
+        "sourceId": "ebd67461-fbe7-4f48-a68a-0a57ee8a15c9",
+        "inLibrary": false,
+        "myLog": null,
         "details": {
-          "durationSec": 357
+          "durationSec": 252
         },
+        "subtype": "track",
         "externalIds": [
           {
-            "provider": "lastfm",
-            "externalId": "lastfm:09a09037-1ebd-3d38-a128-38ab11e6b0fe#5"
+            "provider": "musicbrainz",
+            "id": "ebd67461-fbe7-4f48-a68a-0a57ee8a15c9"
           }
         ]
       },
       "parent": {
-        "title": "Loveless",
-        "imageUrl": "https://coverartarchive.org/release/09a09037-1ebd-3d38-a128-38ab11e6b0fe/front-250",
-        "source": "lastfm",
-        "sourceId": "09a09037-1ebd-3d38-a128-38ab11e6b0fe",
-        "year": null,
-        "genres": [],
+        "mediaType": "music",
         "subtype": "album",
-        "releaseDate": null,
-        "details": null,
+        "title": "Loveless",
+        "creator": "my bloody valentine",
+        "year": "1991",
+        "description": null,
+        "source": "musicbrainz",
+        "sourceId": "cb76227e-3ac0-3002-9a10-615a5b73cc59",
+        "imageUrl": "https://coverartarchive.org/release-group/cb76227e-3ac0-3002-9a10-615a5b73cc59/front-250",
         "externalIds": [
           {
-            "provider": "lastfm",
-            "externalId": "09a09037-1ebd-3d38-a128-38ab11e6b0fe"
+            "provider": "musicbrainz",
+            "id": "cb76227e-3ac0-3002-9a10-615a5b73cc59"
           }
-        ]
+        ],
+        "creators": [
+          {
+            "name": "my bloody valentine",
+            "role": "artist"
+          }
+        ],
+        "releaseDate": "1991-11-04",
+        "genres": [
+          "shoegaze",
+          "noise pop",
+          "dream pop",
+          "rock",
+          "alternative rock"
+        ],
+        "details": {
+          "format": "Album"
+        }
       },
       "log": {
         "status": "completed",
@@ -1340,42 +1564,66 @@
     {
       "mediaTypeName": "music",
       "media": {
+        "mediaType": "music",
         "title": "I Only Said",
         "creator": "my bloody valentine",
-        "imageUrl": "https://coverartarchive.org/release/09a09037-1ebd-3d38-a128-38ab11e6b0fe/front-250",
-        "source": "lastfm",
-        "sourceId": "lastfm:09a09037-1ebd-3d38-a128-38ab11e6b0fe#6",
-        "year": null,
-        "genres": [],
-        "position": 6,
-        "subtype": "track",
-        "releaseDate": null,
+        "creators": [
+          {
+            "name": "my bloody valentine",
+            "role": "artist"
+          }
+        ],
+        "year": "1991",
+        "description": null,
+        "source": "musicbrainz",
+        "imageUrl": "https://coverartarchive.org/release-group/cb76227e-3ac0-3002-9a10-615a5b73cc59/front-250",
+        "sourceId": "86c46795-f79b-4c80-b3e9-e47630255431",
+        "inLibrary": false,
+        "myLog": null,
         "details": {
-          "durationSec": 394
+          "durationSec": 335
         },
+        "subtype": "track",
         "externalIds": [
           {
-            "provider": "lastfm",
-            "externalId": "lastfm:09a09037-1ebd-3d38-a128-38ab11e6b0fe#6"
+            "provider": "musicbrainz",
+            "id": "86c46795-f79b-4c80-b3e9-e47630255431"
           }
         ]
       },
       "parent": {
-        "title": "Loveless",
-        "imageUrl": "https://coverartarchive.org/release/09a09037-1ebd-3d38-a128-38ab11e6b0fe/front-250",
-        "source": "lastfm",
-        "sourceId": "09a09037-1ebd-3d38-a128-38ab11e6b0fe",
-        "year": null,
-        "genres": [],
+        "mediaType": "music",
         "subtype": "album",
-        "releaseDate": null,
-        "details": null,
+        "title": "Loveless",
+        "creator": "my bloody valentine",
+        "year": "1991",
+        "description": null,
+        "source": "musicbrainz",
+        "sourceId": "cb76227e-3ac0-3002-9a10-615a5b73cc59",
+        "imageUrl": "https://coverartarchive.org/release-group/cb76227e-3ac0-3002-9a10-615a5b73cc59/front-250",
         "externalIds": [
           {
-            "provider": "lastfm",
-            "externalId": "09a09037-1ebd-3d38-a128-38ab11e6b0fe"
+            "provider": "musicbrainz",
+            "id": "cb76227e-3ac0-3002-9a10-615a5b73cc59"
           }
-        ]
+        ],
+        "creators": [
+          {
+            "name": "my bloody valentine",
+            "role": "artist"
+          }
+        ],
+        "releaseDate": "1991-11-04",
+        "genres": [
+          "shoegaze",
+          "noise pop",
+          "dream pop",
+          "rock",
+          "alternative rock"
+        ],
+        "details": {
+          "format": "Album"
+        }
       },
       "log": {
         "status": "completed",
@@ -1390,42 +1638,66 @@
     {
       "mediaTypeName": "music",
       "media": {
+        "mediaType": "music",
         "title": "Alison",
         "creator": "Slowdive",
-        "imageUrl": "https://coverartarchive.org/release/07d02411-6722-4071-8130-14fb8512288a/front-250",
-        "source": "lastfm",
-        "sourceId": "lastfm:07d02411-6722-4071-8130-14fb8512288a#1",
-        "year": null,
-        "genres": [],
-        "position": 1,
-        "subtype": "track",
-        "releaseDate": null,
+        "creators": [
+          {
+            "name": "Slowdive",
+            "role": "artist"
+          }
+        ],
+        "year": "1993",
+        "description": null,
+        "source": "musicbrainz",
+        "imageUrl": "https://coverartarchive.org/release-group/46482030-ef12-319c-9c5a-5d04c39d574b/front-250",
+        "sourceId": "71463af2-2a9f-4cdb-a0bf-3ca454f58d56",
+        "inLibrary": false,
+        "myLog": null,
         "details": {
-          "durationSec": 203
+          "durationSec": 232
         },
+        "subtype": "track",
         "externalIds": [
           {
-            "provider": "lastfm",
-            "externalId": "lastfm:07d02411-6722-4071-8130-14fb8512288a#1"
+            "provider": "musicbrainz",
+            "id": "71463af2-2a9f-4cdb-a0bf-3ca454f58d56"
           }
         ]
       },
       "parent": {
-        "title": "Souvlaki",
-        "imageUrl": "https://coverartarchive.org/release/07d02411-6722-4071-8130-14fb8512288a/front-250",
-        "source": "lastfm",
-        "sourceId": "07d02411-6722-4071-8130-14fb8512288a",
-        "year": null,
-        "genres": [],
+        "mediaType": "music",
         "subtype": "album",
-        "releaseDate": null,
-        "details": null,
+        "title": "Souvlaki",
+        "creator": "Slowdive",
+        "year": "1993",
+        "description": null,
+        "source": "musicbrainz",
+        "sourceId": "46482030-ef12-319c-9c5a-5d04c39d574b",
+        "imageUrl": "https://coverartarchive.org/release-group/46482030-ef12-319c-9c5a-5d04c39d574b/front-250",
         "externalIds": [
           {
-            "provider": "lastfm",
-            "externalId": "07d02411-6722-4071-8130-14fb8512288a"
+            "provider": "musicbrainz",
+            "id": "46482030-ef12-319c-9c5a-5d04c39d574b"
           }
-        ]
+        ],
+        "creators": [
+          {
+            "name": "Slowdive",
+            "role": "artist"
+          }
+        ],
+        "releaseDate": "1993-06-01",
+        "genres": [
+          "shoegaze",
+          "dream pop",
+          "alternative rock",
+          "ambient",
+          "psychedelic"
+        ],
+        "details": {
+          "format": "Album"
+        }
       },
       "log": {
         "status": "completed",
@@ -1444,42 +1716,66 @@
     {
       "mediaTypeName": "music",
       "media": {
+        "mediaType": "music",
         "title": "Machine Gun",
         "creator": "Slowdive",
-        "imageUrl": "https://coverartarchive.org/release/07d02411-6722-4071-8130-14fb8512288a/front-250",
-        "source": "lastfm",
-        "sourceId": "lastfm:07d02411-6722-4071-8130-14fb8512288a#2",
-        "year": null,
-        "genres": [],
-        "position": 2,
-        "subtype": "track",
-        "releaseDate": null,
+        "creators": [
+          {
+            "name": "Slowdive",
+            "role": "artist"
+          }
+        ],
+        "year": "1993",
+        "description": null,
+        "source": "musicbrainz",
+        "imageUrl": "https://coverartarchive.org/release-group/46482030-ef12-319c-9c5a-5d04c39d574b/front-250",
+        "sourceId": "690e5885-fcf3-4c0a-b7b6-67dbab927739",
+        "inLibrary": false,
+        "myLog": null,
         "details": {
-          "durationSec": 262
+          "durationSec": 268
         },
+        "subtype": "track",
         "externalIds": [
           {
-            "provider": "lastfm",
-            "externalId": "lastfm:07d02411-6722-4071-8130-14fb8512288a#2"
+            "provider": "musicbrainz",
+            "id": "690e5885-fcf3-4c0a-b7b6-67dbab927739"
           }
         ]
       },
       "parent": {
-        "title": "Souvlaki",
-        "imageUrl": "https://coverartarchive.org/release/07d02411-6722-4071-8130-14fb8512288a/front-250",
-        "source": "lastfm",
-        "sourceId": "07d02411-6722-4071-8130-14fb8512288a",
-        "year": null,
-        "genres": [],
+        "mediaType": "music",
         "subtype": "album",
-        "releaseDate": null,
-        "details": null,
+        "title": "Souvlaki",
+        "creator": "Slowdive",
+        "year": "1993",
+        "description": null,
+        "source": "musicbrainz",
+        "sourceId": "46482030-ef12-319c-9c5a-5d04c39d574b",
+        "imageUrl": "https://coverartarchive.org/release-group/46482030-ef12-319c-9c5a-5d04c39d574b/front-250",
         "externalIds": [
           {
-            "provider": "lastfm",
-            "externalId": "07d02411-6722-4071-8130-14fb8512288a"
+            "provider": "musicbrainz",
+            "id": "46482030-ef12-319c-9c5a-5d04c39d574b"
           }
-        ]
+        ],
+        "creators": [
+          {
+            "name": "Slowdive",
+            "role": "artist"
+          }
+        ],
+        "releaseDate": "1993-06-01",
+        "genres": [
+          "shoegaze",
+          "dream pop",
+          "alternative rock",
+          "ambient",
+          "psychedelic"
+        ],
+        "details": {
+          "format": "Album"
+        }
       },
       "log": {
         "status": "completed",
@@ -1494,42 +1790,66 @@
     {
       "mediaTypeName": "music",
       "media": {
+        "mediaType": "music",
         "title": "40 Days",
         "creator": "Slowdive",
-        "imageUrl": "https://coverartarchive.org/release/07d02411-6722-4071-8130-14fb8512288a/front-250",
-        "source": "lastfm",
-        "sourceId": "lastfm:07d02411-6722-4071-8130-14fb8512288a#3",
-        "year": null,
-        "genres": [],
-        "position": 3,
-        "subtype": "track",
-        "releaseDate": null,
+        "creators": [
+          {
+            "name": "Slowdive",
+            "role": "artist"
+          }
+        ],
+        "year": "1993",
+        "description": null,
+        "source": "musicbrainz",
+        "imageUrl": "https://coverartarchive.org/release-group/46482030-ef12-319c-9c5a-5d04c39d574b/front-250",
+        "sourceId": "93a09000-4ee8-49ef-aa07-8ebe651e2f66",
+        "inLibrary": false,
+        "myLog": null,
         "details": {
-          "durationSec": 194
+          "durationSec": 196
         },
+        "subtype": "track",
         "externalIds": [
           {
-            "provider": "lastfm",
-            "externalId": "lastfm:07d02411-6722-4071-8130-14fb8512288a#3"
+            "provider": "musicbrainz",
+            "id": "93a09000-4ee8-49ef-aa07-8ebe651e2f66"
           }
         ]
       },
       "parent": {
-        "title": "Souvlaki",
-        "imageUrl": "https://coverartarchive.org/release/07d02411-6722-4071-8130-14fb8512288a/front-250",
-        "source": "lastfm",
-        "sourceId": "07d02411-6722-4071-8130-14fb8512288a",
-        "year": null,
-        "genres": [],
+        "mediaType": "music",
         "subtype": "album",
-        "releaseDate": null,
-        "details": null,
+        "title": "Souvlaki",
+        "creator": "Slowdive",
+        "year": "1993",
+        "description": null,
+        "source": "musicbrainz",
+        "sourceId": "46482030-ef12-319c-9c5a-5d04c39d574b",
+        "imageUrl": "https://coverartarchive.org/release-group/46482030-ef12-319c-9c5a-5d04c39d574b/front-250",
         "externalIds": [
           {
-            "provider": "lastfm",
-            "externalId": "07d02411-6722-4071-8130-14fb8512288a"
+            "provider": "musicbrainz",
+            "id": "46482030-ef12-319c-9c5a-5d04c39d574b"
           }
-        ]
+        ],
+        "creators": [
+          {
+            "name": "Slowdive",
+            "role": "artist"
+          }
+        ],
+        "releaseDate": "1993-06-01",
+        "genres": [
+          "shoegaze",
+          "dream pop",
+          "alternative rock",
+          "ambient",
+          "psychedelic"
+        ],
+        "details": {
+          "format": "Album"
+        }
       },
       "log": {
         "status": "completed",
@@ -1547,42 +1867,66 @@
     {
       "mediaTypeName": "music",
       "media": {
+        "mediaType": "music",
         "title": "Sing",
         "creator": "Slowdive",
-        "imageUrl": "https://coverartarchive.org/release/07d02411-6722-4071-8130-14fb8512288a/front-250",
-        "source": "lastfm",
-        "sourceId": "lastfm:07d02411-6722-4071-8130-14fb8512288a#4",
-        "year": null,
-        "genres": [],
-        "position": 4,
-        "subtype": "track",
-        "releaseDate": null,
+        "creators": [
+          {
+            "name": "Slowdive",
+            "role": "artist"
+          }
+        ],
+        "year": "1993",
+        "description": null,
+        "source": "musicbrainz",
+        "imageUrl": "https://coverartarchive.org/release-group/46482030-ef12-319c-9c5a-5d04c39d574b/front-250",
+        "sourceId": "e5105959-8474-4c13-b073-17cbb5edf7f0",
+        "inLibrary": false,
+        "myLog": null,
         "details": {
-          "durationSec": 288
+          "durationSec": 291
         },
+        "subtype": "track",
         "externalIds": [
           {
-            "provider": "lastfm",
-            "externalId": "lastfm:07d02411-6722-4071-8130-14fb8512288a#4"
+            "provider": "musicbrainz",
+            "id": "e5105959-8474-4c13-b073-17cbb5edf7f0"
           }
         ]
       },
       "parent": {
-        "title": "Souvlaki",
-        "imageUrl": "https://coverartarchive.org/release/07d02411-6722-4071-8130-14fb8512288a/front-250",
-        "source": "lastfm",
-        "sourceId": "07d02411-6722-4071-8130-14fb8512288a",
-        "year": null,
-        "genres": [],
+        "mediaType": "music",
         "subtype": "album",
-        "releaseDate": null,
-        "details": null,
+        "title": "Souvlaki",
+        "creator": "Slowdive",
+        "year": "1993",
+        "description": null,
+        "source": "musicbrainz",
+        "sourceId": "46482030-ef12-319c-9c5a-5d04c39d574b",
+        "imageUrl": "https://coverartarchive.org/release-group/46482030-ef12-319c-9c5a-5d04c39d574b/front-250",
         "externalIds": [
           {
-            "provider": "lastfm",
-            "externalId": "07d02411-6722-4071-8130-14fb8512288a"
+            "provider": "musicbrainz",
+            "id": "46482030-ef12-319c-9c5a-5d04c39d574b"
           }
-        ]
+        ],
+        "creators": [
+          {
+            "name": "Slowdive",
+            "role": "artist"
+          }
+        ],
+        "releaseDate": "1993-06-01",
+        "genres": [
+          "shoegaze",
+          "dream pop",
+          "alternative rock",
+          "ambient",
+          "psychedelic"
+        ],
+        "details": {
+          "format": "Album"
+        }
       },
       "log": {
         "status": "completed",
@@ -1597,42 +1941,66 @@
     {
       "mediaTypeName": "music",
       "media": {
+        "mediaType": "music",
         "title": "Here She Comes",
         "creator": "Slowdive",
-        "imageUrl": "https://coverartarchive.org/release/07d02411-6722-4071-8130-14fb8512288a/front-250",
-        "source": "lastfm",
-        "sourceId": "lastfm:07d02411-6722-4071-8130-14fb8512288a#5",
-        "year": null,
-        "genres": [],
-        "position": 5,
-        "subtype": "track",
-        "releaseDate": null,
+        "creators": [
+          {
+            "name": "Slowdive",
+            "role": "artist"
+          }
+        ],
+        "year": "1993",
+        "description": null,
+        "source": "musicbrainz",
+        "imageUrl": "https://coverartarchive.org/release-group/46482030-ef12-319c-9c5a-5d04c39d574b/front-250",
+        "sourceId": "c2d153c6-84de-4699-b048-2446ed63798a",
+        "inLibrary": false,
+        "myLog": null,
         "details": {
-          "durationSec": 137
+          "durationSec": 140
         },
+        "subtype": "track",
         "externalIds": [
           {
-            "provider": "lastfm",
-            "externalId": "lastfm:07d02411-6722-4071-8130-14fb8512288a#5"
+            "provider": "musicbrainz",
+            "id": "c2d153c6-84de-4699-b048-2446ed63798a"
           }
         ]
       },
       "parent": {
-        "title": "Souvlaki",
-        "imageUrl": "https://coverartarchive.org/release/07d02411-6722-4071-8130-14fb8512288a/front-250",
-        "source": "lastfm",
-        "sourceId": "07d02411-6722-4071-8130-14fb8512288a",
-        "year": null,
-        "genres": [],
+        "mediaType": "music",
         "subtype": "album",
-        "releaseDate": null,
-        "details": null,
+        "title": "Souvlaki",
+        "creator": "Slowdive",
+        "year": "1993",
+        "description": null,
+        "source": "musicbrainz",
+        "sourceId": "46482030-ef12-319c-9c5a-5d04c39d574b",
+        "imageUrl": "https://coverartarchive.org/release-group/46482030-ef12-319c-9c5a-5d04c39d574b/front-250",
         "externalIds": [
           {
-            "provider": "lastfm",
-            "externalId": "07d02411-6722-4071-8130-14fb8512288a"
+            "provider": "musicbrainz",
+            "id": "46482030-ef12-319c-9c5a-5d04c39d574b"
           }
-        ]
+        ],
+        "creators": [
+          {
+            "name": "Slowdive",
+            "role": "artist"
+          }
+        ],
+        "releaseDate": "1993-06-01",
+        "genres": [
+          "shoegaze",
+          "dream pop",
+          "alternative rock",
+          "ambient",
+          "psychedelic"
+        ],
+        "details": {
+          "format": "Album"
+        }
       },
       "log": {
         "status": "completed",
@@ -1647,42 +2015,66 @@
     {
       "mediaTypeName": "music",
       "media": {
+        "mediaType": "music",
         "title": "Souvlaki Space Station",
         "creator": "Slowdive",
-        "imageUrl": "https://coverartarchive.org/release/07d02411-6722-4071-8130-14fb8512288a/front-250",
-        "source": "lastfm",
-        "sourceId": "lastfm:07d02411-6722-4071-8130-14fb8512288a#6",
-        "year": null,
-        "genres": [],
-        "position": 6,
-        "subtype": "track",
-        "releaseDate": null,
+        "creators": [
+          {
+            "name": "Slowdive",
+            "role": "artist"
+          }
+        ],
+        "year": "1993",
+        "description": null,
+        "source": "musicbrainz",
+        "imageUrl": "https://coverartarchive.org/release-group/46482030-ef12-319c-9c5a-5d04c39d574b/front-250",
+        "sourceId": "4c2fc4d7-1af7-4336-909e-1390fd847583",
+        "inLibrary": false,
+        "myLog": null,
         "details": {
           "durationSec": 359
         },
+        "subtype": "track",
         "externalIds": [
           {
-            "provider": "lastfm",
-            "externalId": "lastfm:07d02411-6722-4071-8130-14fb8512288a#6"
+            "provider": "musicbrainz",
+            "id": "4c2fc4d7-1af7-4336-909e-1390fd847583"
           }
         ]
       },
       "parent": {
-        "title": "Souvlaki",
-        "imageUrl": "https://coverartarchive.org/release/07d02411-6722-4071-8130-14fb8512288a/front-250",
-        "source": "lastfm",
-        "sourceId": "07d02411-6722-4071-8130-14fb8512288a",
-        "year": null,
-        "genres": [],
+        "mediaType": "music",
         "subtype": "album",
-        "releaseDate": null,
-        "details": null,
+        "title": "Souvlaki",
+        "creator": "Slowdive",
+        "year": "1993",
+        "description": null,
+        "source": "musicbrainz",
+        "sourceId": "46482030-ef12-319c-9c5a-5d04c39d574b",
+        "imageUrl": "https://coverartarchive.org/release-group/46482030-ef12-319c-9c5a-5d04c39d574b/front-250",
         "externalIds": [
           {
-            "provider": "lastfm",
-            "externalId": "07d02411-6722-4071-8130-14fb8512288a"
+            "provider": "musicbrainz",
+            "id": "46482030-ef12-319c-9c5a-5d04c39d574b"
           }
-        ]
+        ],
+        "creators": [
+          {
+            "name": "Slowdive",
+            "role": "artist"
+          }
+        ],
+        "releaseDate": "1993-06-01",
+        "genres": [
+          "shoegaze",
+          "dream pop",
+          "alternative rock",
+          "ambient",
+          "psychedelic"
+        ],
+        "details": {
+          "format": "Album"
+        }
       },
       "log": {
         "status": "completed",
@@ -1700,42 +2092,66 @@
     {
       "mediaTypeName": "music",
       "media": {
+        "mediaType": "music",
         "title": "When the Sun Hits",
         "creator": "Slowdive",
-        "imageUrl": "https://coverartarchive.org/release/07d02411-6722-4071-8130-14fb8512288a/front-250",
-        "source": "lastfm",
-        "sourceId": "lastfm:07d02411-6722-4071-8130-14fb8512288a#7",
-        "year": null,
-        "genres": [],
-        "position": 7,
-        "subtype": "track",
-        "releaseDate": null,
+        "creators": [
+          {
+            "name": "Slowdive",
+            "role": "artist"
+          }
+        ],
+        "year": "1993",
+        "description": null,
+        "source": "musicbrainz",
+        "imageUrl": "https://coverartarchive.org/release-group/46482030-ef12-319c-9c5a-5d04c39d574b/front-250",
+        "sourceId": "ddfee9ee-aa94-48b7-b963-d0b69bef7c72",
+        "inLibrary": false,
+        "myLog": null,
         "details": {
           "durationSec": 287
         },
+        "subtype": "track",
         "externalIds": [
           {
-            "provider": "lastfm",
-            "externalId": "lastfm:07d02411-6722-4071-8130-14fb8512288a#7"
+            "provider": "musicbrainz",
+            "id": "ddfee9ee-aa94-48b7-b963-d0b69bef7c72"
           }
         ]
       },
       "parent": {
-        "title": "Souvlaki",
-        "imageUrl": "https://coverartarchive.org/release/07d02411-6722-4071-8130-14fb8512288a/front-250",
-        "source": "lastfm",
-        "sourceId": "07d02411-6722-4071-8130-14fb8512288a",
-        "year": null,
-        "genres": [],
+        "mediaType": "music",
         "subtype": "album",
-        "releaseDate": null,
-        "details": null,
+        "title": "Souvlaki",
+        "creator": "Slowdive",
+        "year": "1993",
+        "description": null,
+        "source": "musicbrainz",
+        "sourceId": "46482030-ef12-319c-9c5a-5d04c39d574b",
+        "imageUrl": "https://coverartarchive.org/release-group/46482030-ef12-319c-9c5a-5d04c39d574b/front-250",
         "externalIds": [
           {
-            "provider": "lastfm",
-            "externalId": "07d02411-6722-4071-8130-14fb8512288a"
+            "provider": "musicbrainz",
+            "id": "46482030-ef12-319c-9c5a-5d04c39d574b"
           }
-        ]
+        ],
+        "creators": [
+          {
+            "name": "Slowdive",
+            "role": "artist"
+          }
+        ],
+        "releaseDate": "1993-06-01",
+        "genres": [
+          "shoegaze",
+          "dream pop",
+          "alternative rock",
+          "ambient",
+          "psychedelic"
+        ],
+        "details": {
+          "format": "Album"
+        }
       },
       "log": {
         "status": "completed",
@@ -1755,27 +2171,28 @@
     {
       "mediaTypeName": "music",
       "media": {
+        "mediaType": "music",
         "title": "Avril 14th",
         "creator": "Aphex Twin",
-        "year": null,
-        "description": null,
-        "source": "lastfm",
-        "imageUrl": null,
-        "sourceId": "076205ee-7f45-3325-a5a4-38d27ceabd61",
-        "genres": [
-          "piano",
-          "ambient",
-          "instrumental",
-          "electronic",
-          "chillout"
+        "creators": [
+          {
+            "name": "Aphex Twin",
+            "role": "artist"
+          }
         ],
+        "year": "2001",
+        "description": null,
+        "source": "musicbrainz",
+        "imageUrl": "https://coverartarchive.org/release-group/87f1a316-510f-36c3-9f2c-38230b0e56e0/front-250",
+        "sourceId": "856d081d-320b-4b6b-8dac-4427e308296d",
+        "details": {
+          "durationSec": 125
+        },
         "subtype": "track",
-        "releaseDate": null,
-        "details": null,
         "externalIds": [
           {
-            "provider": "lastfm",
-            "externalId": "076205ee-7f45-3325-a5a4-38d27ceabd61"
+            "provider": "musicbrainz",
+            "id": "856d081d-320b-4b6b-8dac-4427e308296d"
           }
         ]
       },

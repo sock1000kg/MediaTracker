@@ -5,6 +5,7 @@ import { formatRuntime, formatMovieScore } from "@/lib/movieFormat"
 import { formatGamePlatforms, formatMetacritic, formatRawgScore } from "@/lib/gameFormat"
 import { formatAnimeScore } from "@/lib/animeFormat"
 import { boardGameMetaParts } from "@/lib/boardGameFormat"
+import { releaseTypeLabel } from "@/lib/musicFormat"
 import { num, str, strList } from "@/lib/coerce"
 
 // Never shown as raw "key: value" text
@@ -249,7 +250,7 @@ function branchFor(
   position?: number | null
 ): Branch {
   switch (subtype) {
-    case "album": return { parts: ["Album"], used: new Set() }
+    case "album": return { parts: [releaseTypeLabel(meta) ?? "Album"], used: new Set(["format", "formatTags"]) }
     case "track": return trackBranch(meta, position)
     case "anime":
     case "manga": return animeBranch(meta, subtype, source, entryProgress)

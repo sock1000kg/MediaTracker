@@ -81,7 +81,7 @@ The preferences shape (every key is optional):
 | DELETE | `/media/:id` | `{ confirm }`. Without `confirm: true` it returns a warning with the number of logs that would be deleted. |
 | GET | `/media/:id/children` | Direct children of an album or show (tracks or seasons). Each child's `log` includes `entryCount` and its newest entry. |
 | POST | `/media/:id/refresh` | Re-fetches provider details using the requesting user's key where required, updating only provider fields (title, original title, year, creator, description, image, details, subtype, releaseDate, genres, external ids). Allowed when the user has logged the item (or its parent/child). Rate-limited to once per 10 minutes per item (`429`). Custom media returns `400`. For Goodreads items, if the matched Open Library work is already held by another row, merges into it and returns `200` with `{ media, mergedInto: string }`. |
-| PUT | `/media/media-log` | `{ mediaData, logData, entry?, parent? }`. Logs a search result: it creates or reuses the media (matched through external id lookup). If the user has no log: creates the log with `entry` as its first entry. If they already do: updates the log fields sent and adds `entry` as a new entry if sent (never overwrites an existing entry). Returns `{ log, media, logCreated: boolean, entryCreated: boolean }`. Some sources are enriched the first time they're logged: Last.fm tags, TMDB director/runtime/genres, and RAWG developers/description. |
+| PUT | `/media/media-log` | `{ mediaData, logData, entry?, parent? }`. Logs a search result: it creates or reuses the media (matched through external id lookup). If the user has no log: creates the log with `entry` as its first entry. If they already do: updates the log fields sent and adds `entry` as a new entry if sent (never overwrites an existing entry). Returns `{ log, media, logCreated: boolean, entryCreated: boolean }`. Some sources are enriched the first time they're logged: TMDB director/runtime/genres, and RAWG developers/description. |
 
 ## Logs
 
@@ -140,7 +140,7 @@ Deleting a log deletes its letters; merging duplicate items moves them to the su
 | Method | Path | Description |
 | --- | --- | --- |
 | GET | `/api-key` | Your stored keys. They're encrypted at rest. |
-| POST | `/api-key` | `{ service, key }`. The `service` must be one of `ApiKeyService` (`lastfm`, `tmdb`, `rawg`, `bgg`); any unknown or unkeyed service returns `400`. Keys can be up to 512 characters. |
+| POST | `/api-key` | `{ service, key }`. The `service` must be one of `ApiKeyService` (`tmdb`, `rawg`, `bgg`); any unknown or unkeyed service returns `400`. Keys can be up to 512 characters. |
 | PUT | `/api-key` | `{ service, key }`. Replace a key for a valid `ApiKeyService` (`400` if unknown). |
 | DELETE | `/api-key` | `{ service }`. Delete a key for a valid `ApiKeyService` (`400` if unknown). |
 
@@ -151,9 +151,9 @@ All search endpoints take `q` (required) and `page` (default 1), and return `{ r
 | Method | Path | Provider | Extra parameters |
 | --- | --- | --- | --- |
 | GET | `/search/books` | Open Library | `author`, `subject`, `language` (ISO 639-2, e.g. `eng`), `yearFrom`, `yearTo`, `sort` = `relevance \| new \| old \| rating` |
-| GET | `/search/music/albums` | MusicBrainz & Last.fm (key) | none |
-| GET | `/search/music/tracks` | MusicBrainz & Last.fm (key) | none |
-| GET | `/search/music/albums/tracks` | MusicBrainz & Last.fm | `sourceId`, `provider`, `title`, `creator` — returns tracklist for an album; tracks include `inLibrary` and `myLog` (including `entryCount` and rating) |
+| GET | `/search/music/albums` | MusicBrainz | none |
+| GET | `/search/music/tracks` | MusicBrainz | none |
+| GET | `/search/music/albums/tracks` | MusicBrainz | `sourceId`, `provider`, `title`, `creator` — returns tracklist for an album; tracks include `inLibrary` and `myLog` (including `entryCount` and rating) |
 | GET | `/search/anime` | AniList | `type` = `tv \| movie \| ova \| special \| ona \| music`, `sort` = `relevance \| score \| popularity \| newest` |
 | GET | `/search/manga` | AniList | `type` = `manga \| novel \| lightnovel \| oneshot \| manhwa \| manhua`, `sort` as for anime |
 | GET | `/search/movies` | TMDB (key) | `year` |

@@ -19,6 +19,9 @@ import type { SearchResult } from "@/schemas/search/searchSchemas.js"
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 
+/** Sources whose fixture rows already hold the full provider data, so no sync job needs to fetch them again. */
+const SYNCED_SOURCES = new Set(["tmdb", "musicbrainz"])
+
 type ImportInput = Parameters<typeof createImportedMedia>[0]
 
 export interface DemoFixtureItem {
@@ -114,8 +117,8 @@ export async function seedDemoMedia(
                         genres: item.media.genres ?? undefined,
                         externalIds: item.media.externalIds ?? [],
                         details: item.media.details ?? null,
-                        syncedAt: item.media.source === "tmdb" ? new Date() : undefined,
-                        syncCheckedAt: item.media.source === "tmdb" ? new Date() : undefined,
+                        syncedAt: SYNCED_SOURCES.has(item.media.source) ? new Date() : undefined,
+                        syncCheckedAt: SYNCED_SOURCES.has(item.media.source) ? new Date() : undefined,
                     } as ImportInput["mediaData"],
                     parent: item.parent
                         ? ({
@@ -126,8 +129,8 @@ export async function seedDemoMedia(
                               releaseDate: item.parent.releaseDate ? new Date(item.parent.releaseDate) : null,
                               genres: item.parent.genres ?? undefined,
                               details: item.parent.details ?? null,
-                              syncedAt: item.parent.source === "tmdb" ? new Date() : undefined,
-                              syncCheckedAt: item.parent.source === "tmdb" ? new Date() : undefined,
+                              syncedAt: SYNCED_SOURCES.has(item.parent.source) ? new Date() : undefined,
+                              syncCheckedAt: SYNCED_SOURCES.has(item.parent.source) ? new Date() : undefined,
                           } as NonNullable<ImportInput["parent"]>)
                         : undefined,
                     logData: {

@@ -1,8 +1,7 @@
-import { backfillMusicCovers, backfillMusicData } from "@/services/musicCoverBackfillService.js"
 import { syncOpenLibraryBooks } from "@/services/openLibrarySyncService.js"
 
-export type BackfillTarget = "music" | "openlibrary" | "all"
-export const BACKFILL_TARGETS: readonly BackfillTarget[] = ["music", "openlibrary", "all"]
+export type BackfillTarget = "openlibrary" | "all"
+export const BACKFILL_TARGETS: readonly BackfillTarget[] = ["openlibrary", "all"]
 
 export function parseBackfillTarget(arg: string | undefined): BackfillTarget {
     if (arg === undefined) return "all"
@@ -21,16 +20,6 @@ export async function runBackfill(
     log: (line: string) => void = console.log
 ): Promise<Record<string, BackfillCounts>> {
     const results: Record<string, BackfillCounts> = {}
-
-    if (target === "music" || target === "all") {
-        const covers = await backfillMusicCovers()
-        const data = await backfillMusicData()
-        results.music = {
-            processed: covers.processed + data.processed,
-            updated: covers.updated + data.updated,
-        }
-        log(`music: processed ${results.music.processed}, updated ${results.music.updated}`)
-    }
 
     if (target === "openlibrary" || target === "all") {
         results.openlibrary = await syncOpenLibraryBooks()

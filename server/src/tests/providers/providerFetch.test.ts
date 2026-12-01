@@ -28,7 +28,7 @@ describe("providerFetch (P2, T1)", () => {
                 },
             }
 
-            const entry = getProviderEntry("lastfm")
+            const entry = getProviderEntry("tmdb")
             expect(entry.limiter).not.toBeNull()
             const limiter = entry.limiter!
             const originalClock = limiter.getClock()
@@ -43,8 +43,8 @@ describe("providerFetch (P2, T1)", () => {
             globalThis.fetch = fetchMock
 
             try {
-                await providerFetch("lastfm", "https://ws.audioscrobbler.com/2.0/?method=test1", { userApiKey: "k1" })
-                await providerFetch("lastfm", "https://ws.audioscrobbler.com/2.0/?method=test2", { userApiKey: "k1" })
+                await providerFetch("tmdb", "https://api.themoviedb.org/3/movie/550?a=1", { userApiKey: "k1" })
+                await providerFetch("tmdb", "https://api.themoviedb.org/3/movie/550?a=2", { userApiKey: "k1" })
 
                 expect(fetchMock).toHaveBeenCalledTimes(2)
                 expect(sleepCalls.length).toBeGreaterThanOrEqual(1)
@@ -126,7 +126,6 @@ describe("providerFetch (P2, T1)", () => {
     describe("Auth schemes (table-driven)", () => {
         const JWT = "eyJhbGciOi.eyJzdWIiOi.sig"
         const cases = [
-            { name: "lastfm", url: "https://ws.audioscrobbler.com/2.0/?method=x", key: "k-lastfm", param: "api_key", header: null },
             { name: "rawg", url: "https://api.rawg.io/api/games?search=z", key: "k-rawg", param: "key", header: null },
             { name: "tmdb", url: "https://api.themoviedb.org/3/movie/1", key: "k-v3", param: "api_key", header: null },
             { name: "tmdb", url: "https://api.themoviedb.org/3/movie/1", key: JWT, param: null, header: `Bearer ${JWT}` },

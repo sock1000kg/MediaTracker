@@ -1,111 +1,169 @@
 import { jest } from "@jest/globals"
-import { musicSearchService } from "@/services/search/lastFmSearchService.js"
+import { musicBrainzSearchService } from "@/services/search/musicBrainzSearchService.js"
 import { musicBrainzClient } from "@/services/search/musicBrainzClient.js"
+import { AppError } from "@/api/domain/error.js"
 
-describe("Album search with release-group covers", () => {
+describe("MusicBrainz album and track search", () => {
     afterEach(() => {
         jest.restoreAllMocks()
-        musicBrainzClient.releaseGroupCache.clear()
         musicBrainzClient.limiter.reset()
     })
 
-    test("three albums: MusicBrainz returns release groups for two in one request; third gets null", async () => {
-        jest.spyOn(musicSearchService, "getUserApiKey").mockResolvedValue("test-api-key")
-
-        // Mock Last.fm album.search returning 3 albums with mbids
-        const mockLastFmResponse = {
-            results: {
-                "opensearch:totalResults": "3",
-                albummatches: {
-                    album: [
-                        { name: "Carrie & Lowell", artist: "Sufjan Stevens", mbid: "mbid-carrie", url: "https://last.fm/carrie" },
-                        { name: "Drukqs", artist: "Aphex Twin", mbid: "mbid-drukqs", url: "https://last.fm/drukqs" },
-                        { name: "Rare Album", artist: "Unknown Artist", mbid: "mbid-rare", url: "https://last.fm/rare" },
+    test("searchAlbums maps release-group results to MusicBrainz SearchResult", async () => {
+        jest.spyOn(musicBrainzClient, "fetchJson").mockResolvedValue({
+            count: 2,
+            "release-groups": [
+                {
+                    id: "rg-carrie-123",
+                    title: "Carrie & Lowell",
+                    "primary-type": "EP",
+                    "secondary-types": ["Compilation"],
+                    "first-release-date": "2015-03-31",
+                    "artist-credit": [{ name: "Sufjan Stevens" }],
+                },
+                {
+                    id: "rg-collab-456",
+                    title: "Collab Album",
+                    "primary-type": "Album",
+                    "first-release-date": "2020",
+                    "artist-credit": [
+                        { name: "Artist A", joinphrase: " & " },
+                        { name: "Artist B" },
                     ],
                 },
-            },
-        }
-
-        // Mock global.fetch for Last.fm API
-        const originalFetch = global.fetch
-        global.fetch = jest.fn<typeof fetch>().mockResolvedValue({
-            ok: true,
-            status: 200,
-            json: async () => mockLastFmResponse,
-        } as Response)
-
-        // Mock MusicBrainz batch search returning release groups for 2 of the 3 in ONE request
-        const mbSpy = jest.spyOn(musicBrainzClient, "fetchJson").mockResolvedValue({
-            releases: [
-                {
-                    id: "mbid-carrie",
-                    "release-group": { id: "rg-carrie-123", "primary-type": "Album" },
-                },
-                {
-                    id: "mbid-drukqs",
-                    "release-group": { id: "rg-drukqs-456", "primary-type": "Album" },
-                },
-                // mbid-rare is NOT returned by MusicBrainz
             ],
         })
 
-        const { results } = await musicSearchService.searchAlbumsLastFm("user-1", "ambient")
-
-        expect(results).toHaveLength(3)
-
-        // MusicBrainz was called exactly ONCE with a batch query containing the IDs
-        expect(mbSpy).toHaveBeenCalledTimes(1)
-        const calledUrl = decodeURIComponent(mbSpy.mock.calls[0][0])
-        expect(calledUrl).toContain("reid:")
-        expect(calledUrl).toContain("mbid-carrie")
-        expect(calledUrl).toContain("mbid-drukqs")
-        expect(calledUrl).toContain("mbid-rare")
-
-        // The two found albums get release-group URLs
-        expect(results[0].title).toBe("Carrie & Lowell")
-        expect(results[0].imageUrl).toBe("https://coverartarchive.org/release-group/rg-carrie-123/front-250")
-
-        expect(results[1].title).toBe("Drukqs")
-        expect(results[1].imageUrl).toBe("https://coverartarchive.org/release-group/rg-drukqs-456/front-250")
-
-        // The third album whose release was not found gets null
-        expect(results[2].title).toBe("Rare Album")
-        expect(results[2].imageUrl).toBeNull()
-
-        global.fetch = originalFetch
-    })
-
-    test("a MusicBrainz failure still returns results with null covers without failing search", async () => {
-        jest.spyOn(musicSearchService, "getUserApiKey").mockResolvedValue("test-api-key")
-
-        const mockLastFmResponse = {
-            results: {
-                "opensearch:totalResults": "2",
-                albummatches: {
-                    album: [
-                        { name: "Album 1", artist: "Artist 1", mbid: "mbid-1", url: "https://last.fm/1" },
-                        { name: "Album 2", artist: "Artist 2", mbid: "mbid-2", url: "https://last.fm/2" },
-                    ],
-                },
-            },
-        }
-
-        const originalFetch = global.fetch
-        global.fetch = jest.fn<typeof fetch>().mockResolvedValue({
-            ok: true,
-            status: 200,
-            json: async () => mockLastFmResponse,
-        } as Response)
-
-        // MusicBrainz throws 503 or network failure
-        jest.spyOn(musicBrainzClient, "fetchJson").mockRejectedValue(new Error("MusicBrainz 503 Gateway Timeout"))
-
-        const { results } = await musicSearchService.searchAlbumsLastFm("user-1", "rock")
+        const { results, nextStartIndex } = await musicBrainzSearchService.searchAlbums("carrie", 1)
 
         expect(results).toHaveLength(2)
-        expect(results[0].imageUrl).toBeNull()
-        expect(results[1].imageUrl).toBeNull()
+        expect(nextStartIndex).toBeNull()
+        expect(results[0]).toMatchObject({
+            mediaType: "music",
+            subtype: "album",
+            title: "Carrie & Lowell",
+            creator: "Sufjan Stevens",
+            creators: [{ name: "Sufjan Stevens", role: "artist" }],
+            year: "2015",
+            source: "musicbrainz",
+            sourceId: "rg-carrie-123",
+            imageUrl: "https://coverartarchive.org/release-group/rg-carrie-123/front-250",
+            details: { mbReleaseGroupId: "rg-carrie-123", format: "EP", formatTags: ["Compilation"] },
+            externalIds: [{ provider: "musicbrainz", id: "rg-carrie-123" }],
+        })
+        expect(results[1].creator).toBe("Artist A & Artist B")
+        expect(results[1].year).toBe("2020")
+    })
 
-        global.fetch = originalFetch
+    test("searchAlbums excludes singles via Lucene query", async () => {
+        const fetchSpy = jest.spyOn(musicBrainzClient, "fetchJson").mockResolvedValue({
+            count: 0,
+            "release-groups": [],
+        })
+
+        await musicBrainzSearchService.searchAlbums("carrie", 1)
+
+        const requestedUrl = new URL(fetchSpy.mock.calls[0][0])
+        expect(requestedUrl.searchParams.get("query")).toMatch(/AND NOT primarytype:single$/)
+    })
+
+    test("searchTracks picks plain official Album over compilation or live release and maps durationSec", async () => {
+        jest.spyOn(musicBrainzClient, "fetchJson").mockResolvedValue({
+            count: 1,
+            recordings: [
+                {
+                    id: "rec-alison-1",
+                    title: "Alison",
+                    length: 231400,
+                    "first-release-date": "1993-05-17",
+                    "artist-credit": [{ name: "Slowdive" }],
+                    releases: [
+                        {
+                            id: "rel-comp",
+                            status: "Official",
+                            "release-group": {
+                                id: "rg-comp",
+                                "primary-type": "Album",
+                                "secondary-types": ["Compilation"],
+                            },
+                        },
+                        {
+                            id: "rel-live",
+                            status: "Official",
+                            "release-group": {
+                                id: "rg-live",
+                                "primary-type": "Album",
+                                "secondary-types": ["Live"],
+                            },
+                        },
+                        {
+                            id: "rel-bootleg",
+                            status: "Bootleg",
+                            "release-group": {
+                                id: "rg-bootleg",
+                                "primary-type": "Album",
+                            },
+                        },
+                        {
+                            id: "rel-studio",
+                            status: "Official",
+                            "release-group": {
+                                id: "rg-souvlaki",
+                                "primary-type": "Album",
+                                "secondary-types": [],
+                            },
+                        },
+                    ],
+                },
+            ],
+        })
+
+        const { results, nextStartIndex } = await musicBrainzSearchService.searchTracks("alison", 1)
+
+        expect(results).toHaveLength(1)
+        expect(nextStartIndex).toBeNull()
+        expect(results[0]).toMatchObject({
+            mediaType: "music",
+            subtype: "track",
+            title: "Alison",
+            creator: "Slowdive",
+            year: "1993",
+            source: "musicbrainz",
+            sourceId: "rec-alison-1",
+            imageUrl: "https://coverartarchive.org/release-group/rg-souvlaki/front-250",
+            details: {
+                durationSec: 231,
+                mbReleaseGroupId: "rg-souvlaki",
+            },
+            externalIds: [{ provider: "musicbrainz", id: "rec-alison-1" }],
+        })
+    })
+
+    test("nextStartIndex is page + 1 when count says more exist and null on last page", async () => {
+        const pageItems = Array.from({ length: 25 }, (_, i) => ({
+            id: `rg-${i}`,
+            title: `Album ${i}`,
+        }))
+
+        const fetchSpy = jest.spyOn(musicBrainzClient, "fetchJson")
+            .mockResolvedValueOnce({ count: 30, "release-groups": pageItems })
+            .mockResolvedValueOnce({ count: 30, "release-groups": pageItems.slice(0, 5) })
+
+        const page1 = await musicBrainzSearchService.searchAlbums("test", 1)
+        expect(page1.nextStartIndex).toBe(2)
+
+        const page2 = await musicBrainzSearchService.searchAlbums("test", 2)
+        expect(page2.nextStartIndex).toBeNull()
+        expect(fetchSpy).toHaveBeenCalledTimes(2)
+    })
+
+    test("MusicBrainz failure throws AppError 502", async () => {
+        jest.spyOn(console, "warn").mockImplementation(() => {})
+        jest.spyOn(musicBrainzClient, "fetchJson").mockRejectedValue(new Error("network down"))
+
+        await expect(musicBrainzSearchService.searchAlbums("loveless", 1)).rejects.toMatchObject({
+            status: 502,
+        })
+        await expect(musicBrainzSearchService.searchTracks("alison", 1)).rejects.toBeInstanceOf(AppError)
     })
 })

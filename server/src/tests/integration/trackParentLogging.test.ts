@@ -1,11 +1,21 @@
 import request from 'supertest'
+import { jest } from '@jest/globals'
 import app from '@/app.js'
 import { prisma } from '@/tests/jest.setup.js'
+import { musicBrainzClient } from '@/services/search/musicBrainzClient.js'
 
 describe('Track parent linking and duplicate track names', () => {
     const username = 'TrackParentUser'
     let token: string
     let userId: string
+
+    beforeEach(() => {
+        jest.spyOn(musicBrainzClient, 'getReleaseGroup').mockResolvedValue(null)
+    })
+
+    afterEach(() => {
+        jest.restoreAllMocks()
+    })
 
     beforeAll(async () => {
         await prisma.user.deleteMany({ where: { username } })
@@ -45,7 +55,7 @@ describe('Track parent linking and duplicate track names', () => {
                 mediaType: 'music',
                 creator: 'my bloody valentine',
                 year: 1991,
-                source: 'lastfm',
+                source: 'musicbrainz',
                 sourceId: 'test-track-only-shallow',
                 subtype: 'track',
                 details: { trackNumber: 1, durationSec: 257 },
@@ -54,7 +64,7 @@ describe('Track parent linking and duplicate track names', () => {
                 title: 'Loveless',
                 creator: 'my bloody valentine',
                 year: 1991,
-                source: 'lastfm',
+                source: 'musicbrainz',
                 sourceId: 'test-album-loveless',
                 subtype: 'album',
                 details: {},
@@ -74,7 +84,7 @@ describe('Track parent linking and duplicate track names', () => {
 
         // Verify album was created under system user
         const album = await prisma.media.findFirst({
-            where: { provider: 'lastfm', providerId: 'test-album-loveless' },
+            where: { provider: 'musicbrainz', providerId: 'test-album-loveless' },
             include: { logs: true },
         })
         expect(album).not.toBeNull()
@@ -84,7 +94,7 @@ describe('Track parent linking and duplicate track names', () => {
 
         // Verify track was created and linked to album
         const track = await prisma.media.findFirst({
-            where: { provider: 'lastfm', providerId: 'test-track-only-shallow' },
+            where: { provider: 'musicbrainz', providerId: 'test-track-only-shallow' },
             include: { logs: true },
         })
         expect(track).not.toBeNull()
@@ -103,7 +113,7 @@ describe('Track parent linking and duplicate track names', () => {
                 mediaType: 'music',
                 creator: 'my bloody valentine',
                 year: 1991,
-                source: 'lastfm',
+                source: 'musicbrainz',
                 sourceId: 'test-track-loomer',
                 subtype: 'track',
                 details: { trackNumber: 2, durationSec: 158 },
@@ -112,7 +122,7 @@ describe('Track parent linking and duplicate track names', () => {
                 title: 'Loveless',
                 creator: 'my bloody valentine',
                 year: 1991,
-                source: 'lastfm',
+                source: 'musicbrainz',
                 sourceId: 'test-album-loveless',
                 subtype: 'album',
                 details: {},
@@ -131,15 +141,15 @@ describe('Track parent linking and duplicate track names', () => {
         expect(res.statusCode).toBe(201)
 
         const albumCount = await prisma.media.count({
-            where: { provider: 'lastfm', providerId: 'test-album-loveless' },
+            where: { provider: 'musicbrainz', providerId: 'test-album-loveless' },
         })
         expect(albumCount).toBe(1)
 
         const album = await prisma.media.findFirst({
-            where: { provider: 'lastfm', providerId: 'test-album-loveless' },
+            where: { provider: 'musicbrainz', providerId: 'test-album-loveless' },
         })
         const track2 = await prisma.media.findFirst({
-            where: { provider: 'lastfm', providerId: 'test-track-loomer' },
+            where: { provider: 'musicbrainz', providerId: 'test-track-loomer' },
         })
         expect(track2?.parentId).toBe(album?.id)
         expect(track2?.position).toBe(2)
@@ -153,7 +163,7 @@ describe('Track parent linking and duplicate track names', () => {
                 mediaType: 'music',
                 creator: 'SameArtist',
                 year: 2020,
-                source: 'lastfm',
+                source: 'musicbrainz',
                 sourceId: 'test-track-intro-album-a',
                 subtype: 'track',
                 details: { trackNumber: 1 },
@@ -162,7 +172,7 @@ describe('Track parent linking and duplicate track names', () => {
                 title: 'Album A',
                 creator: 'SameArtist',
                 year: 2020,
-                source: 'lastfm',
+                source: 'musicbrainz',
                 sourceId: 'test-album-a',
                 subtype: 'album',
                 details: {},
@@ -177,7 +187,7 @@ describe('Track parent linking and duplicate track names', () => {
                 mediaType: 'music',
                 creator: 'SameArtist',
                 year: 2020,
-                source: 'lastfm',
+                source: 'musicbrainz',
                 sourceId: 'test-track-intro-album-b',
                 subtype: 'track',
                 details: { trackNumber: 1 },
@@ -186,7 +196,7 @@ describe('Track parent linking and duplicate track names', () => {
                 title: 'Album B',
                 creator: 'SameArtist',
                 year: 2020,
-                source: 'lastfm',
+                source: 'musicbrainz',
                 sourceId: 'test-album-b',
                 subtype: 'album',
                 details: {},

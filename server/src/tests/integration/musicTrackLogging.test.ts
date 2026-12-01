@@ -1,3 +1,4 @@
+import crypto from "node:crypto"
 import request from "supertest"
 import { jest } from "@jest/globals"
 import app from "@/app.js"
@@ -8,6 +9,7 @@ describe("Music track cover logging", () => {
     const username = "MusicTrackLogUser"
     let token: string
     let userId: string
+    const createdProviderIds: string[] = []
 
     beforeAll(async () => {
         await prisma.user.deleteMany({ where: { username } })
@@ -30,105 +32,25 @@ describe("Music track cover logging", () => {
         await prisma.media.deleteMany({
             where: {
                 OR: [
-                    { providerId: { startsWith: "test-track-standalone-" } },
-                    { providerId: { startsWith: "test-track-nomatch-" } },
-                    { providerId: { startsWith: "test-track-tracklist-" } },
-                    { providerId: { startsWith: "test-album-tracklist-" } },
-                    { providerId: { startsWith: "test-track-fail-" } },
+                    { providerId: { in: createdProviderIds } },
+                    { providerId: "rg-mb-parent-track-test" },
+                    { providerId: "rec-mb-child-track-test" },
                 ],
             },
         })
         await prisma.user.deleteMany({ where: { username } })
     })
 
-    beforeEach(() => {
-        // No network: the recording search after the cover lookup finds nothing
-        jest.spyOn(musicBrainzClient, "resolveTrackRecording").mockResolvedValue({ status: "none" })
-    })
-
     afterEach(() => {
         jest.restoreAllMocks()
     })
 
-    test("logging a standalone track resolves its album's release group via recording search and stores the cover", async () => {
-        const resolveSpy = jest.spyOn(musicBrainzClient, "resolveTrackCover").mockResolvedValue({
-            status: "found",
-            imageUrl: "https://coverartarchive.org/release-group/rg-standalone-cover/front-250",
-        })
-
-        const payload = {
-            mediaData: {
-                title: "Avril 14th",
-                mediaType: "music",
-                creator: "Aphex Twin",
-                source: "lastfm",
-                sourceId: "test-track-standalone-avril",
-                imageUrl: null,
-                subtype: "track",
-            },
-            logData: {
-                status: "completed",
-                rating: 98,
-            },
-        }
-
-        const res = await request(app)
-            .put("/media/media-log")
-            .set("Authorization", `Bearer ${token}`)
-            .send(payload)
-
-        expect(res.statusCode).toBe(201)
-        expect(resolveSpy).toHaveBeenCalledWith("Aphex Twin", "Avril 14th")
-
-        const savedTrack = await prisma.media.findFirst({
-            where: { provider: "lastfm", providerId: "test-track-standalone-avril" },
-        })
-
-        expect(savedTrack).not.toBeNull()
-        expect(savedTrack?.imageUrl).toBe("https://coverartarchive.org/release-group/rg-standalone-cover/front-250")
-        expect(savedTrack?.syncCheckedAt).toBeTruthy()
-    })
-
-    test("a track with no MusicBrainz match stays null", async () => {
-        const resolveSpy = jest.spyOn(musicBrainzClient, "resolveTrackCover").mockResolvedValue({
-            status: "none",
-        })
-
-        const payload = {
-            mediaData: {
-                title: "Obscure B-Side",
-                mediaType: "music",
-                creator: "Obscure Band",
-                source: "lastfm",
-                sourceId: "test-track-nomatch-obscure",
-                imageUrl: null,
-                subtype: "track",
-            },
-            logData: {
-                status: "completed",
-                rating: 75,
-            },
-        }
-
-        const res = await request(app)
-            .put("/media/media-log")
-            .set("Authorization", `Bearer ${token}`)
-            .send(payload)
-
-        expect(res.statusCode).toBe(201)
-        expect(resolveSpy).toHaveBeenCalledWith("Obscure Band", "Obscure B-Side")
-
-        const savedTrack = await prisma.media.findFirst({
-            where: { provider: "lastfm", providerId: "test-track-nomatch-obscure" },
-        })
-
-        expect(savedTrack).not.toBeNull()
-        expect(savedTrack?.imageUrl).toBeNull()
-        expect(savedTrack?.syncCheckedAt).toBeTruthy()
-    })
-
     test("a track logged from a tracklist keeps the album cover without recording search", async () => {
-        const resolveSpy = jest.spyOn(musicBrainzClient, "resolveTrackCover")
+        jest.spyOn(musicBrainzClient, "getReleaseGroup").mockResolvedValue(null)
+
+        const trackId = crypto.randomUUID()
+        const albumId = crypto.randomUUID()
+        createdProviderIds.push(trackId, albumId)
 
         const albumCoverUrl = "https://coverartarchive.org/release-group/rg-album-parent/front-250"
         const payload = {
@@ -136,8 +58,8 @@ describe("Music track cover logging", () => {
                 title: "Track From Tracklist",
                 mediaType: "music",
                 creator: "Album Artist",
-                source: "lastfm",
-                sourceId: "test-track-tracklist-1",
+                source: "musicbrainz",
+                sourceId: trackId,
                 imageUrl: null,
                 subtype: "track",
                 details: { trackNumber: 1 },
@@ -145,8 +67,8 @@ describe("Music track cover logging", () => {
             parent: {
                 title: "Parent Album",
                 creator: "Album Artist",
-                source: "lastfm",
-                sourceId: "test-album-tracklist-1",
+                source: "musicbrainz",
+                sourceId: albumId,
                 imageUrl: albumCoverUrl,
                 subtype: "album",
             },
@@ -163,79 +85,140 @@ describe("Music track cover logging", () => {
 
         expect(res.statusCode).toBe(201)
 
-        // Recording search must NOT be called because it was logged from a tracklist
-        expect(resolveSpy).not.toHaveBeenCalled()
-
         const savedTrack = await prisma.media.findFirst({
-            where: { provider: "lastfm", providerId: "test-track-tracklist-1" },
+            where: { provider: "musicbrainz", providerId: trackId },
         })
 
         expect(savedTrack).not.toBeNull()
         expect(savedTrack?.imageUrl).toBe(albumCoverUrl)
     })
 
-    test("logging a track while MusicBrainz fails leaves imageUrl null and no syncCheckedAt; later successful log fills it", async () => {
-        // Step 1: MusicBrainz fails with status: "failed" (e.g. timeout / network error / 500)
-        jest.spyOn(musicBrainzClient, "resolveTrackCover").mockResolvedValue({
-            status: "failed",
+    test("logging a source: musicbrainz track with details.mbReleaseGroupId links it to existing album as parent", async () => {
+        const albumRgid = "rg-mb-parent-track-test"
+        jest.spyOn(musicBrainzClient, "getReleaseGroup").mockResolvedValue({
+            id: albumRgid,
+            title: "Parent MB Album",
+            "artist-credit": [{ name: "Parent MB Artist" }],
+            "primary-type": "Album",
+            "secondary-types": [],
+            genres: [],
         })
 
-        const payload = {
-            mediaData: {
-                title: "Track Outage",
-                mediaType: "music",
-                creator: "Outage Artist",
-                source: "lastfm",
-                sourceId: "test-track-fail-retry-1",
-                imageUrl: null,
-                subtype: "track",
-            },
-            logData: {
-                status: "completed",
-                rating: 80,
-            },
-        }
-
-        const res1 = await request(app)
-            .put("/media/media-log")
-            .set("Authorization", `Bearer ${token}`)
-            .send(payload)
-
-        expect(res1.statusCode).toBe(201)
-
-        const savedTrackAfterFail = await prisma.media.findFirst({
-            where: { provider: "lastfm", providerId: "test-track-fail-retry-1" },
-        })
-
-        expect(savedTrackAfterFail).not.toBeNull()
-        expect(savedTrackAfterFail?.imageUrl).toBeNull()
-        expect(savedTrackAfterFail?.syncCheckedAt).toBeNull()
-
-        // Step 2: Later successful log (or retry) fills the cover and stamps syncCheckedAt
-        jest.spyOn(musicBrainzClient, "resolveTrackCover").mockResolvedValue({
-            status: "found",
-            imageUrl: "https://coverartarchive.org/release-group/rg-resolved-later/front-250",
-        })
-
-        const res2 = await request(app)
+        // First log the album
+        const albumRes = await request(app)
             .put("/media/media-log")
             .set("Authorization", `Bearer ${token}`)
             .send({
-                ...payload,
-                logData: {
-                    status: "completed",
-                    rating: 85,
+                mediaData: {
+                    title: "Parent MB Album",
+                    mediaType: "music",
+                    creator: "Parent MB Artist",
+                    source: "musicbrainz",
+                    sourceId: albumRgid,
+                    imageUrl: `https://coverartarchive.org/release-group/${albumRgid}/front-250`,
+                    subtype: "album",
+                    details: { mbReleaseGroupId: albumRgid },
                 },
+                logData: { status: "completed" },
             })
+        expect(albumRes.statusCode).toBe(201)
 
-        expect(res2.statusCode).toBe(201)
-
-        const savedTrackAfterSuccess = await prisma.media.findFirst({
-            where: { provider: "lastfm", providerId: "test-track-fail-retry-1" },
+        const parentAlbum = await prisma.media.findFirstOrThrow({
+            where: { provider: "musicbrainz", providerId: albumRgid },
         })
 
-        expect(savedTrackAfterSuccess).not.toBeNull()
-        expect(savedTrackAfterSuccess?.imageUrl).toBe("https://coverartarchive.org/release-group/rg-resolved-later/front-250")
-        expect(savedTrackAfterSuccess?.syncCheckedAt).toBeTruthy()
+        const trackRes = await request(app)
+            .put("/media/media-log")
+            .set("Authorization", `Bearer ${token}`)
+            .send({
+                mediaData: {
+                    title: "Child MB Track",
+                    mediaType: "music",
+                    creator: "Parent MB Artist",
+                    source: "musicbrainz",
+                    sourceId: "rec-mb-child-track-test",
+                    imageUrl: `https://coverartarchive.org/release-group/${albumRgid}/front-250`,
+                    subtype: "track",
+                    details: { durationSec: 210, mbReleaseGroupId: albumRgid },
+                },
+                logData: { status: "completed", rating: 88 },
+            })
+        expect(trackRes.statusCode).toBe(201)
+
+        const savedTrack = await prisma.media.findFirstOrThrow({
+            where: { provider: "musicbrainz", providerId: "rec-mb-child-track-test" },
+            include: { externalIds: true },
+        })
+        expect(savedTrack.parentId).toBe(parentAlbum.id)
+        expect(savedTrack.subtype).toBe("track")
+        expect(savedTrack.syncedAt).toBeTruthy()
+        expect(savedTrack.syncCheckedAt).toBeTruthy()
+        expect(savedTrack.externalIds.some(e => e.externalId === albumRgid)).toBe(false)
+        expect((savedTrack.details as Record<string, unknown> | null)?.mbReleaseGroupId).toBeUndefined()
+    })
+
+    test("logging a MusicBrainz track first, then its album, stores two rows", async () => {
+        const recordingId = crypto.randomUUID()
+        const releaseGroupId = crypto.randomUUID()
+        createdProviderIds.push(recordingId, releaseGroupId)
+
+        const trackRes = await request(app)
+            .put("/media/media-log")
+            .set("Authorization", `Bearer ${token}`)
+            .send({
+                mediaData: {
+                    title: "Track Before Album",
+                    mediaType: "music",
+                    creator: "Order Artist",
+                    source: "musicbrainz",
+                    sourceId: recordingId,
+                    imageUrl: null,
+                    subtype: "track",
+                    details: { durationSec: 200, mbReleaseGroupId: releaseGroupId },
+                },
+                logData: { status: "completed", rating: 82 },
+            })
+        expect(trackRes.statusCode).toBe(201)
+
+        jest.spyOn(musicBrainzClient, "getReleaseGroup").mockResolvedValue({
+            id: releaseGroupId,
+            title: "Album Logged Second",
+            "artist-credit": [{ name: "Order Artist" }],
+            "primary-type": "Album",
+            "secondary-types": [],
+            genres: [],
+        })
+
+        const albumRes = await request(app)
+            .put("/media/media-log")
+            .set("Authorization", `Bearer ${token}`)
+            .send({
+                mediaData: {
+                    title: "Album Logged Second",
+                    mediaType: "music",
+                    creator: "Order Artist",
+                    source: "musicbrainz",
+                    sourceId: releaseGroupId,
+                    imageUrl: null,
+                    subtype: "album",
+                    details: { mbReleaseGroupId: releaseGroupId },
+                },
+                logData: { status: "completed", rating: 90 },
+            })
+        expect(albumRes.statusCode).toBe(201)
+        expect(albumRes.body.media.id).not.toBe(trackRes.body.media.id)
+
+        const albumRow = await prisma.media.findUniqueOrThrow({
+            where: { id: albumRes.body.media.id },
+        })
+        expect(albumRow.provider).toBe("musicbrainz")
+        expect(albumRow.providerId).toBe(releaseGroupId)
+
+        const trackRow = await prisma.media.findUniqueOrThrow({
+            where: { id: trackRes.body.media.id },
+            include: { externalIds: true },
+        })
+        expect(trackRow.externalIds.some(e => e.externalId === recordingId)).toBe(true)
+        expect(trackRow.externalIds.some(e => e.externalId === releaseGroupId)).toBe(false)
     })
 })

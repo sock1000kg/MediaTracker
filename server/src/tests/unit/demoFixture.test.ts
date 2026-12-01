@@ -107,14 +107,18 @@ describe("Demo Media Fixture (Unit)", () => {
                 expect(item.media.title).toBeTruthy()
                 expect(item.media.source).toBeTruthy()
                 expect(item.media.sourceId).toBeTruthy()
-                if (item.mediaTypeName === "music" && item.media.subtype === "track" && !item.parent) {
-                    expect(item.media.imageUrl).toBeNull()
-                } else {
-                    expect(item.media.imageUrl).toBeTruthy()
-                    expect(item.media.imageUrl).toMatch(/^https:\/\//)
-                }
+                expect(item.media.imageUrl).toMatch(/^https:\/\//)
             }
         })
+    })
+
+    it("music comes from MusicBrainz, with no Last.fm data left", () => {
+        const music = fixture.items.filter(i => i.mediaTypeName === "music")
+        for (const item of music) {
+            expect(item.media.source).toBe("musicbrainz")
+            if (item.parent) expect(item.parent.source).toBe("musicbrainz")
+        }
+        expect(JSON.stringify(music)).not.toMatch(/lastfm|last\.fm/i)
     })
 
     describe("Strict details schema validation", () => {

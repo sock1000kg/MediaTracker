@@ -398,7 +398,7 @@ Shared, in `components/media-view/`: `Cover` (id, title, imageUrl, aspect, size)
 
 ### Search results and "Load more…" (task 18)
 
-- **Result row** (`components/search/ResultRow.tsx`, on `RowShell`): cover (portrait; square for music, wide for games), title in `font-display` with a muted "creator · year" byline, original title, a detail line (kind label in small caps `text-link`, then `resultDetailParts` from `lib/resultView.ts`: book publisher / pages, music Album / Track, or the anime / movie / game format helpers), description in `ClampText`, category tags, and the provider link ("View on Open Library / Google Books / Last.fm / MyAnimeList / TMDB / RAWG"). Aside: a "Logged" tag when logged, then the amber "+ Log" button, which reads "Edit log" when the item is already logged (it opens the existing log, as before).
+- **Result row** (`components/search/ResultRow.tsx`, on `RowShell`): cover (portrait; square for music, wide for games), title in `font-display` with a muted "creator · year" byline, original title, a detail line (kind label in small caps `text-link`, then `resultDetailParts` from `lib/resultView.ts`: book publisher / pages, music Album / Track, or the anime / movie / game format helpers), description in `ClampText`, category tags, and the provider link ("View on Open Library / Google Books / MusicBrainz / MyAnimeList / TMDB / RAWG"). Aside: a "Logged" tag when logged, then the amber "+ Log" button, which reads "Edit log" when the item is already logged (it opens the existing log, as before). Music album rows add the release type after the year (`releaseTypeLabel`: "1990 · Album", "2005 · EP · Compilation").
 - **Result tile** (`ResultTile.tsx`, on `TileShell`): cover with a "Logged" badge, title, "kind · creator", compact "+ Log" / "Edit log". Grid is `repeat(auto-fill, minmax(150px, 1fr))`, same as Logs.
 - **Covers** without an image use the lettered block; the colour comes from `coverTokenFromKey("source:sourceId")`.
 - **Controls:** `ViewControls` without `groupOptions` shows only the List / Grid pill. It sits beside "Hide logged". The choice is stored per page as `search.view.books|music|anime|movies|tv|games` (default List). Paging, Hide logged, empty / loading / error states and backdrops are unchanged.
@@ -455,7 +455,7 @@ Mock: https://claude.ai/artifact/Fe1EhuNYSqMHGnQg3TCUWN . A one-screen, funny fr
    - **Hand art is the user's own**: a 32×32 pixel hand, palm up, fingers pointing outward, wrist toward the dude. `src/assets/landing/hand-right.png` is the user's drawing (white background made transparent, hand pixels made fully opaque, colours unchanged). `hand-left.png` is its mirror, recoloured to the dude's cyan with the painted shading kept. Render both `aria-hidden` with `image-rendering: pixelated`, the same size as the dude (32 art pixels in 16 dude pixels), **in front of** the dude (hands above him in stacking order, both of them), sitting a little lower than his middle, wrists overlapping his sides. Each pill sits on the palm (about 42% / 58% across, 36% down). No hand-coded pixel hands.
    - No handwritten aside on this page.
    - The dude's eyes glance toward whichever button is hovered or focused (§4 glance, 1px), and blink as usual.
-4. **Footer** (`text-xs text-muted-foreground`): a single "GitHub" link to the repository, and "Data from Open Library, Last.fm, AniList, TMDB, RAWG and BoardGameGeek."
+4. **Footer** (`text-xs text-muted-foreground`): a single "GitHub" link to the repository, and "Data from Open Library, MusicBrainz, AniList, TMDB, RAWG and BoardGameGeek."
 
 ### Demo account card (on the Login page, not the landing)
 - A small card pinned to the **top-right corner of `/login`** (`absolute top-3 right-3`, `max-w-60`, `bg-card`, soft card shadow, `text-sm`). Title "Just looking?", then `user: demo` and `pass: …` in monospace. No copy buttons: the fill button below does the job.
@@ -490,9 +490,9 @@ Feature lists, screenshots, pricing, sign-up forms on the landing page itself, c
 ## 17. Search pages: shared structure (2026-11)
 
 All six search pages are thin: state + a `fetchPage` + their own controls. Everything else is shared, so a fix lands everywhere at once.
-- `components/search/SearchPageShell` (frame + backdrop), `SearchHeader` (title, attribution, the "Type a name..." input from `SEARCH_PLACEHOLDER`, the round Search button, **disabled while a search runs**, then page controls), `SearchResults` (loading line, errors, missing-key notice, toolbar with List/Grid + Hide logged, empty states, the "More" button), `SearchControls` (`FilterSelect` for header dropdowns, `YearInput`).
+- `components/search/SearchPageShell` (frame + backdrop), `SearchHeader` (title, attribution, the "Type a name..." input from `SEARCH_PLACEHOLDER` (music passes `MUSIC_SEARCH_PLACEHOLDER`, "Album or song, plus the artist", as its `placeholder`), the round Search button, **disabled while a search runs**, then page controls), `SearchResults` (loading line, errors, missing-key notice, toolbar with List/Grid + Hide logged, empty states, the "More" button), `SearchControls` (`FilterSelect` for header dropdowns, `YearInput`).
 - Hooks: `useProviderSearch` (paged query, de-duplicated by `sourceId`, hidden-logged split, `busy`), `useSearchLogging` (log dialog; create or edit; refreshes logs, media and tags), `useHideLogged(page)` (server pref, then device value).
-- `lib/searchQuery.ts`: the placeholder, `MISSING_KEY_PROVIDERS` (server error → "You'll need a TMDB / RAWG / Last.fm / BoardGameGeek key first"), `searchOnEnter`, `parseYear`.
+- `lib/searchQuery.ts`: the placeholder, `MISSING_KEY_PROVIDERS` (server error → "You'll need a TMDB / RAWG / BoardGameGeek key first"), `searchOnEnter`, `parseYear`.
 - Every provider that needs a key uses **the user's own key** (Settings → API Keys). The server's env keys only seed the demo account.
 
 ## 18. Board games (task 40)

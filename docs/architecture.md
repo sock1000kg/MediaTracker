@@ -5,7 +5,7 @@ Browser (React SPA) ──HTTPS──▶ Express API ──▶ PostgreSQL (Prism
         │                          │
         │                          ├──▶ Valkey ◀── BullMQ worker (in-process by default)
         │                          │
-        │                          └──▶ Search providers: Open Library, Last.fm, AniList, TMDB, RAWG, BoardGameGeek
+        │                          └──▶ Search providers: Open Library, MusicBrainz, AniList, TMDB, RAWG, BoardGameGeek
         └── access token in localStorage, refresh token in an HttpOnly cookie
 ```
 
@@ -77,11 +77,11 @@ Each provider lives in `services/search/*SearchService.ts`, and they share the s
 - **Responses:** validated against Zod schemas and mapped to a common `SearchResult`.
 - **Request limits:** a per-attempt timeout, with one retry on `429`.
 - **Error mapping:** a missing user key gives `404`, a rejected key gives `400` (never `401`, which the client treats as an expired session), a provider failure gives `502`, a provider rate limit or outage gives `503`, and a timeout gives `504`.
-- **Keys:** Last.fm, TMDB, RAWG, and BoardGameGeek use the user's own API key/token (`UserAPIKey`, encrypted with `API_KEY_SECRET`; token from boardgamegeek.com/applications). Open Library and AniList need none. AniList calls are throttled to stay under its public rate limit (existing Jikan data is still supported).
-- **Music:** Music data stored in MediaTracker comes from MusicBrainz (release groups for albums, recordings for tracks, curated genres and Cover Art Archive URLs). Last.fm ranks search results and provides a fallback for genres only when MusicBrainz has none.
+- **Keys:** TMDB, RAWG, and BoardGameGeek use the user's own API key/token (`UserAPIKey`, encrypted with `API_KEY_SECRET`; token from boardgamegeek.com/applications). Open Library and AniList need none. AniList calls are throttled to stay under its public rate limit (existing Jikan data is still supported).
+- **Music:** Music data stored in MediaTracker comes from MusicBrainz (release groups for albums, recordings for tracks, curated genres and Cover Art Archive URLs). Search uses MusicBrainz release-group and recording search (no key); covers come from the Cover Art Archive.
 - **Refresh:** Automatic for TMDB (6-month refresh job); on demand for everything else via `POST /media/:id/refresh`.
 - **Log-time enrichment:** some details are fetched once, the first time a result is logged, and stored on the shared media:
-  - MusicBrainz release-group details and curated genres (with Last.fm top tags fallback)
+  - MusicBrainz release-group details and curated genres
   - the TMDB director, runtime and genres
   - the RAWG developers, publishers and description
 
@@ -112,7 +112,6 @@ Jobs:
 - `import.letterboxd`: imports a Letterboxd ZIP export (ratings, diary logs, watchlist, likes, and custom lists as collections).
 - `demo.reset`: resets the demo account. Scheduled weekly with an idempotent job scheduler, so it runs once even with several instances.
 - `tmdb.refresh`: refreshes stale TMDB rows older than 6 months (`syncedAt`) or purges unlinked items (`purgedAt`).
-- `music.coverBackfill`: walks Last.fm music media to migrate release URLs to release-group URLs and resolve covers for standalone tracks via MusicBrainz, updating `syncedAt` and `syncCheckedAt`. Enqueued at server startup and after demo resets.
 - `openlibrary.sync`: rate-limited background job syncing Open Library data (covers, genres, publishers, page counts, work keys) for Goodreads book rows missing `syncedAt`. Uses batched ISBN queries followed by title/author queries. Enqueued after Goodreads imports, on server startup, and after demo resets.
 
 Users see their jobs through `GET /jobs` and `GET /jobs/:id`, and only their own. The worker runs in the API process by default (`QUEUE_WORKER=true`).
@@ -124,13 +123,13 @@ Users see their jobs through `GET /jobs` and `GET /jobs/:id`, and only their own
 - **Rotation:** `POST /auth/refresh` swaps the refresh token for a new one. A token that has already been rotated is rejected, without clearing the newer cookie.
 - **The client (`client/src/api/clientWrapper.ts`)** retries a `401` once after a refresh. Refreshes are **single-flight**, within a tab and across tabs (Web Locks), so several requests that fail at once trigger exactly one refresh.
 - **Password change:** signs out other sessions. Account deletion needs the password and the username typed in.
-- **API key services:** API key service identifiers are strictly validated against the `ApiKeyService` enum (`lastfm`, `tmdb`, `rawg`, `bgg`).
+- **API key services:** API key service identifiers are strictly validated against the `ApiKeyService` enum (`tmdb`, `rawg`, `bgg`).
 
 ## Upgrading to 1.3.0
 
 - Database migration `20261118160000_refresh_tokens_api_keys` drops the raw `token` column on `RefreshToken` and replaces it with `tokenHash` (SHA-256 hex). All existing refresh token records are cleared during migration: **everyone signs in once more after upgrading**.
-- `UserAPIKey.service` is converted to the `ApiKeyService` enum (`lastfm`, `tmdb`, `rawg`, `bgg`). Invalid or legacy non-enum service keys are logged with a notice and pruned. Google Books support is gone: migration `20261120100000_remove_google_books_api_key` deletes any Google Books keys and removes the enum value.
-- One-off backfills (music covers and MusicBrainz data, Open Library sync) no longer run on every boot. **Run `npm run backfill` once after upgrading** (Docker: `docker compose exec backend npm run backfill`). It takes `music`, `openlibrary` or `all` (default), prints counts, and exits non-zero on failure. It also clears Last.fm tags left on music rows: Last.fm data is never stored.
+- `UserAPIKey.service` is converted to the `ApiKeyService` enum (`tmdb`, `rawg`, `bgg`; `lastfm` was dropped on 2026-12-01). Invalid or legacy non-enum service keys are logged with a notice and pruned. Google Books support is gone: migration `20261120100000_remove_google_books_api_key` deletes any Google Books keys and removes the enum value.
+- One-off backfills (music covers and MusicBrainz data, Open Library sync) no longer run on every boot. **Run `npm run backfill` once after upgrading** (Docker: `docker compose exec backend npm run backfill`). It takes `openlibrary` or `all` (default), prints counts, and exits non-zero on failure.
 
 ## Frontend
 

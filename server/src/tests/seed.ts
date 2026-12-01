@@ -189,7 +189,6 @@ export async function seedDatabase(options?: SeedOptions, deps?: SeedDeps) {
 
     // The demo account searches with the server's own keys, one per provider that needs one
     const demoKeys = [
-        ["lastfm", "LASTFM_API_KEY"],
         ["tmdb", "TMDB_API_KEY"],
         ["rawg", "RAWG_API_KEY"],
         ["bgg", "BGG_API_KEY"],

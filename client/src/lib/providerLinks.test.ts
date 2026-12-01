@@ -135,6 +135,8 @@ describe("providerLinks (G5, T2)", () => {
       })
       expect(track[0]).toEqual({ label: "View on MusicBrainz", href: "https://musicbrainz.org/recording/uuid-rec" })
       expect(album[0]).toEqual({ label: "View on MusicBrainz", href: "https://musicbrainz.org/release-group/uuid-rg" })
+      expect(track.some(l => l.href.includes("last.fm"))).toBe(false)
+      expect(album.some(l => l.href.includes("last.fm"))).toBe(false)
     })
   })
 
@@ -179,11 +181,8 @@ describe("providerLinks (G5, T2)", () => {
       expect(CLIENT_PROVIDERS.anilist.attribution.text).toContain("AniList")
       expect(CLIENT_PROVIDERS.anilist.attribution.href).toBe("https://anilist.co")
 
-      expect(CLIENT_PROVIDERS.musicbrainz.attribution.text).toContain("MusicBrainz")
+      expect(CLIENT_PROVIDERS.musicbrainz.attribution.text).toBe("Data from MusicBrainz")
       expect(CLIENT_PROVIDERS.musicbrainz.attribution.href).toBe("https://musicbrainz.org")
-
-      expect(CLIENT_PROVIDERS.lastfm.attribution.text).toContain("Last.fm")
-      expect(CLIENT_PROVIDERS.lastfm.attribution.href).toBe("https://www.last.fm")
     })
   })
 

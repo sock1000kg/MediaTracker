@@ -1,134 +1,15 @@
 import { jest } from '@jest/globals'
-import { musicSearchService } from '@/services/search/lastFmSearchService.js'
-import { musicBrainzService } from '@/services/search/musicBrainzService.js'
+import { musicBrainzSearchService } from '@/services/search/musicBrainzSearchService.js'
+import { musicBrainzClient } from '@/services/search/musicBrainzClient.js'
 import prisma from '@/prismaClient.js'
 
 describe('Tracklist Resolution and Fetching', () => {
-    const originalFetch = global.fetch
-
     beforeEach(() => {
         jest.restoreAllMocks()
-        // Provide dummy API key so getUserApiKey does not fail
-        jest.spyOn(musicSearchService, 'getUserApiKey').mockResolvedValue('test-key')
         jest.spyOn(prisma.userLogs, 'findFirst').mockResolvedValue(null)
     })
 
-    afterEach(() => {
-        global.fetch = originalFetch
-    })
-
-    it('maps multiple Last.fm tracks correctly', async () => {
-        const mockAlbumResponse = {
-            album: {
-                name: 'Loveless',
-                artist: 'my bloody valentine',
-                mbid: 'mbid-123',
-                url: 'https://last.fm/music/my+bloody+valentine/Loveless',
-                image: [{ size: 'large', '#text': 'https://cover.jpg' }],
-                tracks: {
-                    track: [
-                        {
-                            name: 'Only Shallow',
-                            duration: '257',
-                            url: 'https://last.fm/track/1',
-                            '@attr': { rank: 1 },
-                            artist: { name: 'my bloody valentine' },
-                        },
-                        {
-                            name: 'Loomer',
-                            duration: '158',
-                            url: 'https://last.fm/track/2',
-                            '@attr': { rank: 2 },
-                            artist: { name: 'my bloody valentine' },
-                        },
-                    ],
-                },
-            },
-        }
-
-        global.fetch = jest.fn<typeof fetch>().mockResolvedValue({
-            ok: true,
-            status: 200,
-            json: async () => mockAlbumResponse,
-        } as Response)
-
-        // Mock DB calls in attachLogInfo to empty array
-        jest.spyOn(prisma.media, 'findMany').mockResolvedValue([])
-
-        const res = await musicSearchService.fetchAlbumTracks('1', 'my bloody valentine', 'Loveless')
-
-        expect(res.provider).toBe('lastfm')
-        expect(res.album.mediaType).toBe('music')
-        expect(res.tracks[0].mediaType).toBe('music')
-        expect(res.album.title).toBe('Loveless')
-        expect(res.album.creator).toBe('my bloody valentine')
-        expect(res.album.imageUrl).toBe('https://coverartarchive.org/release/mbid-123/front-250')
-        expect(res.tracks[0].imageUrl).toBe('https://coverartarchive.org/release/mbid-123/front-250')
-        expect(res.tracks).toHaveLength(2)
-        expect(res.tracks[0].title).toBe('Only Shallow')
-        expect(res.tracks[0].subtype).toBe('track')
-        expect(res.tracks[0].details).toMatchObject({
-            durationSec: 257,
-        })
-        expect(res.tracks[1].title).toBe('Loomer')
-        expect(res.tracks[1].details).toMatchObject({
-            durationSec: 158,
-        })
-    })
-
-    it('handles a single track object from Last.fm response correctly', async () => {
-        const mockAlbumResponse = {
-            album: {
-                name: 'Single Track EP',
-                artist: 'Solo Artist',
-                url: 'https://last.fm/music/solo',
-                tracks: {
-                    track: {
-                        name: 'Solo Track',
-                        duration: '180',
-                        url: 'https://last.fm/track/solo',
-                        '@attr': { rank: 1 },
-                        artist: 'Solo Artist',
-                    },
-                },
-            },
-        }
-
-        global.fetch = jest.fn<typeof fetch>().mockResolvedValue({
-            ok: true,
-            status: 200,
-            json: async () => mockAlbumResponse,
-        } as Response)
-
-        jest.spyOn(prisma.media, 'findMany').mockResolvedValue([])
-
-        const res = await musicSearchService.fetchAlbumTracks('1', 'Solo Artist', 'Single Track EP')
-
-        expect(res.provider).toBe('lastfm')
-        expect(res.tracks).toHaveLength(1)
-        expect(res.tracks[0].title).toBe('Solo Track')
-        expect(res.tracks[0].details).toMatchObject({
-            durationSec: 180,
-        })
-    })
-
-    it('falls back to MusicBrainz when Last.fm has no tracks', async () => {
-        // Last.fm returns album with empty tracks
-        const mockLastFmResponse = {
-            album: {
-                name: 'Obscure Album',
-                artist: 'Obscure Artist',
-                mbid: 'mbid-obscure',
-                tracks: { track: [] },
-            },
-        }
-
-        global.fetch = jest.fn<typeof fetch>().mockResolvedValue({
-            ok: true,
-            status: 200,
-            json: async () => mockLastFmResponse,
-        } as Response)
-
+    it('fetches tracks from MusicBrainz by mbid', async () => {
         const mbRelease = {
             id: 'mbid-obscure',
             title: 'Obscure Album',
@@ -155,10 +36,10 @@ describe('Tracklist Resolution and Fetching', () => {
             ],
         }
 
-        jest.spyOn(musicBrainzService, 'getRelease').mockResolvedValue(mbRelease)
-        jest.spyOn(prisma.media, 'findMany').mockResolvedValue([])
+        jest.spyOn(musicBrainzClient, 'getRelease').mockResolvedValue(mbRelease)
+        jest.spyOn(prisma.mediaExternalId, 'findMany').mockResolvedValue([])
 
-        const res = await musicSearchService.fetchAlbumTracks('1', 'Obscure Artist', 'Obscure Album', 'mbid-obscure')
+        const res = await musicBrainzSearchService.fetchAlbumTracks('Obscure Artist', 'Obscure Album', 'mbid-obscure')
 
         expect(res.provider).toBe('musicbrainz')
         expect(res.tracks).toHaveLength(2)
@@ -171,70 +52,77 @@ describe('Tracklist Resolution and Fetching', () => {
         })
     })
 
-    it('returns empty tracks and provider null when both Last.fm and MusicBrainz have no tracks', async () => {
-        // Last.fm returns empty tracks
-        global.fetch = jest.fn<typeof fetch>().mockResolvedValue({
-            ok: true,
-            status: 200,
-            json: async () => ({ album: { name: 'Empty Album', artist: 'Unknown' } }),
-        } as Response)
+    it('a release-group id sent as mbid still gives the album under its release group, with its cover', async () => {
+        const rgId = '11111111-2222-3333-4444-555555555555'
+        const mbRelease = {
+            id: 'release-of-the-group',
+            title: 'Loveless',
+            date: '1991-11-04',
+            'artist-credit': [{ name: 'my bloody valentine' }],
+            'release-group': { id: rgId },
+            media: [{ position: 1, tracks: [{ id: 'mb-trk-1', position: 1, title: 'Only Shallow', length: 257000 }] }],
+        }
+        jest.spyOn(musicBrainzClient, 'getRelease').mockResolvedValue(null)
+        jest.spyOn(musicBrainzClient, 'getReleaseByReleaseGroup').mockResolvedValue(mbRelease)
+        jest.spyOn(prisma.mediaExternalId, 'findMany').mockResolvedValue([])
 
-        jest.spyOn(musicBrainzService, 'getRelease').mockResolvedValue(null)
-        jest.spyOn(musicBrainzService, 'searchRelease').mockResolvedValue(null)
-        jest.spyOn(prisma.media, 'findMany').mockResolvedValue([])
+        const res = await musicBrainzSearchService.fetchAlbumTracks('my bloody valentine', 'Loveless', rgId)
 
-        const res = await musicSearchService.fetchAlbumTracks('1', 'Unknown', 'Empty Album')
+        expect(res.album.sourceId).toBe(rgId)
+        expect(res.album.imageUrl).toBe(`https://coverartarchive.org/release-group/${rgId}/front-250`)
+        expect(res.tracks[0].imageUrl).toBe(`https://coverartarchive.org/release-group/${rgId}/front-250`)
+    })
+
+    it('returns empty tracks and provider null when MusicBrainz has no tracks', async () => {
+        jest.spyOn(musicBrainzClient, 'getRelease').mockResolvedValue(null)
+        jest.spyOn(musicBrainzClient, 'searchRelease').mockResolvedValue(null)
+
+        const res = await musicBrainzSearchService.fetchAlbumTracks('Unknown', 'Empty Album')
 
         expect(res.provider).toBeNull()
         expect(res.tracks).toEqual([])
         expect(res.album.title).toBe('Empty Album')
+        expect(res.album.source).toBe('musicbrainz')
     })
 
     it('populates myLog and inLibrary when user has rated a track', async () => {
-        const mockAlbumResponse = {
-            album: {
-                name: 'Souvlaki',
-                artist: 'Slowdive',
-                url: 'https://last.fm/music/slowdive/souvlaki',
-                tracks: {
-                    track: [
-                        {
-                            name: 'Alison',
-                            url: 'https://last.fm/track/alison',
-                            '@attr': { rank: 1 },
-                        },
-                        {
-                            name: 'Machine Gun',
-                            url: 'https://last.fm/track/machine-gun',
-                            '@attr': { rank: 2 },
-                        },
+        const mbRelease = {
+            id: 'mb-rel-souvlaki',
+            title: 'Souvlaki',
+            date: '1993-05-17',
+            'artist-credit': [{ name: 'Slowdive' }],
+            media: [
+                {
+                    position: 1,
+                    tracks: [
+                        { id: 'mb-trk-alison', position: 1, title: 'Alison', length: 231000 },
+                        { id: 'mb-trk-machine', position: 2, title: 'Machine Gun', length: 268000 },
                     ],
                 },
-            },
+            ],
         }
 
-        global.fetch = jest.fn<typeof fetch>().mockResolvedValue({
-            ok: true,
-            status: 200,
-            json: async () => mockAlbumResponse,
-        } as Response)
+        jest.spyOn(musicBrainzClient, 'searchRelease').mockResolvedValue('mb-rel-souvlaki')
+        jest.spyOn(musicBrainzClient, 'getRelease').mockResolvedValue(mbRelease)
 
-        const fakeMedia = [
-            { id: '018f0000-0000-7000-8000-000000000101', sourceId: 'lastfm:https://last.fm/music/slowdive/souvlaki#1' },
-            { id: '018f0000-0000-7000-8000-000000000102', sourceId: 'lastfm:https://last.fm/music/slowdive/souvlaki#2' },
-        ]
         const fakeExt = [
-            { mediaId: '018f0000-0000-7000-8000-000000000101', externalId: 'lastfm:https://last.fm/music/slowdive/souvlaki#1' },
-            { mediaId: '018f0000-0000-7000-8000-000000000102', externalId: 'lastfm:https://last.fm/music/slowdive/souvlaki#2' },
+            { mediaId: '018f0000-0000-7000-8000-000000000101', externalId: 'mb-trk-alison' },
+            { mediaId: '018f0000-0000-7000-8000-000000000102', externalId: 'mb-trk-machine' },
         ]
 
-        jest.spyOn(prisma.media, 'findMany').mockResolvedValue(fakeMedia as never)
         jest.spyOn(prisma.mediaExternalId, 'findMany').mockResolvedValue(fakeExt as never)
+        jest.spyOn(prisma.mediaExternalId, 'findFirst').mockResolvedValue(null)
         jest.spyOn(prisma.userLogs, 'findMany').mockResolvedValue([
             { id: '018f0000-0000-7000-8000-000000000501', mediaId: '018f0000-0000-7000-8000-000000000101', rating: 95, status: 'completed', _count: { entries: 3 } },
         ] as never)
 
-        const res = await musicSearchService.fetchAlbumTracks('018f0000-0000-7000-8000-000000000042', 'Slowdive', 'Souvlaki')
+        const res = await musicBrainzSearchService.fetchAlbumTracks(
+            'Slowdive',
+            'Souvlaki',
+            undefined,
+            undefined,
+            '018f0000-0000-7000-8000-000000000042'
+        )
 
         expect(res.tracks).toHaveLength(2)
         // Alison has log
@@ -267,10 +155,10 @@ describe('Tracklist Resolution and Fetching', () => {
             ],
         }
 
-        jest.spyOn(musicBrainzService, 'getReleaseByReleaseGroup').mockResolvedValue(mbRelease)
-        jest.spyOn(prisma.media, 'findMany').mockResolvedValue([])
+        jest.spyOn(musicBrainzClient, 'getReleaseByReleaseGroup').mockResolvedValue(mbRelease)
+        jest.spyOn(prisma.mediaExternalId, 'findMany').mockResolvedValue([])
 
-        const res = await musicSearchService.fetchAlbumTracks('1', 'my bloody valentine', 'Loveless', undefined, 'rg-loveless-456')
+        const res = await musicBrainzSearchService.fetchAlbumTracks('my bloody valentine', 'Loveless', undefined, 'rg-loveless-456')
 
         expect(res.provider).toBe('musicbrainz')
         expect(res.album.sourceId).toBe('rg-loveless-456')
@@ -304,11 +192,11 @@ describe('Tracklist Resolution and Fetching', () => {
             ],
         }
 
-        jest.spyOn(musicBrainzService, 'fetchJson').mockResolvedValue(mockReleasesData)
-        jest.spyOn(musicBrainzService, 'getRelease').mockResolvedValue(mockReleaseDetail)
+        jest.spyOn(musicBrainzClient, 'fetchJson').mockResolvedValue(mockReleasesData)
+        jest.spyOn(musicBrainzClient, 'getRelease').mockResolvedValue(mockReleaseDetail)
 
-        const chosen = await musicBrainzService.getReleaseByReleaseGroup('rg-pick-early')
-        expect(musicBrainzService.getRelease).toHaveBeenCalledWith('rel-early')
+        const chosen = await musicBrainzClient.getReleaseByReleaseGroup('rg-pick-early')
+        expect(musicBrainzClient.getRelease).toHaveBeenCalledWith('rel-early')
         expect(chosen?.id).toBe('rel-early')
     })
 })

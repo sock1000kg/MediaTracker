@@ -3,6 +3,7 @@ import type { SpiedFunction } from 'jest-mock'
 import request from 'supertest'
 import app from '@/app.js'
 import { prisma } from '@/tests/jest.setup.js'
+import { musicBrainzClient } from '@/services/search/musicBrainzClient.js'
 
 describe('Search Routes - books', () => {
     const username = 'SearchTestUser'
@@ -1218,11 +1219,9 @@ describe('Search Routes - board games (BoardGameGeek)', () => {
     })
 })
 
-describe('Search Routes - music key is per user', () => {
+describe('Search Routes - music (MusicBrainz, no API key required)', () => {
     const username = 'MusicNoKeyUser'
     let token: string
-    let fetchSpy: SpiedFunction<typeof fetch>
-    const savedEnvKey = process.env.LASTFM_API_KEY
 
     beforeAll(async () => {
         await prisma.user.deleteMany({ where: { username } })
@@ -1231,24 +1230,65 @@ describe('Search Routes - music key is per user', () => {
         const login = await request(app).post('/auth/login').send({ username, password: 'StrongPass1!' })
         token = login.body.accessToken
     })
-    beforeEach(() => {
-        process.env.LASTFM_API_KEY = 'server-env-key' // must never be used for a user's search
-        fetchSpy = jest.spyOn(global, 'fetch')
-    })
     afterEach(() => {
-        fetchSpy.mockRestore()
-        if (savedEnvKey === undefined) delete process.env.LASTFM_API_KEY
-        else process.env.LASTFM_API_KEY = savedEnvKey
+        jest.restoreAllMocks()
+        musicBrainzClient.limiter.reset()
     })
     afterAll(async () => {
         await prisma.user.deleteMany({ where: { username } })
     })
 
-    it.each(['albums', 'tracks'])('no Last.fm key -> 404 Missing Music API Key even with a server key set (%s)', async (kind) => {
-        const res = await request(app).get(`/search/music/${kind}?q=test`).set('Authorization', `Bearer ${token}`)
-        expect(res.statusCode).toBe(404)
-        expect(res.body.message).toBe('Missing Music API Key')
-        expect(fetchSpy).not.toHaveBeenCalled()
+    it('user with no API keys can search albums (200 MusicBrainz)', async () => {
+        jest.spyOn(musicBrainzClient, 'fetchJson').mockResolvedValue({
+            count: 1,
+            'release-groups': [{
+                id: 'rg-loveless',
+                title: 'Loveless',
+                'primary-type': 'Album',
+                'first-release-date': '1991-11-04',
+                'artist-credit': [{ name: 'my bloody valentine' }],
+            }],
+        })
+
+        const res = await request(app).get('/search/music/albums?q=loveless').set('Authorization', `Bearer ${token}`)
+        expect(res.statusCode).toBe(200)
+        expect(res.body.results).toHaveLength(1)
+        expect(res.body.results[0]).toMatchObject({
+            source: 'musicbrainz',
+            sourceId: 'rg-loveless',
+            subtype: 'album',
+            title: 'Loveless',
+            creator: 'my bloody valentine',
+        })
+    })
+
+    it('user with no API keys can search tracks (200 MusicBrainz)', async () => {
+        jest.spyOn(musicBrainzClient, 'fetchJson').mockResolvedValue({
+            count: 1,
+            recordings: [{
+                id: 'rec-alison',
+                title: 'Alison',
+                length: 231000,
+                'first-release-date': '1993-05-17',
+                'artist-credit': [{ name: 'Slowdive' }],
+                releases: [{
+                    id: 'rel-1',
+                    status: 'Official',
+                    'release-group': { id: 'rg-souvlaki', 'primary-type': 'Album' },
+                }],
+            }],
+        })
+
+        const res = await request(app).get('/search/music/tracks?q=alison').set('Authorization', `Bearer ${token}`)
+        expect(res.statusCode).toBe(200)
+        expect(res.body.results).toHaveLength(1)
+        expect(res.body.results[0]).toMatchObject({
+            source: 'musicbrainz',
+            sourceId: 'rec-alison',
+            subtype: 'track',
+            title: 'Alison',
+            creator: 'Slowdive',
+        })
     })
 
     it.each(['albums', 'tracks'])('missing or whitespace q (%s) -> 400 Missing query', async (kind) => {

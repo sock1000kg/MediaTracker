@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { SEARCH_PLACEHOLDER } from "@/lib/searchQuery"
+import { MUSIC_SEARCH_PLACEHOLDER } from "@/lib/searchQuery"
 import { describe, expect, it, vi, beforeEach } from "vitest"
 import { screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
@@ -29,23 +29,26 @@ describe("MusicSearchSection component", () => {
     vi.clearAllMocks()
   })
 
+  const lovelessRgId = "11111111-1111-1111-1111-111111111111"
+
   const mockAlbum: MusicResult = {
-    source: "lastfm",
+    source: "musicbrainz",
     mediaType: "music",
-    sourceId: "mbid-loveless",
+    sourceId: lovelessRgId,
     title: "Loveless",
     creator: "my bloody valentine",
     year: "1991",
     imageUrl: "https://cover.jpg",
     description: "Classic album",
     subtype: "album",
-    details: { url: "https://last.fm/music/Loveless" },
+    details: { mbReleaseGroupId: lovelessRgId, format: "EP" },
+    externalIds: [{ provider: "musicbrainz", id: lovelessRgId }],
     inLibrary: false,
   }
 
   const mockTracks: MusicTrackResult[] = [
     {
-      source: "lastfm",
+      source: "musicbrainz",
       mediaType: "music",
       subtype: "track",
       sourceId: "track-1",
@@ -60,7 +63,7 @@ describe("MusicSearchSection component", () => {
       myLog: null,
     },
     {
-      source: "lastfm",
+      source: "musicbrainz",
       mediaType: "music",
       subtype: "track",
       sourceId: "track-2",
@@ -76,9 +79,9 @@ describe("MusicSearchSection component", () => {
     },
   ]
 
-  it("credits Last.fm for data and the Cover Art Archive for covers, each with its own link", () => {
+  it("credits MusicBrainz for data and the Cover Art Archive for covers, each with its own link", () => {
     renderWithProviders(<MusicSearchSection />)
-    expect(screen.getByRole("link", { name: "Data from Last.fm" })).toHaveAttribute("href", "https://www.last.fm")
+    expect(screen.getByRole("link", { name: "Data from MusicBrainz" })).toHaveAttribute("href", "https://musicbrainz.org")
     expect(screen.getByRole("link", { name: "Covers from the Cover Art Archive" })).toHaveAttribute("href", "https://coverartarchive.org")
   })
 
@@ -92,16 +95,17 @@ describe("MusicSearchSection component", () => {
     vi.mocked(searchApi.getAlbumTracks).mockResolvedValue({
       album: mockAlbum,
       tracks: mockTracks,
-      provider: "lastfm",
+      provider: "musicbrainz",
     })
 
     renderWithProviders(<MusicSearchSection />)
 
-    const input = screen.getByPlaceholderText(SEARCH_PLACEHOLDER)
+    const input = screen.getByPlaceholderText(MUSIC_SEARCH_PLACEHOLDER)
     await user.type(input, "Loveless{enter}")
 
     await waitFor(() => {
       expect(screen.getByText("Loveless")).toBeInTheDocument()
+      expect(screen.getByText("my bloody valentine · 1991 · EP")).toBeInTheDocument()
     })
 
     const tracksBtn = screen.getByRole("button", { name: /tracks/i })
@@ -121,7 +125,7 @@ describe("MusicSearchSection component", () => {
     expect(searchApi.getAlbumTracks).toHaveBeenCalledWith({
       artist: "my bloody valentine",
       album: "Loveless",
-      mbid: "mbid-loveless",
+      releaseGroupId: lovelessRgId,
     })
 
     // Collapse
@@ -140,7 +144,7 @@ describe("MusicSearchSection component", () => {
     vi.mocked(searchApi.getAlbumTracks).mockResolvedValue({
       album: mockAlbum,
       tracks: mockTracks,
-      provider: "lastfm",
+      provider: "musicbrainz",
     })
     vi.mocked(mediaApi.createMediaAndLog).mockResolvedValue({
       id: "018f0000-0000-7000-8000-000000000101",
@@ -150,7 +154,7 @@ describe("MusicSearchSection component", () => {
 
     renderWithProviders(<MusicSearchSection />)
 
-    const input = screen.getByPlaceholderText(SEARCH_PLACEHOLDER)
+    const input = screen.getByPlaceholderText(MUSIC_SEARCH_PLACEHOLDER)
     await user.type(input, "Loveless{enter}")
 
     await waitFor(() => {
@@ -183,7 +187,7 @@ describe("MusicSearchSection component", () => {
         }),
         expect.objectContaining({
           title: "Loveless",
-          sourceId: "mbid-loveless",
+          sourceId: lovelessRgId,
         })
       )
     })
@@ -201,13 +205,13 @@ describe("MusicSearchSection component", () => {
     vi.mocked(searchApi.getAlbumTracks).mockResolvedValue({
       album: mockAlbum,
       tracks: mockTracks,
-      provider: "lastfm",
+      provider: "musicbrainz",
     })
     vi.mocked(mediaApi.createMediaAndLog).mockRejectedValue(new Error("Network error"))
 
     renderWithProviders(<MusicSearchSection />)
 
-    const input = screen.getByPlaceholderText(SEARCH_PLACEHOLDER)
+    const input = screen.getByPlaceholderText(MUSIC_SEARCH_PLACEHOLDER)
     await user.type(input, "Loveless{enter}")
 
     await waitFor(() => {

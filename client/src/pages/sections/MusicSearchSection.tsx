@@ -12,6 +12,7 @@ import { useSearchLogging } from "@/hooks/useSearchLogging"
 import { useStoredView } from "@/hooks/useStoredView"
 import { isResultLogged } from "@/lib/utils"
 import { CLIENT_PROVIDERS } from "@/lib/providers"
+import { MUSIC_SEARCH_PLACEHOLDER } from "@/lib/searchQuery"
 import type { MusicResult, MusicTrackResult } from "@/types/search"
 import { albumTracksBaseKey } from "@/queryOptions/fetchAlbumTracksQueryOptions"
 import { searchQueryKeys } from "@/queryOptions/searchQueryKeys"
@@ -71,7 +72,8 @@ export function MusicSearchSection() {
     <SearchPageShell page="music">
       <SearchHeader
         title="Music search"
-        attribution={CLIENT_PROVIDERS.lastfm.attribution}
+        attribution={CLIENT_PROVIDERS.musicbrainz.attribution}
+        placeholder={MUSIC_SEARCH_PLACEHOLDER}
         value={inputValue}
         onChange={setInputValue}
         onSearch={handleSearch}
