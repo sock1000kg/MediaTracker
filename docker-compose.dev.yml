@@ -14,6 +14,9 @@ services:
       - ALLOWED_CORS=http://localhost:5173
     volumes:
       - ./server/src:/app/src
+      # The container's Prisma client lives in its own volume: it generates as root on start, and
+      # writing that into ./server/src/generated would leave root-owned files the host can't regenerate
+      - /app/src/generated
 
   frontend:
     build:
