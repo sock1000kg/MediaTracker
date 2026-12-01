@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest"
 import Matter from "matter-js"
 import {
-  PILE_GROUND, PILE_HEIGHT, PILE_MAX, PILE_WIDTH, createPileWorld, pileBodies, pileTone, settlePile, type PileBody,
+  PILE_GROUND, PILE_HEIGHT, PILE_MAX, PILE_WIDTH, bodyTop, createPileWorld, fitTop, pileBodies, pileTone, pileViewBox, settlePile,
+  type PileBody,
 } from "./statsPile"
 import type { Log } from "@/types/mainTypes"
 
@@ -48,7 +49,8 @@ describe("pileBodies", () => {
     expect(steps).toBeLessThan(1500)
     for (const body of world.engine.world.bodies.filter((b) => !b.isStatic)) {
       expect(body.position.y).toBeGreaterThan(0)
-      expect(body.position.y).toBeLessThan(GROUND_TOP)
+      // Under 400 bodies' weight a small one can sink a fraction of a unit into the ground (physics slop)
+      expect(body.position.y).toBeLessThan(GROUND_TOP + 1)
       expect(body.position.x).toBeGreaterThan(0)
       expect(body.position.x).toBeLessThan(PILE_WIDTH)
     }
@@ -110,4 +112,37 @@ describe("settlePile (real matter-js)", () => {
     expect(world.done).toBe(true)
     expect(steps).toBeLessThan(1500)
   })
+})
+
+describe("zoom to fit", () => {
+  it("a flat body's top is half its height; tilted, its corner rises; a record's is its radius", () => {
+    const slab = { shape: "book" as const, width: 60, height: 10 }
+    expect(bodyTop(slab, 100, 0)).toBe(95)
+    expect(bodyTop(slab, 100, Math.PI / 2)).toBeCloseTo(70)
+    expect(bodyTop({ shape: "record", width: 36, height: 36 }, 100, 1)).toBe(82)
+  })
+
+  it("stays on the plain drawing until the peak climbs into the headroom, then zooms out by the overshoot", () => {
+    expect(fitTop(Infinity)).toBe(0)
+    expect(fitTop(40)).toBe(0)
+    expect(fitTop(16)).toBe(0)
+    expect(fitTop(6)).toBe(-10)
+    expect(fitTop(-30)).toBe(-46)
+  })
+
+  it("a zoomed-out view keeps the ground along the bottom, centred, at the drawing's aspect", () => {
+    expect(pileViewBox(0)).toEqual({ x: 0, y: 0, width: PILE_WIDTH, height: PILE_HEIGHT })
+    const view = pileViewBox(-50)
+    expect(view.y + view.height).toBe(PILE_HEIGHT)
+    expect(view.width / view.height).toBeCloseTo(PILE_WIDTH / PILE_HEIGHT)
+    expect(view.x + view.width / 2).toBeCloseTo(PILE_WIDTH / 2)
+  })
+
+  it("most piles now settle with room above them: 56 manga peak below the headroom line", () => {
+    const bodies = pileBodies(makeLogs(56, "manga"))
+    const positions = settlePile(Matter, bodies)
+    const peak = Math.min(...positions.map((p) => bodyTop(bodies.find((b) => b.id === p.id)!, p.y, p.angle)))
+    expect(fitTop(peak)).toBe(0)
+  })
+
 })

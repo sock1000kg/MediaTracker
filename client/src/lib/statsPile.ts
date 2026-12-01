@@ -7,8 +7,10 @@ export const PILE_WIDTH = 480
 export const PILE_HEIGHT = 200
 export const PILE_GROUND = 10
 export const PILE_MAX = 150
-/** Total object area every pile aims for, in SVG units: about 55 average books at full size. */
-const PILE_AREA = 50_000
+/** Total object area every pile aims for, in SVG units: piles mostly peak at 60-80% of the height. */
+const PILE_AREA = 30_000
+/** Space kept above the highest resting object when the view zooms out to fit it. */
+const PILE_HEADROOM = 16
 
 const GROUND_TOP = PILE_HEIGHT - PILE_GROUND
 const STEP_MS = 1000 / 60
@@ -209,6 +211,27 @@ export function createPileWorld(Matter: Matter, bodies: readonly PileBody[]): Pi
       return steps >= MAX_STEPS || allAsleep()
     },
   }
+}
+
+/** Top edge of a body at this angle (SVG y grows downward). */
+export function bodyTop(body: Pick<PileBody, "shape" | "width" | "height">, y: number, angle: number): number {
+  if (body.shape === "record") return y - body.width / 2
+  return y - (Math.abs(Math.sin(angle)) * body.width + Math.abs(Math.cos(angle)) * body.height) / 2
+}
+
+/**
+ * The view's top edge that fits a pile peaking at `peak`: 0 while the pile stays below the
+ * headroom line, negative (zoomed out) once it climbs higher.
+ */
+export function fitTop(peak: number): number {
+  return Math.min(0, peak - PILE_HEADROOM)
+}
+
+/** The viewBox for a view whose top edge is `top`: the ground stays at the bottom, centred, same aspect. */
+export function pileViewBox(top: number): { x: number; y: number; width: number; height: number } {
+  const height = PILE_HEIGHT - top
+  const width = (PILE_WIDTH * height) / PILE_HEIGHT
+  return { x: (PILE_WIDTH - width) / 2, y: top, width, height }
 }
 
 /** Run the world to rest and return each body's final position (reduced motion and tests). */
