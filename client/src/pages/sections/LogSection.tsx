@@ -31,6 +31,7 @@ import { AVAILABLE_SORT_FIELDS_LOGS, type SortCriterion, type SortField } from "
 import type { DialogName, Log } from "@/types/mainTypes"
 import { logDateOf } from "@/lib/logEntries"
 import { RATING_BUCKETS, getCategories, ratingBucket, readStoredString, sourceLabel, writeStoredString } from "@/lib/utils"
+import { mediaChildrenBaseKey } from "@/queryOptions/fetchMediaChildrenQueryOptions"
 
 const VIEWS = ["list", "grid"] as const
 type LogView = (typeof VIEWS)[number]
@@ -93,7 +94,7 @@ export default function LogsSection() {
     mutationFn: ({ log, save }: { log: Log; save: JournalSave }) => editLog({ id: log.id, ...save.log }, save.entries),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: fetchLogsQueryOptions().queryKey })
-      queryClient.invalidateQueries({ queryKey: ["mediaChildren"] })
+      queryClient.invalidateQueries({ queryKey: mediaChildrenBaseKey })
       queryClient.invalidateQueries({ queryKey: ["tags"] })
     },
   })

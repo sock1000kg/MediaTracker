@@ -43,6 +43,7 @@ import { LogTile } from "@/components/logs/LogTile"
 import { LogJournalDialog, type JournalSave } from "@/components/logs/LogJournalDialog"
 import { ConfirmDeleteDialog } from "@/components/dialogs/ConfirmDeleteDialog"
 import { editLog, deleteLog, deleteWarningLog } from "@/api/logs"
+import { mediaChildrenBaseKey } from "@/queryOptions/fetchMediaChildrenQueryOptions"
 import type {
   CollectionItem,
   CreateCollectionInput,
@@ -178,7 +179,7 @@ export default function CollectionsSection() {
       queryClient.invalidateQueries({ queryKey: ["collection", selectedId] })
       queryClient.invalidateQueries({ queryKey: ["collections"] })
       queryClient.invalidateQueries({ queryKey: ["logs"] })
-      queryClient.invalidateQueries({ queryKey: ["mediaChildren"] })
+      queryClient.invalidateQueries({ queryKey: mediaChildrenBaseKey })
       queryClient.invalidateQueries({ queryKey: ["tags"] })
       setOpenLogDialog(null)
     },
