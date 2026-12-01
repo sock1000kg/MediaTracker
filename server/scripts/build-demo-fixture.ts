@@ -6,7 +6,7 @@ import { DEMO_PICKS, DEMO_COLLECTIONS, DemoPick } from "../src/tests/fixtures/de
 import { anilistThrottle, mapAniListMedia } from "../src/services/search/anilistSearchService.js"
 import { tmdbSearchService } from "../src/services/search/tmdbSearchService.js"
 import { rawgSearchService, mapRawgGame } from "../src/services/search/rawgSearchService.js"
-import { musicSearchService } from "../src/services/search/musicSearchService.js"
+import { musicBrainzSearchService } from "../src/services/search/musicBrainzSearchService.js"
 import { musicBrainzClient, creditName, extractReleaseGroupGenres } from "../src/services/search/musicBrainzClient.js"
 import { SearchResult } from "../src/schemas/search/searchSchemas.js"
 import { createUserAgentHeader } from "../src/utilities.js"
@@ -250,7 +250,7 @@ async function resolveMusicBrainz(pick: DemoPick): Promise<{ media: SearchResult
     if (pick.lookup.album) {
         // A track on an album hangs off that album's release group, as a log from its tracklist does
         const parent = await resolveAlbum(artist, pick.lookup.album)
-        const { tracks } = await musicSearchService.fetchAlbumTracks(artist, pick.lookup.album, undefined, parent.sourceId)
+        const { tracks } = await musicBrainzSearchService.fetchAlbumTracks(artist, pick.lookup.album, undefined, parent.sourceId)
         const match = tracks.find(t => norm(t.title) === norm(title))
         if (!match) throw new Error(`Track ${title} not found on MusicBrainz album ${pick.lookup.album} by ${artist}`)
         const media: SearchResult = {
@@ -264,17 +264,13 @@ async function resolveMusicBrainz(pick: DemoPick): Promise<{ media: SearchResult
         return { media, parent }
     }
 
-    const res = await musicSearchService.searchTracks(`${title} ${artist}`, 1)
+    const res = await musicBrainzSearchService.searchTracks(`${title} ${artist}`, 1)
     // The same song has many recordings (remasters, compilations): the earliest is the original
     const match = res.results
         .filter(r => norm(r.title) === norm(title) && norm(r.creator).includes(norm(artist)))
         .sort((a, b) => Number(a.year ?? 9999) - Number(b.year ?? 9999))[0]
     if (!match) throw new Error(`No MusicBrainz track found for ${artist} - ${title}`)
     const media: SearchResult = { ...match, subtype: "track", details: trackDetails(match) }
-    if (!media.imageUrl) {
-        const trackCover = await musicBrainzClient.resolveTrackCover(media.creator || artist, media.title)
-        if (trackCover.status === "found") media.imageUrl = trackCover.imageUrl
-    }
     return { media }
 }
 

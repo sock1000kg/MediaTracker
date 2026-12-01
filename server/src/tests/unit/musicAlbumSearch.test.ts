@@ -1,12 +1,11 @@
 import { jest } from "@jest/globals"
-import { musicSearchService } from "@/services/search/musicSearchService.js"
+import { musicBrainzSearchService } from "@/services/search/musicBrainzSearchService.js"
 import { musicBrainzClient } from "@/services/search/musicBrainzClient.js"
 import { AppError } from "@/api/domain/error.js"
 
 describe("MusicBrainz album and track search", () => {
     afterEach(() => {
         jest.restoreAllMocks()
-        musicBrainzClient.releaseGroupCache.clear()
         musicBrainzClient.limiter.reset()
     })
 
@@ -35,7 +34,7 @@ describe("MusicBrainz album and track search", () => {
             ],
         })
 
-        const { results, nextStartIndex } = await musicSearchService.searchAlbums("carrie", 1)
+        const { results, nextStartIndex } = await musicBrainzSearchService.searchAlbums("carrie", 1)
 
         expect(results).toHaveLength(2)
         expect(nextStartIndex).toBeNull()
@@ -62,7 +61,7 @@ describe("MusicBrainz album and track search", () => {
             "release-groups": [],
         })
 
-        await musicSearchService.searchAlbums("carrie", 1)
+        await musicBrainzSearchService.searchAlbums("carrie", 1)
 
         const requestedUrl = new URL(fetchSpy.mock.calls[0][0])
         expect(requestedUrl.searchParams.get("query")).toMatch(/AND NOT primarytype:single$/)
@@ -119,7 +118,7 @@ describe("MusicBrainz album and track search", () => {
             ],
         })
 
-        const { results, nextStartIndex } = await musicSearchService.searchTracks("alison", 1)
+        const { results, nextStartIndex } = await musicBrainzSearchService.searchTracks("alison", 1)
 
         expect(results).toHaveLength(1)
         expect(nextStartIndex).toBeNull()
@@ -150,10 +149,10 @@ describe("MusicBrainz album and track search", () => {
             .mockResolvedValueOnce({ count: 30, "release-groups": pageItems })
             .mockResolvedValueOnce({ count: 30, "release-groups": pageItems.slice(0, 5) })
 
-        const page1 = await musicSearchService.searchAlbums("test", 1)
+        const page1 = await musicBrainzSearchService.searchAlbums("test", 1)
         expect(page1.nextStartIndex).toBe(2)
 
-        const page2 = await musicSearchService.searchAlbums("test", 2)
+        const page2 = await musicBrainzSearchService.searchAlbums("test", 2)
         expect(page2.nextStartIndex).toBeNull()
         expect(fetchSpy).toHaveBeenCalledTimes(2)
     })
@@ -162,9 +161,9 @@ describe("MusicBrainz album and track search", () => {
         jest.spyOn(console, "warn").mockImplementation(() => {})
         jest.spyOn(musicBrainzClient, "fetchJson").mockRejectedValue(new Error("network down"))
 
-        await expect(musicSearchService.searchAlbums("loveless", 1)).rejects.toMatchObject({
+        await expect(musicBrainzSearchService.searchAlbums("loveless", 1)).rejects.toMatchObject({
             status: 502,
         })
-        await expect(musicSearchService.searchTracks("alison", 1)).rejects.toBeInstanceOf(AppError)
+        await expect(musicBrainzSearchService.searchTracks("alison", 1)).rejects.toBeInstanceOf(AppError)
     })
 })

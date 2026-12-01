@@ -26,13 +26,14 @@ import type { OpenLibraryBook } from "@/schemas/search/bookSchemas.js"
 // BGG
 import { bggSearchService } from "@/services/search/bggSearchService.js"
 
-// MusicBrainz (old Last.fm rows refresh through it too)
+// MusicBrainz
 import {
     musicBrainzClient,
     extractReleaseGroupGenres,
     creditName,
     MbReleaseGroupDetail,
 } from "@/services/search/musicBrainzClient.js"
+import { pickTrackReleaseGroup } from "@/services/search/musicBrainzSearchService.js"
 
 const TEN_MINUTES_MS = 10 * 60 * 1000
 // A search by artist + title found nothing: unlike a stored id that went missing, the provider never had it
@@ -120,7 +121,7 @@ export class MediaRefreshService {
 
         const details = (media.details ?? {}) as Record<string, unknown>
 
-        // Import sources (letterboxd, mal, goodreads, lastfm) refresh through the provider they convert to
+        // Import sources (letterboxd, mal, goodreads) refresh through the provider they convert to
         const storageProvider = getStorageProviderForSource(media.provider)
         const refresher = storageProvider ? this.refreshers[storageProvider] : undefined
         if (!refresher) {
@@ -325,27 +326,32 @@ export class MediaRefreshService {
         const now = new Date()
 
         if (isTrack) {
-            const recRes = await musicBrainzClient.resolveTrackRecording(media.creator ?? "", media.title)
-            if (recRes.status === "failed") {
+            let rec: Awaited<ReturnType<typeof musicBrainzClient.getRecording>>
+            try {
+                rec = await musicBrainzClient.getRecording(media.providerId ?? "")
+            } catch {
                 throw new AppError("Provider is unavailable", 503)
             }
-            if (recRes.status === "none") {
-                throw new AppError(NO_MUSICBRAINZ_MATCH, 404)
+            if (!rec) {
+                throw new AppError("The provider no longer has this item", 404)
             }
 
+            const rg = pickTrackReleaseGroup(rec.releases)
+
             let parentId = media.parentId
-            if (!parentId && recRes.releaseGroupId) {
+            if (!parentId && rg) {
                 const albumExt = await prisma.mediaExternalId.findFirst({
                     where: {
                         provider: "musicbrainz",
-                        externalId: recRes.releaseGroupId,
+                        externalId: rg.id,
                     },
                     select: { mediaId: true },
                 })
                 parentId = albumExt?.mediaId ?? null
             }
 
-            const durationSec = recRes.lengthMs ? Math.round(recRes.lengthMs / 1000) : null
+            const creditedName = creditName(rec["artist-credit"])
+            const durationSec = rec.length ? Math.round(rec.length / 1000) : null
             const updatedDetails = {
                 durationSec: durationSec ?? (typeof details.durationSec === "number" ? details.durationSec : undefined),
             }
@@ -354,52 +360,34 @@ export class MediaRefreshService {
             await prisma.media.update({
                 where: { id: media.id },
                 data: {
-                    title: recRes.title || media.title,
+                    title: rec.title || media.title,
                     originalTitle: null,
-                    creator: recRes.artist || media.creator,
+                    creator: creditedName || media.creator,
                     description: media.description,
-                    imageUrl: recRes.imageUrl || media.imageUrl,
+                    imageUrl: rg ? musicBrainzClient.getCoverArtUrl(rg.id) : media.imageUrl,
                     parentId,
                     provider: "musicbrainz",
-                    providerId: recRes.recordingId,
+                    providerId: media.providerId,
                     subtype: "track",
                     details: (validated ?? Prisma.JsonNull) as Prisma.InputJsonValue,
                     syncedAt: now,
                     syncCheckedAt: now,
                 },
             })
-            if (media.providerId) {
-                await attachExternalIdsToMedia(media.id, [{ provider: "lastfm", externalId: media.providerId }], prisma)
+            if (creditedName) {
+                await setMediaCreators(media.id, [{ name: creditedName, role: "artist" }], "music", creditedName, prisma)
             }
-            if (recRes.artist) {
-                await setMediaCreators(media.id, [{ name: recRes.artist, role: "artist" }], "music", recRes.artist, prisma)
-            }
-            // MusicBrainz gives a track no genres: drop any Last.fm tags the row came with
+            // MusicBrainz gives a track no genres
             await setMediaGenres(media.id, [], "music", prisma)
-            await attachExternalIdsToMedia(media.id, [{ provider: "musicbrainz", externalId: recRes.recordingId }], prisma)
+            await attachExternalIdsToMedia(media.id, [{ provider: "musicbrainz", externalId: media.providerId ?? "" }], prisma)
         } else {
             // Album (M1)
-            let mbReleaseGroupId = media.externalIds?.find(e => e.provider === "musicbrainz")?.externalId
-            if (!mbReleaseGroupId && media.providerId && !media.providerId.startsWith("http") && media.providerId.includes("-")) {
-                const rgRes = await musicBrainzClient.resolveReleaseGroupForRelease(media.providerId)
-                if (rgRes.status === "failed") {
-                    throw new AppError("Provider is unavailable", 503)
-                }
-                if (rgRes.status === "found") {
-                    mbReleaseGroupId = rgRes.releaseGroupId
-                }
-            }
+            const mbReleaseGroupId = media.provider === "musicbrainz"
+                ? media.providerId
+                : media.externalIds?.find(e => e.provider === "musicbrainz")?.externalId
 
             if (!mbReleaseGroupId) {
-                // No usable id from Last.fm: look the album up by artist + title
-                const found = await musicBrainzClient.searchReleaseGroup(media.creator ?? "", media.title)
-                if (found.status === "failed") {
-                    throw new AppError("Provider is unavailable", 503)
-                }
-                if (found.status === "none") {
-                    throw new AppError(NO_MUSICBRAINZ_MATCH, 404)
-                }
-                mbReleaseGroupId = found.releaseGroupId
+                throw new AppError(NO_MUSICBRAINZ_MATCH, 404)
             }
 
             let rg: MbReleaseGroupDetail | null = null
@@ -448,13 +436,10 @@ export class MediaRefreshService {
                     syncCheckedAt: now,
                 },
             })
-            if (media.providerId) {
-                await attachExternalIdsToMedia(media.id, [{ provider: "lastfm", externalId: media.providerId }], prisma)
-            }
             if (artistCredit) {
                 await setMediaCreators(media.id, [{ name: artistCredit, role: "artist" }], "music", artistCredit, prisma)
             }
-            // Replace, even with none: Last.fm tags must not survive a conversion to MusicBrainz
+            // Replace the genres, even with none, so the row matches MusicBrainz
             await setMediaGenres(media.id, mbGenres, "music", prisma)
             await attachExternalIdsToMedia(media.id, [{ provider: "musicbrainz", externalId: mbReleaseGroupId }], prisma)
         }

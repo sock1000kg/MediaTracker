@@ -8,48 +8,6 @@ export const MB_SEARCH_PAGE_SIZE = 25
 
 export { RateLimiter }
 
-export class LruCache<K, V> {
-    private readonly max: number
-    private readonly map: Map<K, V>
-
-    constructor(max = 1000) {
-        this.max = max
-        this.map = new Map()
-    }
-
-    get(key: K): V | undefined {
-        if (!this.map.has(key)) return undefined
-        const val = this.map.get(key)!
-        this.map.delete(key)
-        this.map.set(key, val)
-        return val
-    }
-
-    has(key: K): boolean {
-        return this.map.has(key)
-    }
-
-    set(key: K, val: V): void {
-        if (this.map.has(key)) {
-            this.map.delete(key)
-        } else if (this.map.size >= this.max) {
-            const firstKey = this.map.keys().next().value
-            if (firstKey !== undefined) {
-                this.map.delete(firstKey)
-            }
-        }
-        this.map.set(key, val)
-    }
-
-    clear(): void {
-        this.map.clear()
-    }
-
-    get size(): number {
-        return this.map.size
-    }
-}
-
 export const mbReleaseGroupGenreSchema = z.object({
     id: z.string().optional(),
     name: z.string(),
@@ -100,18 +58,6 @@ export const mbReleaseGroupSchema = z.object({
     "primary-type": z.string().nullable().optional(),
     "secondary-types": z.array(z.string()).nullable().optional(),
     "type-id": z.string().optional(),
-})
-
-export const mbReleaseSearchItemSchema = z.object({
-    id: z.string(),
-    title: z.string().optional(),
-    status: z.string().nullable().optional(),
-    "release-group": mbReleaseGroupSchema.nullable().optional(),
-})
-
-export const mbReleaseSearchResponseSchema = z.object({
-    count: z.number().optional(),
-    releases: z.array(mbReleaseSearchItemSchema).optional(),
 })
 
 export const mbRecordingSearchReleaseSchema = z.object({
@@ -179,33 +125,56 @@ export const mbReleaseDetailSchema = z.object({
 
 export type MbReleaseDetail = z.infer<typeof mbReleaseDetailSchema>
 
-export type ResolveReleaseGroupsResult = {
-    groups: Map<string, string | null>
-    failed: Set<string>
+export type MusicBrainzTrack = {
+    id: string
+    position?: number
+    number?: string
+    title: string
+    length?: number | null
+    recording?: {
+        id: string
+        title: string
+        length?: number | null
+    }
+    "artist-credit"?: Array<{ name: string; joinphrase?: string }>
 }
 
-export type ReleaseGroupResult =
-    | { status: "found"; releaseGroupId: string }
-    | { status: "none" }
-    | { status: "failed" }
+export type MusicBrainzMedium = {
+    position?: number
+    tracks?: MusicBrainzTrack[]
+}
 
-export type TrackCoverResult =
-    | { status: "found"; imageUrl: string }
-    | { status: "none" }
-    | { status: "failed" }
+export type MusicBrainzRelease = {
+    id: string
+    title: string
+    date?: string
+    media?: MusicBrainzMedium[]
+    "artist-credit"?: Array<{ name: string; joinphrase?: string }>
+    "release-group"?: {
+        id: string
+        title?: string
+        "primary-type"?: string | null
+    } | null
+}
 
-export type TrackRecordingResult =
-    | {
-        status: "found"
-        recordingId: string
-        title: string
-        artist: string | null
-        lengthMs: number | null
-        releaseGroupId: string | null
-        imageUrl: string | null
-    }
-    | { status: "none" }
-    | { status: "failed" }
+export const mbRecordingDetailSchema = z.object({
+    id: z.string(),
+    title: z.string(),
+    length: z.number().nullable().optional(),
+    "first-release-date": z.string().optional(),
+    "artist-credit": mbArtistCreditSchema.optional(),
+    releases: z.array(z.object({
+        id: z.string(),
+        status: z.string().nullable().optional(),
+        "release-group": z.object({
+            id: z.string(),
+            "primary-type": z.string().nullable().optional(),
+            "secondary-types": z.array(z.string()).nullable().optional(),
+        }).optional(),
+    })).optional(),
+})
+
+export type MbRecordingDetail = z.infer<typeof mbRecordingDetailSchema>
 
 /** Escapes Lucene query syntax so a title can be used unquoted (loose word match) in a MusicBrainz search. */
 export function escapeLucene(text: string): string {
@@ -226,7 +195,6 @@ export class MusicBrainzHttpError extends Error {
 export class MusicBrainzClient {
     readonly baseUrl = MB_BASE_URL
     readonly limiter = musicBrainzLimiter
-    readonly releaseGroupCache = new LruCache<string, string | null>(2000)
 
     getCoverArtUrl(releaseGroupId: string): string {
         return `https://coverartarchive.org/release-group/${releaseGroupId}/front-250`
@@ -253,125 +221,76 @@ export class MusicBrainzClient {
         }
     }
 
-    /**
-     * Resolves a list of release mbids to their release-group IDs in batches of <= 25.
-     * Caches release-id -> release-group ID to avoid re-querying.
-     * On failure or timeout, failed mbids are recorded in `failed` and NOT cached.
-     * Used by search only (one request covers a whole results page). Ids the search index doesn't know come back
-     * null and are NOT cached: merged releases (see resolveReleaseGroupForRelease) are missing from the index, and
-     * a later log/refresh of the same album should still get its direct lookup.
-     */
-    async resolveReleaseGroups(releaseMbids: string[]): Promise<ResolveReleaseGroupsResult> {
-        const groups = new Map<string, string | null>()
-        const failed = new Set<string>()
-        const uncached: string[] = []
-
-        for (const raw of releaseMbids) {
-            const mbid = raw?.trim()
-            if (!mbid) continue
-            if (this.releaseGroupCache.has(mbid)) {
-                groups.set(mbid, this.releaseGroupCache.get(mbid) ?? null)
-            } else if (!uncached.includes(mbid)) {
-                uncached.push(mbid)
-            }
-        }
-
-        if (uncached.length === 0) {
-            return { groups, failed }
-        }
-
-        // Upstream constraint: MusicBrainz Lucene query parser limits query string complexity;
-        // batching in chunks of <= 25 prevents URL overflow and 400 Bad Request responses.
-        const chunkSize = 25
-        for (let i = 0; i < uncached.length; i += chunkSize) {
-            const chunk = uncached.slice(i, i + chunkSize)
-            try {
-                const query = `reid:(${chunk.join(" OR ")})`
-                const u = new URL(`${this.baseUrl}/release/`)
-                u.searchParams.set("query", query)
-                u.searchParams.set("limit", "100")
-
-                const json = await this.fetchJson(u.toString())
-                const parsed = mbReleaseSearchResponseSchema.parse(json)
-                const releases = parsed.releases ?? []
-
-                const foundMap = new Map<string, string | null>()
-                for (const rel of releases) {
-                    const rgid = rel["release-group"]?.id ?? null
-                    foundMap.set(rel.id, rgid)
-                }
-
-                for (const mbid of chunk) {
-                    if (!foundMap.has(mbid)) continue
-                    const rgid = foundMap.get(mbid) ?? null
-                    this.releaseGroupCache.set(mbid, rgid)
-                    groups.set(mbid, rgid)
-                }
-            } catch (error) {
-                console.warn("MusicBrainz release group lookup failed:", error)
-                for (const mbid of chunk) {
-                    failed.add(mbid)
-                }
-                continue
-            }
-
-            for (const mbid of chunk) {
-                if (!groups.has(mbid)) groups.set(mbid, null)
-            }
-        }
-
-        return { groups, failed }
-    }
-
-    /**
-     * Helper to resolve a single release mbid to a release-group ID.
-     * Returns:
-     * - { status: "found", releaseGroupId: string } if found
-     * - { status: "none" } if release is definitively not found or has no release-group
-     * - { status: "failed" } if request failed (network error, timeout, 503, etc.)
-     */
-    async resolveReleaseGroupForRelease(mbid: string): Promise<ReleaseGroupResult> {
-        const clean = mbid?.trim()
-        if (!clean) return { status: "none" }
-        const cached = this.releaseGroupCache.get(clean)
-        if (cached) return { status: "found", releaseGroupId: cached }
-
-        // A direct lookup, not a search: when MusicBrainz merges two releases, the old id (often the one Last.fm
-        // still hands out, e.g. DAMN.) 301-redirects to the surviving release here (fetch follows it), while the
-        // search index has forgotten it. Only a 404 means the release is really gone.
+    async getRelease(mbid: string): Promise<MusicBrainzRelease | null> {
         try {
-            const json = await this.fetchJson(`${this.baseUrl}/release/${encodeURIComponent(clean)}?inc=release-groups`)
-            const rgid = mbReleaseSearchItemSchema.parse(json)["release-group"]?.id ?? null
-            if (!rgid) return { status: "none" }
-            this.releaseGroupCache.set(clean, rgid)
-            return { status: "found", releaseGroupId: rgid }
+            const data = await this.fetchJson(`${this.baseUrl}/release/${encodeURIComponent(mbid)}?inc=recordings+release-groups`)
+            const parsed = mbReleaseDetailSchema.parse(data)
+            return parsed as MusicBrainzRelease
         } catch (error) {
-            if (error instanceof MusicBrainzHttpError && (error.status === 404 || error.status === 400)) {
-                return { status: "none" }
-            }
-            console.warn("MusicBrainz release lookup failed:", error)
-            return { status: "failed" }
+            console.warn(`MusicBrainz release lookup failed for mbid ${mbid}:`, error)
+            return null
         }
     }
 
-    /**
-     * Finds an album's release group by artist + title, for albums that came with no MusicBrainz id.
-     * Takes MusicBrainz's best match when its relevance score is 90 or more, the same bar as the track search.
-     */
-    async searchReleaseGroup(artist: string, title: string): Promise<ReleaseGroupResult> {
-        const cleanArtist = artist?.trim()
-        const cleanTitle = title?.trim()
-        if (!cleanArtist || !cleanTitle) return { status: "none" }
+    async searchRelease(artist: string, album: string): Promise<string | null> {
         try {
-            const u = new URL(`${this.baseUrl}/release-group/`)
-            u.searchParams.set("query", `releasegroup:(${escapeLucene(cleanTitle)}) AND artist:"${cleanArtist.replace(/"/g, '\\"')}"`)
-            u.searchParams.set("limit", "5")
-            const groups = mbReleaseGroupSearchResponseSchema.parse(await this.fetchJson(u.toString()))["release-groups"] ?? []
-            const best = groups.find((g) => (g.score ?? 0) >= 90)
-            return best ? { status: "found", releaseGroupId: best.id } : { status: "none" }
+            const query = `release:"${album.replace(/"/g, '\\"')}" AND artist:"${artist.replace(/"/g, '\\"')}"`
+            const u = new URL(`${this.baseUrl}/release/`)
+            u.searchParams.set("query", query)
+            u.searchParams.set("limit", "1")
+
+            const data = await this.fetchJson(u.toString()) as { releases?: Array<{ id: string }> }
+            if (data?.releases && data.releases.length > 0 && data.releases[0].id) {
+                return data.releases[0].id
+            }
+            return null
         } catch (error) {
-            console.warn(`MusicBrainz release-group search failed for "${cleanArtist} - ${cleanTitle}":`, error)
-            return { status: "failed" }
+            console.warn(`MusicBrainz search failed for ${artist} - ${album}:`, error)
+            return null
+        }
+    }
+
+    async getReleaseByReleaseGroup(releaseGroupId: string): Promise<MusicBrainzRelease | null> {
+        try {
+            const u = new URL(`${this.baseUrl}/release`)
+            u.searchParams.set("release-group", releaseGroupId.trim())
+            u.searchParams.set("limit", "100")
+            const data = await this.fetchJson(u.toString()) as { releases?: Array<{ id: string; status?: string; date?: string }> }
+            const releases = data?.releases ?? []
+            if (releases.length === 0) return null
+
+            const official = releases.filter(r => r.status?.toLowerCase() === "official")
+            const pool = official.length > 0 ? official : releases
+
+            pool.sort((a, b) => {
+                if (a.date && b.date) return a.date.localeCompare(b.date)
+                if (a.date) return -1
+                if (b.date) return 1
+                return 0
+            })
+
+            const chosen = pool[0]
+            if (!chosen?.id) return null
+            return this.getRelease(chosen.id)
+        } catch (error) {
+            console.warn(`MusicBrainz release-group lookup failed for ${releaseGroupId}:`, error)
+            return null
+        }
+    }
+
+    async getRecording(recordingId: string): Promise<MbRecordingDetail | null> {
+        const clean = recordingId?.trim()
+        if (!clean) return null
+        try {
+            const json = await this.fetchJson(
+                `${this.baseUrl}/recording/${encodeURIComponent(clean)}?inc=artist-credits+releases+release-groups`
+            )
+            return mbRecordingDetailSchema.parse(json)
+        } catch (error) {
+            if (error instanceof MusicBrainzHttpError && error.status === 404) {
+                return null
+            }
+            throw error
         }
     }
 
@@ -390,121 +309,6 @@ export class MusicBrainzClient {
             console.warn(`MusicBrainz release-group lookup failed for ${clean}:`, error)
             return null
         }
-    }
-
-    /**
-     * Resolves recording data for a track by searching recordings with artist + title.
-     * Prefers an official release whose release group's primary type is Album, then EP/Single.
-     */
-    async resolveTrackRecording(artist: string, title: string): Promise<TrackRecordingResult> {
-        const cleanArtist = artist?.trim()
-        const cleanTitle = title?.trim()
-        if (!cleanArtist || !cleanTitle) return { status: "none" }
-
-        try {
-            const escapedArtist = cleanArtist.replace(/"/g, '\\"')
-            const search = async (query: string) => {
-                const u = new URL(`${this.baseUrl}/recording/`)
-                u.searchParams.set("query", query)
-                u.searchParams.set("limit", "25")
-                return mbRecordingSearchResponseSchema.parse(await this.fetchJson(u.toString())).recordings ?? []
-            }
-
-            // First: a loose title match limited to official, non-live releases. An exact phrase misses spelling
-            // drift between Last.fm and MusicBrainz ("15 Steps" vs the studio "15 Step"), and popular tracks have
-            // dozens of live bootleg recordings that crowd the studio one out of the first page.
-            // Then: the exact phrase with no filters, for tracks that only exist on unofficial or live releases.
-            // MusicBrainz's own relevance score keeps the loose match from wandering to another song that shares a
-            // word ("Love" → "Love Song"): "15 Step" scores 99 for "15 Steps".
-            let recordings = (await search(
-                `recording:(${escapeLucene(cleanTitle)}) AND artist:"${escapedArtist}" AND status:official AND NOT secondarytype:live`
-            )).filter((r) => (r.score ?? 100) >= 90)
-            if (recordings.length === 0) {
-                recordings = await search(`recording:"${cleanTitle.replace(/"/g, '\\"')}" AND artist:"${escapedArtist}"`)
-            }
-
-            let bestRecording: (typeof recordings)[0] | null = null
-            let bestReleaseGroupId: string | null = null
-            let bestScore = -1
-
-            for (const rec of recordings) {
-                const releases = rec.releases ?? []
-                if (releases.length === 0) {
-                    if (bestScore < 0) {
-                        bestScore = 0
-                        bestRecording = rec
-                    }
-                    continue
-                }
-
-                for (const rel of releases) {
-                    const rg = rel["release-group"]
-                    if (!rg?.id) {
-                        if (bestScore < 5) {
-                            bestScore = 5
-                            bestRecording = rec
-                        }
-                        continue
-                    }
-
-                    const isOfficial = (rel.status || "").toLowerCase() === "official"
-                    const primaryType = (rg["primary-type"] || "").toLowerCase()
-
-                    let score = 10
-                    if (isOfficial) {
-                        if (primaryType === "album") score = 100
-                        else if (primaryType === "ep" || primaryType === "single") score = 80
-                        else score = 60
-                    } else {
-                        if (primaryType === "album") score = 50
-                        else if (primaryType === "ep" || primaryType === "single") score = 40
-                        else score = 30
-                    }
-                    // A studio album beats a compilation, soundtrack or live album of the same status
-                    if ((rg["secondary-types"] ?? []).length > 0) score -= 15
-
-                    if (score > bestScore) {
-                        bestScore = score
-                        bestRecording = rec
-                        bestReleaseGroupId = rg.id
-                    }
-                }
-            }
-
-            if (bestRecording) {
-                const artistCredit = creditName(bestRecording["artist-credit"]) || cleanArtist
-                const imageUrl = bestReleaseGroupId ? this.getCoverArtUrl(bestReleaseGroupId) : null
-                return {
-                    status: "found",
-                    recordingId: bestRecording.id,
-                    title: bestRecording.title || cleanTitle,
-                    artist: artistCredit,
-                    lengthMs: bestRecording.length ?? null,
-                    releaseGroupId: bestReleaseGroupId,
-                    imageUrl,
-                }
-            }
-            return { status: "none" }
-        } catch (error) {
-            console.warn(`MusicBrainz track recording resolution failed for "${cleanArtist} - ${cleanTitle}":`, error)
-            return { status: "failed" }
-        }
-    }
-
-    /**
-     * Resolves cover for a track by searching recordings with artist + title.
-     * Prefers an official release whose release group's primary type is Album, then EP/Single.
-     * Returns:
-     * - { status: "found", imageUrl: string } if found
-     * - { status: "none" } if no match found in MusicBrainz
-     * - { status: "failed" } if request failed (network error, timeout, 503, etc.)
-     * "Failure never erases": callers must distinguish "failed" from "none" so transient errors never overwrite or erase existing artwork.
-     */
-    async resolveTrackCover(artist: string, title: string): Promise<TrackCoverResult> {
-        const res = await this.resolveTrackRecording(artist, title)
-        if (res.status === "failed") return { status: "failed" }
-        if (res.status === "found" && res.imageUrl) return { status: "found", imageUrl: res.imageUrl }
-        return { status: "none" }
     }
 
     async searchReleaseGroups(q: string, page: number) {

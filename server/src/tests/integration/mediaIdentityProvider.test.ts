@@ -4,8 +4,7 @@ import { jest } from "@jest/globals"
 import request from "supertest"
 import app from "@/app.js"
 import { prisma } from "@/tests/jest.setup.js"
-import { musicSearchService } from "@/services/search/musicSearchService.js"
-import { musicBrainzService } from "@/services/search/musicBrainzService.js"
+import { musicBrainzSearchService } from "@/services/search/musicBrainzSearchService.js"
 import { musicBrainzClient } from "@/services/search/musicBrainzClient.js"
 import { MalImportService, MalResolver } from "@/services/imports/malImportService.js"
 import { SearchResult } from "@/schemas/search/searchSchemas.js"
@@ -301,7 +300,7 @@ describe("Task 51a: Media identity provider acceptance criteria", () => {
         })
 
         // Mock ONLY the outbound provider fetch (MusicBrainz release-group lookup)
-        jest.spyOn(musicBrainzService, "getReleaseByReleaseGroup").mockResolvedValue({
+        jest.spyOn(musicBrainzClient, "getReleaseByReleaseGroup").mockResolvedValue({
             id: "test-51a-mb-rel-1",
             title: "51a MB Album",
             date: "2021-01-01",
@@ -322,7 +321,7 @@ describe("Task 51a: Media identity provider acceptance criteria", () => {
         })
 
         // Call REAL fetchAlbumTracks for User A (who logged both album and track)
-        const resultA = await musicSearchService.fetchAlbumTracks("51a Artist", "51a MB Album", undefined, mbRgid, userAId)
+        const resultA = await musicBrainzSearchService.fetchAlbumTracks("51a Artist", "51a MB Album", undefined, mbRgid, userAId)
 
         // The MusicBrainz album result matches the stored musicbrainz album via externalId!
         expect(resultA.album.source).toBe("musicbrainz")
@@ -340,7 +339,7 @@ describe("Task 51a: Media identity provider acceptance criteria", () => {
         })
 
         // Call REAL fetchAlbumTracks for User B (who did not log it)
-        const resultB = await musicSearchService.fetchAlbumTracks("51a Artist", "51a MB Album", undefined, mbRgid, userBId)
+        const resultB = await musicBrainzSearchService.fetchAlbumTracks("51a Artist", "51a MB Album", undefined, mbRgid, userBId)
         expect(resultB.album.inLibrary).toBe(false)
         expect(resultB.tracks[0].inLibrary).toBe(false)
         expect(resultB.tracks[0].myLog).toBeNull()

@@ -1,6 +1,6 @@
 import { jest } from '@jest/globals'
-import { musicSearchService } from '@/services/search/musicSearchService.js'
-import { musicBrainzService } from '@/services/search/musicBrainzService.js'
+import { musicBrainzSearchService } from '@/services/search/musicBrainzSearchService.js'
+import { musicBrainzClient } from '@/services/search/musicBrainzClient.js'
 import prisma from '@/prismaClient.js'
 
 describe('Tracklist Resolution and Fetching', () => {
@@ -36,10 +36,10 @@ describe('Tracklist Resolution and Fetching', () => {
             ],
         }
 
-        jest.spyOn(musicBrainzService, 'getRelease').mockResolvedValue(mbRelease)
+        jest.spyOn(musicBrainzClient, 'getRelease').mockResolvedValue(mbRelease)
         jest.spyOn(prisma.mediaExternalId, 'findMany').mockResolvedValue([])
 
-        const res = await musicSearchService.fetchAlbumTracks('Obscure Artist', 'Obscure Album', 'mbid-obscure')
+        const res = await musicBrainzSearchService.fetchAlbumTracks('Obscure Artist', 'Obscure Album', 'mbid-obscure')
 
         expect(res.provider).toBe('musicbrainz')
         expect(res.tracks).toHaveLength(2)
@@ -62,11 +62,11 @@ describe('Tracklist Resolution and Fetching', () => {
             'release-group': { id: rgId },
             media: [{ position: 1, tracks: [{ id: 'mb-trk-1', position: 1, title: 'Only Shallow', length: 257000 }] }],
         }
-        jest.spyOn(musicBrainzService, 'getRelease').mockResolvedValue(null)
-        jest.spyOn(musicBrainzService, 'getReleaseByReleaseGroup').mockResolvedValue(mbRelease)
+        jest.spyOn(musicBrainzClient, 'getRelease').mockResolvedValue(null)
+        jest.spyOn(musicBrainzClient, 'getReleaseByReleaseGroup').mockResolvedValue(mbRelease)
         jest.spyOn(prisma.mediaExternalId, 'findMany').mockResolvedValue([])
 
-        const res = await musicSearchService.fetchAlbumTracks('my bloody valentine', 'Loveless', rgId)
+        const res = await musicBrainzSearchService.fetchAlbumTracks('my bloody valentine', 'Loveless', rgId)
 
         expect(res.album.sourceId).toBe(rgId)
         expect(res.album.imageUrl).toBe(`https://coverartarchive.org/release-group/${rgId}/front-250`)
@@ -74,10 +74,10 @@ describe('Tracklist Resolution and Fetching', () => {
     })
 
     it('returns empty tracks and provider null when MusicBrainz has no tracks', async () => {
-        jest.spyOn(musicBrainzService, 'getRelease').mockResolvedValue(null)
-        jest.spyOn(musicBrainzService, 'searchRelease').mockResolvedValue(null)
+        jest.spyOn(musicBrainzClient, 'getRelease').mockResolvedValue(null)
+        jest.spyOn(musicBrainzClient, 'searchRelease').mockResolvedValue(null)
 
-        const res = await musicSearchService.fetchAlbumTracks('Unknown', 'Empty Album')
+        const res = await musicBrainzSearchService.fetchAlbumTracks('Unknown', 'Empty Album')
 
         expect(res.provider).toBeNull()
         expect(res.tracks).toEqual([])
@@ -102,8 +102,8 @@ describe('Tracklist Resolution and Fetching', () => {
             ],
         }
 
-        jest.spyOn(musicBrainzService, 'searchRelease').mockResolvedValue('mb-rel-souvlaki')
-        jest.spyOn(musicBrainzService, 'getRelease').mockResolvedValue(mbRelease)
+        jest.spyOn(musicBrainzClient, 'searchRelease').mockResolvedValue('mb-rel-souvlaki')
+        jest.spyOn(musicBrainzClient, 'getRelease').mockResolvedValue(mbRelease)
 
         const fakeExt = [
             { mediaId: '018f0000-0000-7000-8000-000000000101', externalId: 'mb-trk-alison' },
@@ -116,7 +116,7 @@ describe('Tracklist Resolution and Fetching', () => {
             { id: '018f0000-0000-7000-8000-000000000501', mediaId: '018f0000-0000-7000-8000-000000000101', rating: 95, status: 'completed', _count: { entries: 3 } },
         ] as never)
 
-        const res = await musicSearchService.fetchAlbumTracks(
+        const res = await musicBrainzSearchService.fetchAlbumTracks(
             'Slowdive',
             'Souvlaki',
             undefined,
@@ -155,10 +155,10 @@ describe('Tracklist Resolution and Fetching', () => {
             ],
         }
 
-        jest.spyOn(musicBrainzService, 'getReleaseByReleaseGroup').mockResolvedValue(mbRelease)
+        jest.spyOn(musicBrainzClient, 'getReleaseByReleaseGroup').mockResolvedValue(mbRelease)
         jest.spyOn(prisma.mediaExternalId, 'findMany').mockResolvedValue([])
 
-        const res = await musicSearchService.fetchAlbumTracks('my bloody valentine', 'Loveless', undefined, 'rg-loveless-456')
+        const res = await musicBrainzSearchService.fetchAlbumTracks('my bloody valentine', 'Loveless', undefined, 'rg-loveless-456')
 
         expect(res.provider).toBe('musicbrainz')
         expect(res.album.sourceId).toBe('rg-loveless-456')
@@ -192,11 +192,11 @@ describe('Tracklist Resolution and Fetching', () => {
             ],
         }
 
-        jest.spyOn(musicBrainzService, 'fetchJson').mockResolvedValue(mockReleasesData)
-        jest.spyOn(musicBrainzService, 'getRelease').mockResolvedValue(mockReleaseDetail)
+        jest.spyOn(musicBrainzClient, 'fetchJson').mockResolvedValue(mockReleasesData)
+        jest.spyOn(musicBrainzClient, 'getRelease').mockResolvedValue(mockReleaseDetail)
 
-        const chosen = await musicBrainzService.getReleaseByReleaseGroup('rg-pick-early')
-        expect(musicBrainzService.getRelease).toHaveBeenCalledWith('rel-early')
+        const chosen = await musicBrainzClient.getReleaseByReleaseGroup('rg-pick-early')
+        expect(musicBrainzClient.getRelease).toHaveBeenCalledWith('rel-early')
         expect(chosen?.id).toBe('rel-early')
     })
 })

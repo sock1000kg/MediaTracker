@@ -1,11 +1,22 @@
-import { searchResultsSchema, searchResultSchema, SearchResult } from "@/schemas/search/searchSchemas.js"
+import {
+    searchResultsSchema,
+    searchResultSchema,
+    type SearchResult,
+    type createMediaAndLogSchema,
+} from "@/schemas/search/searchSchemas.js"
 import { validateSchema } from "@/utilities.js"
 import { AppError } from "@/api/domain/error.js"
-import { musicBrainzService, MusicBrainzRelease } from "./musicBrainzService.js"
-import { musicBrainzClient, creditName, MB_SEARCH_PAGE_SIZE } from "./musicBrainzClient.js"
+import {
+    musicBrainzClient,
+    creditName,
+    MB_SEARCH_PAGE_SIZE,
+    extractReleaseGroupGenres,
+    type MusicBrainzRelease,
+} from "./musicBrainzClient.js"
 import prisma from "@/prismaClient.js"
+import type { z } from "zod"
 
-function pickTrackReleaseGroup(
+export function pickTrackReleaseGroup(
     releases?: Array<{
         status?: string | null
         "release-group"?: {
@@ -33,7 +44,136 @@ function pickTrackReleaseGroup(
     return chosen?.["release-group"]
 }
 
-export class MusicSearchService {
+export function mapReleaseTracks(release: MusicBrainzRelease, artistFallback: string): SearchResult[] {
+    const albumArtist = creditName(release["artist-credit"]) || artistFallback
+    const albumYear = release.date && /^\d{4}/.test(release.date) ? release.date.slice(0, 4) : null
+    const results: SearchResult[] = []
+
+    const media = release.media ?? []
+    let trackCounter = 1
+
+    for (const medium of media) {
+        const tracks = medium.tracks ?? []
+        for (const t of tracks) {
+            const trackNumber = t.position ?? trackCounter
+            trackCounter++
+
+            const trackArtist = creditName(t["artist-credit"]) || albumArtist
+            const trackMbid = t.recording?.id || t.id
+            const sourceId = trackMbid || `musicbrainz:${release.id}#${trackNumber}`
+            const durationMs = t.length ?? t.recording?.length ?? null
+            const durationSec = durationMs != null ? Math.round(durationMs / 1000) : null
+
+            results.push({
+                mediaType: "music",
+                subtype: "track",
+                title: t.title || t.recording?.title || "Unknown track",
+                creator: trackArtist,
+                creators: trackArtist ? [{ name: trackArtist, role: "artist" }] : undefined,
+                year: albumYear,
+                description: null,
+                source: "musicbrainz",
+                sourceId,
+                imageUrl: null,
+                details: {
+                    ...(durationSec != null ? { durationSec } : {}),
+                },
+                ...(trackMbid ? { externalIds: [{ provider: "musicbrainz", id: trackMbid }] } : {}),
+            })
+        }
+    }
+
+    return results
+}
+
+type LogPayload = z.output<typeof createMediaAndLogSchema>
+export type MusicMediaData = LogPayload["mediaData"]
+export type MusicParent = LogPayload["parent"]
+
+export interface MusicEnrichment {
+    /** Set when a track's recording belongs to an album the user already has */
+    parentMediaId: string | null
+}
+
+/**
+ * Log-time enrichment for a MusicBrainz search result. An album is filled in from its release
+ * group (title, artist credit, first release date, genres, format, Cover Art Archive cover). A
+ * track is linked to its album when the user already has it. Other sources are left as they are.
+ */
+export async function enrichMusicOnLog(mediaData: MusicMediaData, parent: MusicParent): Promise<MusicEnrichment> {
+    let parentMediaId: string | null = null
+    if (mediaData.source !== "musicbrainz") return { parentMediaId }
+    // Ids found while enriching ride along on mediaData; createImportedMedia reads them from there
+    const mediaExtIds = mediaData as { externalIds?: { provider: string; externalId?: string; id?: string }[] }
+    const detailsObj = { ...((mediaData.details ?? {}) as Record<string, unknown>) }
+    const isTrack = mediaData.subtype === "track" || detailsObj.subtype === "track"
+
+    if (isTrack) {
+        const albumId = typeof detailsObj.mbReleaseGroupId === "string" && detailsObj.mbReleaseGroupId ? detailsObj.mbReleaseGroupId : null
+        // The album's id only links the track: left in the details it would become the track's own external id
+        delete detailsObj.mbReleaseGroupId
+        if (!parent && albumId) {
+            const parentExt = await prisma.mediaExternalId.findFirst({
+                where: { provider: "musicbrainz", externalId: albumId },
+                include: { media: true },
+            })
+            if (parentExt?.media) parentMediaId = parentExt.media.id
+        }
+        const now = new Date()
+        mediaData.subtype = "track"
+        mediaData.syncedAt = now
+        mediaData.syncCheckedAt = now
+        if (!mediaData.imageUrl && parent) mediaData.imageUrl = parent.imageUrl ?? null
+        mediaData.details = (Object.keys(detailsObj).length > 0 ? detailsObj : null) as typeof mediaData.details
+        return { parentMediaId }
+    }
+
+    // Album: the search result's id is the release group
+    const releaseGroupId = mediaData.sourceId
+    if (!releaseGroupId) return { parentMediaId }
+    const extList = mediaExtIds.externalIds ?? []
+    if (!extList.some(e => e.provider === "musicbrainz")) {
+        extList.push({ provider: "musicbrainz", externalId: releaseGroupId })
+    }
+    mediaExtIds.externalIds = extList
+
+    try {
+        const rg = await musicBrainzClient.getReleaseGroup(releaseGroupId)
+        if (rg) {
+            mediaData.title = rg.title || mediaData.title
+            const artistCredit = creditName(rg["artist-credit"]) || mediaData.creator
+            if (artistCredit) {
+                mediaData.creator = artistCredit
+                mediaData.creators = [{ name: artistCredit, role: "artist" }]
+            }
+            const firstReleaseDate = rg["first-release-date"]
+            if (firstReleaseDate) {
+                const y = parseInt(firstReleaseDate.slice(0, 4), 10)
+                if (!Number.isNaN(y)) mediaData.year = y
+                mediaData.releaseDate = new Date(firstReleaseDate)
+            }
+            mediaData.imageUrl = musicBrainzClient.getCoverArtUrl(releaseGroupId)
+
+            const mbGenres = extractReleaseGroupGenres(rg.genres)
+            if (mbGenres.length > 0) {
+                ;(mediaData as Record<string, unknown>).genres = mbGenres
+            }
+
+            mediaData.subtype = "album"
+            mediaData.details = {
+                ...detailsObj,
+                format: rg["primary-type"] ?? undefined,
+                formatTags: rg["secondary-types"] ?? undefined,
+            }
+        }
+    } catch (mbErr) {
+        console.warn("MusicBrainz album lookup failed; logging the search result as it is:", mbErr)
+    }
+
+    return { parentMediaId }
+}
+
+export class MusicBrainzSearchService {
     async searchAlbums(q: string, page = 1): Promise<{ results: SearchResult[]; nextStartIndex: number | null }> {
         let items: Awaited<ReturnType<typeof musicBrainzClient.searchReleaseGroups>>["items"]
         let count: number
@@ -136,12 +276,12 @@ export class MusicSearchService {
         // 0. If releaseGroupId is directly provided, resolve from MusicBrainz first
         if (releaseGroupId) {
             try {
-                const release = await musicBrainzService.getReleaseByReleaseGroup(releaseGroupId)
+                const release = await musicBrainzClient.getReleaseByReleaseGroup(releaseGroupId)
                 if (release) {
-                    const mbTracks = musicBrainzService.mapReleaseTracks(release, artist)
+                    const mbTracks = mapReleaseTracks(release, artist)
                     if (mbTracks.length > 0) {
                         provider = "musicbrainz"
-                        const caaUrl = musicBrainzClient.getCoverArtUrl(releaseGroupId) || musicBrainzService.getCoverArtUrl(release.id)
+                        const caaUrl = musicBrainzClient.getCoverArtUrl(releaseGroupId)
                         const albumArtist = creditName(release["artist-credit"]) || artist
                         const albumYear = release.date && /^\d{4}/.test(release.date) ? release.date.slice(0, 4) : null
 
@@ -179,24 +319,24 @@ export class MusicSearchService {
             try {
                 let release: MusicBrainzRelease | null = null
                 if (mbid) {
-                    release = await musicBrainzService.getRelease(mbid)
+                    release = await musicBrainzClient.getRelease(mbid)
                     if (!release) {
-                        release = await musicBrainzService.getReleaseByReleaseGroup(mbid)
+                        release = await musicBrainzClient.getReleaseByReleaseGroup(mbid)
                     }
                 }
                 if (!release && (albumName || artist)) {
                     const searchArtist = artist || ""
                     const searchAlbum = albumName || ""
                     if (searchAlbum) {
-                        const foundMbid = await musicBrainzService.searchRelease(searchArtist, searchAlbum)
+                        const foundMbid = await musicBrainzClient.searchRelease(searchArtist, searchAlbum)
                         if (foundMbid) {
-                            release = await musicBrainzService.getRelease(foundMbid)
+                            release = await musicBrainzClient.getRelease(foundMbid)
                         }
                     }
                 }
 
                 if (release) {
-                    const mbTracks = musicBrainzService.mapReleaseTracks(release, artist || "")
+                    const mbTracks = mapReleaseTracks(release, artist || "")
                     if (mbTracks.length > 0) {
                         provider = "musicbrainz"
                         // An album is stored under its release group (as search returns it), never under one release:
@@ -322,4 +462,4 @@ export class MusicSearchService {
     }
 }
 
-export const musicSearchService = new MusicSearchService()
+export const musicBrainzSearchService = new MusicBrainzSearchService()

@@ -153,7 +153,6 @@ export const IMPORT_STORAGE_PROVIDERS: Record<string, ProviderName> = {
     goodreads: "openlibrary",
     mal: "anilist",
     letterboxd: "tmdb",
-    lastfm: "musicbrainz",
 }
 
 export function getStorageProviderForSource(source: string | null | undefined): ProviderName | null {

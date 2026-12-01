@@ -46,7 +46,7 @@ This document records deliberate design decisions, constraints, and provider qui
 
 ## 6. Music Covers from Cover Art Archive Release Groups, Not Last.fm
 
-- **Code:** `server/src/services/search/musicBrainzClient.ts` (`fetchCoverArtArchiveCover`), `server/src/queue/handlers/musicCoverBackfill.ts`.
+- **Code:** `server/src/services/search/musicBrainzClient.ts` (`fetchCoverArtArchiveCover`).
 - **Context & Why:** Album artwork is retrieved directly from the Cover Art Archive (`coverartarchive.org/release-group/{mbid}/front`) rather than Last.fm. Last.fm album images frequently suffer from inconsistent licensing constraints, low resolution, or missing dimensions. The Cover Art Archive is open, community-curated, reliably keyed by MusicBrainz release-group UUIDs, and provides high-resolution front covers.
 
 ---
@@ -61,8 +61,8 @@ This document records deliberate design decisions, constraints, and provider qui
 
 ## 8. Music from MusicBrainz Only (Last.fm Removed 2026-12-01)
 
-- **Code:** `server/src/services/search/musicSearchService.ts` (`MusicSearchService`, `musicSearchService`), `server/src/services/search/musicBrainzClient.ts`.
-- **Context & Why:** From 1 December 2026 Last.fm only serves API keys whose owner pays for Pro (scrobbling excepted), so every music search failed. Last.fm was only the search box: everything stored already came from MusicBrainz. Search now uses MusicBrainz release-group and recording search (no key, 1 req/s shared), covers come from the Cover Art Archive, album search leaves out singles (their songs are found in track search) and labels each release with its MusicBrainz type (Album, EP, plus tags such as Live or Compilation), and the `lastfm` API key service was dropped. The `lastfm` id source stays so old rows keep converting to MusicBrainz on refresh. Trade-off: MusicBrainz ranks by text relevance, not popularity, so loose queries can rank obscure releases first.
+- **Code:** `server/src/services/search/musicBrainzSearchService.ts` (`MusicBrainzSearchService`, `musicBrainzSearchService`), `server/src/services/search/musicBrainzClient.ts`.
+- **Context & Why:** From 1 December 2026 Last.fm only serves API keys whose owner pays for Pro (scrobbling excepted), so every music search failed. Last.fm was only the search box: everything stored already came from MusicBrainz. Search now uses MusicBrainz release-group and recording search (no key, 1 req/s shared), covers come from the Cover Art Archive, album search leaves out singles (their songs are found in track search) and labels each release with its MusicBrainz type (Album, EP, plus tags such as Live or Compilation), and the `lastfm` API key service was dropped. The `lastfm` id source stays in the schema for history; on 2026-12-01 every Last.fm row was converted to MusicBrainz and the conversion code was removed. Trade-off: MusicBrainz ranks by text relevance, not popularity, so loose queries can rank obscure releases first.
 
 ---
 

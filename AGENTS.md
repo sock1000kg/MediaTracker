@@ -63,7 +63,7 @@ NODE_ENV=test NODE_OPTIONS=--experimental-vm-modules npx jest --runInBand
   - Client provider links: `client/src/lib/providers.ts`, `client/src/lib/providerLinks.ts`.
 - **Job Queue:**
   - Queue setup & BullMQ / Valkey driver: `server/src/queue/` (`bullmqQueue.ts`, `limits.ts`, `index.ts`).
-  - Queue job handlers: `server/src/queue/handlers/` (`goodreadsImport.ts`, `malImport.ts`, `letterboxdImport.ts`, `tmdbRefresh.ts`, `musicCoverBackfill.ts`, `demoReset.ts`).
+  - Queue job handlers: `server/src/queue/handlers/` (`goodreadsImport.ts`, `malImport.ts`, `letterboxdImport.ts`, `tmdbRefresh.ts`, `demoReset.ts`).
   - In-memory queue fallback for tests and development without Redis: `server/src/queue/memoryQueue.ts`.
 - **Database Migrations:**
   - Prisma schema: `server/src/prisma/schema.prisma`.

@@ -112,7 +112,6 @@ Jobs:
 - `import.letterboxd`: imports a Letterboxd ZIP export (ratings, diary logs, watchlist, likes, and custom lists as collections).
 - `demo.reset`: resets the demo account. Scheduled weekly with an idempotent job scheduler, so it runs once even with several instances.
 - `tmdb.refresh`: refreshes stale TMDB rows older than 6 months (`syncedAt`) or purges unlinked items (`purgedAt`).
-- `music.coverBackfill`: (old rows) walks Last.fm music media to migrate release URLs to release-group URLs and resolve covers for standalone tracks via MusicBrainz, updating `syncedAt` and `syncCheckedAt`. Enqueued at server startup and after demo resets.
 - `openlibrary.sync`: rate-limited background job syncing Open Library data (covers, genres, publishers, page counts, work keys) for Goodreads book rows missing `syncedAt`. Uses batched ISBN queries followed by title/author queries. Enqueued after Goodreads imports, on server startup, and after demo resets.
 
 Users see their jobs through `GET /jobs` and `GET /jobs/:id`, and only their own. The worker runs in the API process by default (`QUEUE_WORKER=true`).
@@ -130,7 +129,7 @@ Users see their jobs through `GET /jobs` and `GET /jobs/:id`, and only their own
 
 - Database migration `20261118160000_refresh_tokens_api_keys` drops the raw `token` column on `RefreshToken` and replaces it with `tokenHash` (SHA-256 hex). All existing refresh token records are cleared during migration: **everyone signs in once more after upgrading**.
 - `UserAPIKey.service` is converted to the `ApiKeyService` enum (`tmdb`, `rawg`, `bgg`; `lastfm` was dropped on 2026-12-01). Invalid or legacy non-enum service keys are logged with a notice and pruned. Google Books support is gone: migration `20261120100000_remove_google_books_api_key` deletes any Google Books keys and removes the enum value.
-- One-off backfills (music covers and MusicBrainz data, Open Library sync) no longer run on every boot. **Run `npm run backfill` once after upgrading** (Docker: `docker compose exec backend npm run backfill`). It takes `music`, `openlibrary` or `all` (default), prints counts, and exits non-zero on failure. It also clears Last.fm tags left on music rows: Last.fm data is never stored.
+- One-off backfills (music covers and MusicBrainz data, Open Library sync) no longer run on every boot. **Run `npm run backfill` once after upgrading** (Docker: `docker compose exec backend npm run backfill`). It takes `openlibrary` or `all` (default), prints counts, and exits non-zero on failure.
 
 ## Frontend
 

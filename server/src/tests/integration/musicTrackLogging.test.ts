@@ -46,7 +46,6 @@ describe("Music track cover logging", () => {
     })
 
     test("a track logged from a tracklist keeps the album cover without recording search", async () => {
-        const resolveSpy = jest.spyOn(musicBrainzClient, "resolveTrackCover")
         jest.spyOn(musicBrainzClient, "getReleaseGroup").mockResolvedValue(null)
 
         const trackId = crypto.randomUUID()
@@ -85,9 +84,6 @@ describe("Music track cover logging", () => {
             .send(payload)
 
         expect(res.statusCode).toBe(201)
-
-        // Recording search must NOT be called because it was logged from a tracklist
-        expect(resolveSpy).not.toHaveBeenCalled()
 
         const savedTrack = await prisma.media.findFirst({
             where: { provider: "musicbrainz", providerId: trackId },
@@ -131,7 +127,6 @@ describe("Music track cover logging", () => {
             where: { provider: "musicbrainz", providerId: albumRgid },
         })
 
-        const resolveCoverSpy = jest.spyOn(musicBrainzClient, "resolveTrackCover")
         const trackRes = await request(app)
             .put("/media/media-log")
             .set("Authorization", `Bearer ${token}`)
@@ -149,7 +144,6 @@ describe("Music track cover logging", () => {
                 logData: { status: "completed", rating: 88 },
             })
         expect(trackRes.statusCode).toBe(201)
-        expect(resolveCoverSpy).not.toHaveBeenCalled()
 
         const savedTrack = await prisma.media.findFirstOrThrow({
             where: { provider: "musicbrainz", providerId: "rec-mb-child-track-test" },

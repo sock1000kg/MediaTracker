@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "cross-env CHOKIDAR_USEPOLLING=true CHOKIDAR_INTERVAL=1000 tsx watch src/server.ts",
-    "prebuild": "prisma generate",
+    "prebuild": "prisma generate && node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\"",
     "build": "tsc && tsc-alias && copyfiles -u 2 \"src/tests/**/*csv\" \"src/tests/**/*json\" \"src/tests/**/*xml\" \"src/tests/**/*zip\" -e \"src/tests/fixtures/demo/exports/letterboxd-*-utc.zip\" dist/tests/",
     "lint": "eslint .",
     "backfill": "node dist/scripts/backfill.js",
