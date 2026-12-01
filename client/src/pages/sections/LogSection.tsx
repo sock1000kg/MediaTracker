@@ -93,6 +93,7 @@ export default function LogsSection() {
     mutationFn: ({ log, save }: { log: Log; save: JournalSave }) => editLog({ id: log.id, ...save.log }, save.entries),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: fetchLogsQueryOptions().queryKey })
+      queryClient.invalidateQueries({ queryKey: ["mediaChildren"] })
       queryClient.invalidateQueries({ queryKey: ["tags"] })
     },
   })

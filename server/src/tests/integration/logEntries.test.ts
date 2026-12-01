@@ -363,6 +363,7 @@ describe('Log entries: one log per item, many dated entries', () => {
             expect(res.body).toHaveLength(1)
             expect(res.body[0].log).toMatchObject({ entryCount: 2, rating: 70 })
             expect(day(res.body[0].log.entries[0].finishedAt)).toBe('2026-01-01')
+            expect(res.body[0].log.media).toMatchObject({ id: season.id, title: 'Season 1', mediaType: { name: 'movie' } })
 
             const logs = (await request(app).get('/logs').set(authA())).body.filter((l: { mediaId: string }) => l.mediaId === season.id)
             expect(logs).toHaveLength(1) // still one log; the show's summary counts it once
