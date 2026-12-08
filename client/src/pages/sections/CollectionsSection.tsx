@@ -160,15 +160,16 @@ export default function CollectionsSection() {
       const payload = buildOrderPayload(items)
       return reorderCollection(collectionId, payload.logIds)
     },
-    onError: (_err, _vars, context: { previousItems?: CollectionItem[] } | undefined) => {
-      if (context?.previousItems) {
-        setOptimisticItems(context.previousItems)
+    onError: (_err, { collectionId }) => {
+      // Back to the last order the server sent. The refetch alone wouldn't do it: unchanged data doesn't re-run the sync effect.
+      if (collectionId === selectedId && activeCollection) {
+        setOptimisticItems(activeCollection.items)
+        setAnnouncement("Couldn't save the new order")
       }
-      queryClient.invalidateQueries({ queryKey: fetchCollectionQueryOptions(selectedId).queryKey })
     },
-    onSettled: () => {
+    onSettled: (_data, _err, { collectionId }) => {
       queryClient.invalidateQueries({ queryKey: fetchCollectionsQueryOptions().queryKey })
-      queryClient.invalidateQueries({ queryKey: fetchCollectionQueryOptions(selectedId).queryKey })
+      queryClient.invalidateQueries({ queryKey: fetchCollectionQueryOptions(collectionId).queryKey })
     },
   })
 
@@ -211,7 +212,6 @@ export default function CollectionsSection() {
     if (newIndex < 0 || newIndex >= optimisticItems.length || index === newIndex) return
 
     const item = optimisticItems[index]
-    const previousItems = optimisticItems
     const nextItems = moveItem(optimisticItems, index, newIndex)
 
     // Save pending focus target
@@ -223,12 +223,7 @@ export default function CollectionsSection() {
     // Announce polite live message (1-based position)
     setAnnouncement(`Moved ${item.log.media.title} to position ${newIndex + 1}`)
 
-    // Run mutation with rollback context
-    reorderMutation.mutate(
-      { collectionId: selectedId, items: nextItems },
-      // @ts-expect-error tanstack react-query mutation options context
-      { previousItems }
-    )
+    reorderMutation.mutate({ collectionId: selectedId, items: nextItems })
   }
 
   const handleRemoveItem = async (logId: string) => {

@@ -34,8 +34,8 @@ Base URL: the API origin (e.g. `http://localhost:5000`). Bodies are JSON unless 
 
 | Method | Path | Description |
 | --- | --- | --- |
-| POST | `/auth/register` | `{ username, password, displayName, registerKey }`. Returns `{ accessToken, user }` and sets the refresh cookie. Rate-limited. |
-| POST | `/auth/login` | `{ username, password }`. Returns `{ accessToken, user }` and sets the refresh cookie. Rate-limited. |
+| POST | `/auth/register` | `{ username, password, displayName, registerKey }`. Returns `{ accessToken, user: { id, username, displayName } }` and sets the refresh cookie. Rate-limited. |
+| POST | `/auth/login` | `{ username, password }`. Returns `{ accessToken, user: { id, username, displayName } }` and sets the refresh cookie. Rate-limited. |
 | POST | `/auth/refresh` | Uses the refresh cookie. Returns `{ accessToken }` and rotates the cookie. |
 | POST | `/auth/logout` | Revokes the refresh token and clears the cookie (`204`). |
 
@@ -77,7 +77,7 @@ The preferences shape (every key is optional):
 | --- | --- | --- |
 | GET | `/media` | The media you created yourself. |
 | POST | `/media` | Create custom media (`title`, `mediaType`, optional `creator`, `year`, `description`, `imageUrl`, `details`, `subtype`, `releaseDate`). Specifying `provider` or `providerId` returns `400`. |
-| PUT | `/media/:id` | Update your own media. Specifying `provider` or `providerId` returns `400`. |
+| PUT | `/media/:id` | Update your own media. `creator`, `year`, `description` and `imageUrl` are kept if not sent and cleared if sent empty or `null`. Specifying `provider` or `providerId` returns `400`. |
 | DELETE | `/media/:id` | `{ confirm }`. Without `confirm: true` it returns a warning with the number of logs that would be deleted. |
 | GET | `/media/:id/children` | Direct children of an album or show (tracks or seasons). Each child's `log` includes `entryCount` and its newest entry. |
 | POST | `/media/:id/refresh` | Re-fetches provider details using the requesting user's key where required, updating only provider fields (title, original title, year, creator, description, image, details, subtype, releaseDate, genres, external ids). Allowed when the user has logged the item (or its parent/child). Rate-limited to once per 10 minutes per item (`429`). Custom media returns `400`. For Goodreads items, if the matched Open Library work is already held by another row, merges into it and returns `200` with `{ media, mergedInto: string }`. |

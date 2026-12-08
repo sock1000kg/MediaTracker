@@ -16,6 +16,7 @@ describe('Auth Routes', () => {
             .set('Content-Type', 'application/json');
         expect(res.statusCode).toBe(201);
         expect(res.body).toHaveProperty('accessToken');
+        expect(Object.keys(res.body.user).sort()).toEqual(['displayName', 'id', 'username'])
         expect(res.body.user.username).toBe('TestUser123');
 
         //Clean up
@@ -89,6 +90,7 @@ describe('Auth Routes', () => {
         expect(res.statusCode).toBe(200) 
         expect(res.body).toHaveProperty('accessToken') 
         expect(res.body.user.username).toBe('LoginUser') 
+        expect(Object.keys(res.body.user).sort()).toEqual(['displayName', 'id', 'username'])
 
         //Clean up
         await prisma.user.deleteMany({

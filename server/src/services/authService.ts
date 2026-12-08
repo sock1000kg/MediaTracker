@@ -8,7 +8,13 @@ import { registerSchema, loginSchema } from "@/schemas/authSchemas.js"
 import { validateSchema } from "@/utilities.js"
 import { AppError } from "@/api/domain/error.js"
 import prisma from "@/prismaClient.js"
+import type { User } from "@/db.js"
 import { handlePrismaError } from "@/middleWare/errorHandlerMiddleware.js"
+
+/** The only user fields a response may carry. Never return the row itself: it holds the password hash. */
+function toPublicUser({ id, username, displayName }: User) {
+    return { id, username, displayName }
+}
 
 export class AuthService {
     generateTokens(userId: string) {
@@ -70,7 +76,7 @@ export class AuthService {
                 expiresAt.setDate(expiresAt.getDate() + 7)
                 await saveRefreshToken(user.id, refreshToken, expiresAt, tx)
 
-                return { accessToken, refreshToken, user }
+                return { accessToken, refreshToken, user: toPublicUser(user) }
             } catch (error: unknown) {
                 handlePrismaError(error, {
                     uniqueMessage: "Username already taken",
@@ -98,7 +104,7 @@ export class AuthService {
         expiresAt.setDate(expiresAt.getDate() + 7)
         try {
             await saveRefreshToken(user.id, refreshToken, expiresAt, prisma)
-            return { accessToken, refreshToken, user }
+            return { accessToken, refreshToken, user: toPublicUser(user) }
         } catch (error) {
             handlePrismaError(error, {
                 uniqueMessage: "Refresh Token already exists"

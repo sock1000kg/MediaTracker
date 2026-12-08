@@ -44,8 +44,8 @@ export class MediaTypeService {
 
         if (!confirm) {
             return {
-                message: `Deleting this Media Type will also delete ${existing.media.length} Media(s) and all Logs tied to them. Confirm deletion?`,
-                mediaCount: existing.media.length
+                message: `Deleting this Media Type will also delete ${existing._count.media} Media(s) and all Logs tied to them. Confirm deletion?`,
+                mediaCount: existing._count.media
             }
         }
 

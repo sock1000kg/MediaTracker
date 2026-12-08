@@ -1,21 +1,20 @@
 import prisma from "@/prismaClient.js"
-import { Media, MediaType, DbClient } from "@/db.js"
+import { MediaType, DbClient } from "@/db.js"
 
 //MEDIA TYPE
-export async function getAllMediaTypesForUser(userId: string): Promise<(MediaType & { media: Media[] })[]> {
+export async function getAllMediaTypesForUser(userId: string): Promise<MediaType[]> {
     return prisma.mediaType.findMany({
         where: { 
             OR: [
                 {  user: { username: 'system' } }, 
                 { userId }
             ] 
-        },
-        include: { media: true },
+        }
     })
 }
 
 // Each user has uniquely tied mediaType names (except the global ones)
-export async function findMediaTypeForUserOrGlobal(typeName: string, userId: string, client: DbClient): Promise<(MediaType & { media: Media[] }) | null>  {
+export async function findMediaTypeForUserOrGlobal(typeName: string, userId: string, client: DbClient): Promise<MediaType | null>  {
     return client.mediaType.findFirst({
         where: {
             name: typeName,
@@ -23,28 +22,27 @@ export async function findMediaTypeForUserOrGlobal(typeName: string, userId: str
                 {  user: { username: 'system' } }, 
                 { userId: userId}
             ]
-        },
-        include: { media: true }
+        }
     })
 }
 
-export async function findMediaTypeForUser(name: string, userId: string): Promise<(MediaType & { media: Media[] }) | null> {
+/** One of the user's own types, with how many media a delete would take with it. */
+export async function findMediaTypeForUser(name: string, userId: string): Promise<(MediaType & { _count: { media: number } }) | null> {
     return prisma.mediaType.findFirst({ 
         where: { 
             name, 
             userId 
         }, 
-        include: { media: true } 
+        include: { _count: { select: { media: true } } } 
     })
 }
 
-export async function createMediaTypeForUser(name: string, userId: string, client: DbClient): Promise<MediaType & { media: Media[] }> {
+export async function createMediaTypeForUser(name: string, userId: string, client: DbClient): Promise<MediaType> {
     return client.mediaType.create({ 
         data: { 
             name, 
             userId 
-        },
-        include: { media: true }
+        }
     })
 }
 

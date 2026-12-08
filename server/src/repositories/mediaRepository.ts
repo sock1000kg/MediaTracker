@@ -454,16 +454,17 @@ export async function createMedia(
     return formatMedia(full)!
 }
 
+/** For creator, year, description and imageUrl: undefined keeps the stored value, null clears it. */
 export async function updateMediaForUser(
     title: string,
     type: MediaType,
-    creator: string | null,
-    year: number | null,
+    creator: string | null | undefined,
+    year: number | null | undefined,
     provider: string | null,
     providerId: string | null,
-    description: string | null,
+    description: string | null | undefined,
     details: Prisma.JsonValue | null,
-    imageUrl: string | null,
+    imageUrl: string | null | undefined,
     userId: string,
     mediaId: string,
     subtype?: MediaSubtype | string | null,
@@ -535,11 +536,11 @@ export async function updateMediaForUser(
             ...(cleanReleaseDate !== null ? { releaseDate: cleanReleaseDate } : {}),
             ...(prov !== undefined ? { provider: prov } : {}),
             ...(provId !== undefined ? { providerId: provId } : {}),
-            ...(description ? { description } : {}),
-            ...(creator ? { creator } : {}),
-            ...(year ? { year } : {}),
+            description,
+            creator,
+            year,
+            imageUrl,
             ...(detailsUpdate !== undefined ? { details: detailsUpdate } : {}),
-            ...(imageUrl ? { imageUrl } : {}),
         },
     })
 
@@ -548,7 +549,7 @@ export async function updateMediaForUser(
     }
 
     // Only rebuild creator links when the display string actually changed
-    if (creator && creator !== existing?.creator) {
+    if (creator !== undefined && creator !== (existing?.creator ?? null)) {
         await setMediaCreators(mediaId, null, type.name, creator, prisma)
     }
 
