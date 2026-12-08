@@ -385,13 +385,13 @@ describe('Task 35 Acceptance Tests (G1-G3, C1-C3, K1, J1-J2, T1)', () => {
             expect(after?.year).toBe(2014)
         })
 
-        it('an edit with the same creator keeps provider roles, a new creator replaces them', async () => {
+        it('the same or an unsent creator keeps provider roles, a new one replaces them, null clears them', async () => {
             const media = await makeMovie('Edit Keeps Creators')
             await put(media.id, { title: 'Edit Keeps Creators', creator: 'Christopher Nolan' })
             expect((await findMediaById(media.id))?.creators).toEqual([
                 { name: 'Christopher Nolan', role: 'director' },
             ])
-            await put(media.id, { title: 'Edit Keeps Creators', creator: null })
+            await put(media.id, { title: 'Edit Keeps Creators' })
             const kept = await findMediaById(media.id)
             expect(kept?.creator).toBe('Christopher Nolan')
             expect(kept?.creators).toEqual([{ name: 'Christopher Nolan', role: 'director' }])
@@ -399,6 +399,11 @@ describe('Task 35 Acceptance Tests (G1-G3, C1-C3, K1, J1-J2, T1)', () => {
             await put(media.id, { title: 'Edit Keeps Creators', creator: 'Denis Villeneuve' })
             expect((await findMediaById(media.id))?.creators?.map((c: { name: string }) => c.name))
                 .toEqual(['Denis Villeneuve'])
+
+            await put(media.id, { title: 'Edit Keeps Creators', creator: null })
+            const cleared = await findMediaById(media.id)
+            expect(cleared?.creator).toBeNull()
+            expect(cleared?.creators).toEqual([])
         })
     })
 })

@@ -109,6 +109,10 @@ export class MediaService {
             releaseDate,
         } = validateSchema(updateMediaSchema, payload) 
 
+        // The schema turns both a missing field and an emptied one into null, but only an emptied one should be cleared
+        const sent = <T extends string | number | null>(key: string, value: T) =>
+            raw?.[key] === undefined ? undefined : value || null
+
         const existing = await findMediaById(mediaId) 
         if (!existing) {
             throw new AppError("Media not found", 404)
@@ -127,13 +131,13 @@ export class MediaService {
             return await updateMediaForUser(
                 title,
                 type,
-                creator,
-                year,
+                sent("creator", creator),
+                sent("year", year),
                 null,
                 null,
-                description,
+                sent("description", description),
                 details,
-                imageUrl,
+                sent("imageUrl", imageUrl),
                 userId,
                 mediaId,
                 subtype,

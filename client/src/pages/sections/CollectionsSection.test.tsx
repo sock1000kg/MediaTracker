@@ -191,6 +191,22 @@ describe("CollectionsSection component", () => {
     expect(collectionsApi.reorderCollection).toHaveBeenCalledWith(mockCollectionDetail.id, [mockLog2.id, mockLog1.id])
   })
 
+  it("puts the old order back when saving a new one fails", async () => {
+    vi.mocked(collectionsApi.reorderCollection).mockRejectedValue(new Error("offline"))
+    const user = userEvent.setup()
+    renderWithProviders(<CollectionsSection />)
+    await user.click(await screen.findByRole("button", { name: /Top Picks/i }))
+
+    await user.click(await screen.findByRole("textbox", { name: "Rank of Alpha Movie, 1 to 2" }))
+    await user.keyboard("2{Enter}")
+
+    expect(collectionsApi.reorderCollection).toHaveBeenCalled()
+    await waitFor(() =>
+      expect(screen.getByRole("textbox", { name: "Rank of Alpha Movie, 1 to 2" })).toHaveValue("1")
+    )
+    expect(screen.getByRole("status")).toHaveTextContent("Couldn't save the new order")
+  })
+
   it("unranked collections show no rank numbers or reorder controls", async () => {
     vi.mocked(collectionsApi.fetchCollections).mockResolvedValue([{ ...mockCollectionSummary, ranked: false }])
     vi.mocked(collectionsApi.fetchCollection).mockResolvedValue({ ...mockCollectionDetail, ranked: false })

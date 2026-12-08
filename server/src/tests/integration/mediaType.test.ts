@@ -78,6 +78,24 @@ describe('MediaType Routes', () => {
         expect(res.body.message).toMatch(/already exists/i)
     })
 
+    test("Fetching media types never returns media, so other users' custom media stays private", async () => {
+        const bookType = await prisma.mediaType.findFirstOrThrow({ where: { name: 'book', user: { username: 'system' } } })
+        const other = await prisma.user.create({ data: { username: 'MediaTypeOtherUser', password: 'x' } })
+        try {
+            await prisma.media.create({ data: { title: 'Private diary', mediaTypeId: bookType.id, userId: other.id } })
+            const res = await request(app)
+                .get('/media-type')
+                .set('Authorization', `Bearer ${token}`)
+            expect(res.statusCode).toBe(200)
+            expect(res.body.map(t => t.name)).toContain('book')
+            expect(JSON.stringify(res.body)).not.toContain('Private diary')
+            for (const type of res.body) expect(type).not.toHaveProperty('media')
+        } finally {
+            await prisma.media.deleteMany({ where: { userId: other.id } })
+            await prisma.user.delete({ where: { id: other.id } })
+        }
+    })
+
     test('Fetch all media types returns array', async () => {
         const mediaTypeName = 'FetchTestType'
         await request(app)
