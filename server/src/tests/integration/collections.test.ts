@@ -190,6 +190,25 @@ describe("Collection Endpoints and Features", () => {
             expect(res.body.items).toEqual([])
         })
 
+        test("GET /collections/:id returns each log with its entries", async () => {
+            const entry = await prisma.logEntry.create({ data: { logId: log1Id } })
+            const col = await prisma.collection.create({
+                data: {
+                    name: "Entries Col",
+                    nameKey: "entries col",
+                    userId: userAId,
+                    items: { create: { logId: log1Id, position: 0 } },
+                },
+            })
+            const res = await request(app).get(`/collections/${col.id}`).set(auth(tokenA))
+            await prisma.collection.delete({ where: { id: col.id } })
+            await prisma.logEntry.delete({ where: { id: entry.id } })
+
+            expect(res.statusCode).toBe(200)
+            expect(res.body.items[0].log.entries.map((e: { id: string }) => e.id)).toContain(entry.id)
+            expect(res.body.items[0].log.entryCount).toBe(res.body.items[0].log.entries.length)
+        })
+
         test("PATCH /collections/:id updates name, description, and ranked without wiping omitted description", async () => {
             const descCol = await request(app)
                 .post("/collections")

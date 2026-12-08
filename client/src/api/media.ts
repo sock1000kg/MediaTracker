@@ -51,7 +51,7 @@ export function editMedia(media: Partial<Media>): Promise<Media> {
       title: media.title,
       mediaType: media.mediaType,
       creator: media.creator,
-      year: media.year,
+      year: media.year ?? null, // an emptied year is undefined in the form, and the server keeps fields that aren't sent
       provider: media.provider, 
       providerId: media.providerId, 
       description: media.description, 

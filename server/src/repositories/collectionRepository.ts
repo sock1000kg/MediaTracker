@@ -1,7 +1,6 @@
 import prisma from "@/prismaClient.js"
-import { MEDIA_INCLUDE } from "./mediaFormat.js"
 import { DbClient } from "@/db.js"
-import { mapLogWithTags } from "@/repositories/logsRepository.js"
+import { LOG_INCLUDE, mapLogWithTags } from "@/repositories/logsRepository.js"
 import { attachLetterCounts } from "@/repositories/letterRepository.js"
 
 export interface CollectionSummary {
@@ -64,11 +63,7 @@ export async function findCollectionById(id: string, userId: string, client: DbC
                 orderBy: { position: "asc" },
                 include: {
                     log: {
-                        include: {
-                            media: { include: MEDIA_INCLUDE },
-                            tags: { include: { tag: true } },
-                            collectionItems: { select: { collectionId: true } },
-                        },
+                        include: LOG_INCLUDE,
                     },
                 },
             },

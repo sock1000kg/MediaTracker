@@ -260,6 +260,37 @@ describe('Media Routes', () => {
         expect(res.body.creator).toBe('New Author')
     })
 
+    test('Update media clears the creator, year, description and image', async () => {
+        const createRes = await request(app)
+            .post('/media')
+            .set('Authorization', `Bearer ${token}`)
+            .send({
+                title: 'Clearable Media',
+                mediaType: mediaType,
+                creator: 'Author',
+                year: 2024,
+                description: 'Some text',
+                imageUrl: 'https://example.com/cover.jpg',
+                details: {}
+            })
+        expect(createRes.body.creators).toHaveLength(1)
+        // What the edit form sends once emptied
+        const res = await request(app)
+            .put(`/media/${createRes.body.id}`)
+            .set('Authorization', `Bearer ${token}`)
+            .send({
+                title: 'Clearable Media',
+                mediaType: mediaType,
+                creator: '',
+                year: null,
+                description: '',
+                imageUrl: '',
+                details: {}
+            })
+        expect(res.statusCode).toBe(200)
+        expect(res.body).toMatchObject({ creator: null, year: null, description: null, imageUrl: null, creators: [] })
+    })
+
     test('Update media missing fields fails', async () => {
         const createRes = await request(app)
             .post('/media')
