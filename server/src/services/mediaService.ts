@@ -109,9 +109,14 @@ export class MediaService {
             releaseDate,
         } = validateSchema(updateMediaSchema, payload) 
 
-        // The schema turns both a missing field and an emptied one into null, but only an emptied one should be cleared
-        const sent = <T extends string | number | null>(key: string, value: T) =>
-            raw?.[key] === undefined ? undefined : value || null
+        // The schema turns missing, emptied and invalid fields all into null, but only an emptied one should be
+        // cleared. undefined keeps the stored value. Same rules as the update schemas in logSchemas.ts.
+        const sent = <T extends string | number>(key: string, value: T | null): T | null | undefined => {
+            if (value !== null && value !== "") return value
+            const input = raw?.[key]
+            const emptied = input === null || (typeof input === "string" && input.trim() === "")
+            return emptied ? null : undefined
+        }
 
         const existing = await findMediaById(mediaId) 
         if (!existing) {
