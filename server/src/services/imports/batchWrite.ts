@@ -5,7 +5,6 @@ import { tagKey, normalizeTagName, sanitizeNotes, sanitizeStatus } from "@/utili
 import { ImportResult } from "@/api/domain/imports.js"
 import { LIMITS } from "@/config/limits.js"
 import { planEntries, EntryPlan, ImportEntry, PoolEntry } from "./entryPlan.js"
-import { makeProgressReporter, type ImportProgressCallback } from "./goodreadsImportService.js"
 import {
     isJunkGenre,
     maxGenresForType,
@@ -16,6 +15,49 @@ import {
 } from "@/services/genreService.js"
 
 export const BATCH_CHUNK_SIZE = 200
+
+export type ImportProgressCallback = (processed: number, total: number) => Promise<void> | void
+
+/**
+ * Wraps a progress callback so it only fires when the integer percent changes
+ * (plus once at 100%). With total 0 it reports 100 straight away via `start()`.
+ * `report(processed)` is called after each row.
+ */
+export function makeProgressReporter(total: number, report: ImportProgressCallback) {
+    let lastPct = -1
+    const emit = async (processed: number) => {
+        const pct = total <= 0 ? 100 : Math.floor((processed / total) * 100)
+        if (pct === lastPct) return
+        lastPct = pct
+        await report(processed, total)
+    }
+    return {
+        /** Call once before the first row: reports immediately when there is nothing to process. */
+        start: async () => { if (total <= 0) await emit(0) },
+        row: (processed: number) => emit(processed),
+    }
+}
+
+export function defaultFindExistingMediaMatch(item: BatchRowItem, bySourceKey: Map<string, Media>): Media | null {
+    if (item.externalIds) {
+        for (const ext of item.externalIds) {
+            const m = bySourceKey.get(`${ext.provider.toLowerCase()}:${ext.id}`)
+            if (m) return m
+        }
+    }
+    const prov = item.mediaData.provider ?? item.mediaData.source
+    const provId = item.mediaData.providerId ?? item.mediaData.sourceId
+    if (prov && provId) {
+        const m = bySourceKey.get(`${prov.toLowerCase()}:${provId}`)
+        if (m) return m
+    }
+    if (!provId && prov && item.mediaData.title) {
+        const key = `null-source:${prov.toLowerCase()}:${item.mediaData.title.toLowerCase()}:${item.mediaData.year ?? ""}`
+        const m = bySourceKey.get(key)
+        if (m) return m
+    }
+    return null
+}
 
 export function normalizeBatchProvider(p: string | null | undefined): IdSource | null {
     return toIdSource(p)
@@ -107,12 +149,12 @@ function entryRow(logId: string, entry: ImportEntry) {
     }
 }
 
-export async function executeBatchImport(options: {
+export interface ExecuteBatchImportOptions {
     userId: string
     systemUserId: string
     mediaTypeId: string
     items: BatchRowItem[]
-    findExistingMediaMatch: (
+    findExistingMediaMatch?: (
         item: BatchRowItem,
         bySourceKey: Map<string, Media>,
         byIdMal: Map<number, Media>
@@ -120,16 +162,20 @@ export async function executeBatchImport(options: {
     computeGapFill: GapFillComputer
     onProgress?: ImportProgressCallback
     initialResults?: ImportResult
-}): Promise<ImportResult> {
+    resolvedRows?: Map<number, { mediaId: string; logId: string }>
+}
+
+export async function executeBatchImport(options: ExecuteBatchImportOptions): Promise<ImportResult> {
     const {
         userId,
         systemUserId,
         mediaTypeId,
         items,
-        findExistingMediaMatch,
+        findExistingMediaMatch = defaultFindExistingMediaMatch,
         computeGapFill,
         onProgress,
         initialResults,
+        resolvedRows,
     } = options
 
     const results: ImportResult = initialResults ?? {
@@ -824,6 +870,13 @@ export async function executeBatchImport(options: {
             results.updated += tally.updated
             results.entriesAdded = (results.entriesAdded ?? 0) + tally.entriesAdded
             results.skipped += chunkSkipped.length
+            if (resolvedRows) {
+                for (const r of chunk) {
+                    if (r.mediaId && r.logId) {
+                        resolvedRows.set(r.item.rowNum, { mediaId: r.mediaId, logId: r.logId })
+                    }
+                }
+            }
         } catch (error: unknown) {
             const reason = error instanceof Error ? error.message : "Chunk transaction failed"
             for (const r of chunk) {

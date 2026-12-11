@@ -715,6 +715,12 @@ describe("Media Import Routes (Letterboxd)", () => {
     })
 
     it("aggregates note when list films cannot be resolved to logs", async () => {
+        const watchedRows = [
+            "Date,Name,Year,Letterboxd URI",
+            "2024-01-01,Inception,2010,https://boxd.it/1sXg",
+            ...Array.from({ length: 199 }, (_, i) => `2024-01-01,Unmatched Film ${i + 1},2020,https://boxd.it/fill-${i + 1}`),
+        ].join("\n")
+
         const topSciFiCsv = [
             "Date,Name,Tags,URL,Description",
             "2024-05-01,Top Sci-Fi,,https://boxd.it/list1,Top Sci-Fi movies",
@@ -725,6 +731,7 @@ describe("Media Import Routes (Letterboxd)", () => {
         ].join("\n")
 
         const zipBytes = zipSync({
+            "watched.csv": strToU8(watchedRows),
             "lists/top-sci-fi.csv": strToU8(topSciFiCsv),
         })
 
@@ -737,14 +744,15 @@ describe("Media Import Routes (Letterboxd)", () => {
             )
         })
 
-        const realFindMany = appPrisma.userLogs.findMany.bind(appPrisma)
-        const spyFindMany = jest.spyOn(appPrisma.userLogs, "findMany").mockImplementation((async (args) => {
-            const res = await realFindMany(args)
-            if (args?.select?.media?.select?.externalIds) {
-                return (res as Array<{ media?: { title?: string } }>).filter((ul) => ul.media?.title !== "Interstellar")
+        const realTx = appPrisma.$transaction.bind(appPrisma)
+        let txCall = 0
+        const spyTx = jest.spyOn(appPrisma, "$transaction").mockImplementation((async (...args: unknown[]) => {
+            txCall++
+            if (txCall === 2) {
+                throw new Error("Simulated chunk 2 failure")
             }
-            return res
-        }) as unknown as typeof realFindMany)
+            return (realTx as (...a: unknown[]) => Promise<unknown>)(...args)
+        }) as unknown as typeof realTx)
 
         try {
             const res = await importAndWait(token, Buffer.from(zipBytes))
@@ -759,7 +767,7 @@ describe("Media Import Routes (Letterboxd)", () => {
             expect(coll!.items).toHaveLength(1)
             expect(coll!.items[0].log.media.title).toBe("Inception")
         } finally {
-            spyFindMany.mockRestore()
+            spyTx.mockRestore()
         }
     })
 

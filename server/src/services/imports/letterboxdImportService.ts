@@ -846,31 +846,13 @@ export class LetterboxdImportService {
             unmatched: unmatchedCount,
         }
 
+        const resolvedByRow = new Map<number, { mediaId: string; logId: string }>()
         const results = await executeBatchImport({
             userId,
             systemUserId: systemUser.id,
             mediaTypeId: movieType.id,
             items: validItems,
-            findExistingMediaMatch: (item, bySourceKey) => {
-                if (item.externalIds) {
-                    for (const ext of item.externalIds) {
-                        const m = bySourceKey.get(`${ext.provider.toLowerCase()}:${ext.id}`)
-                        if (m) return m
-                    }
-                }
-                const prov = item.mediaData.provider ?? item.mediaData.source
-                const provId = item.mediaData.providerId ?? item.mediaData.sourceId
-                if (prov && provId) {
-                    const m = bySourceKey.get(`${prov.toLowerCase()}:${provId}`)
-                    if (m) return m
-                }
-                if (!provId && prov && item.mediaData.title) {
-                    const key = `null-source:${prov.toLowerCase()}:${item.mediaData.title.toLowerCase()}:${item.mediaData.year ?? ""}`
-                    const m = bySourceKey.get(key)
-                    if (m) return m
-                }
-                return null
-            },
+            resolvedRows: resolvedByRow,
             computeGapFill: (_media, log, item, existingTags) => {
                 let filled = false
                 const logUpdates: {
@@ -926,96 +908,15 @@ export class LetterboxdImportService {
             results.notes = results.notes ? [...results.notes, ...ambiguousNotes] : ambiguousNotes
         }
 
-        // Build log mapping by letterboxdFilmKey
-        const allUserLogs = await prisma.userLogs.findMany({
-            where: {
-                userId,
-                media: {
-                    mediaTypeId: movieType.id,
-                },
-            },
-            select: {
-                id: true,
-                mediaId: true,
-                status: true,
-                media: {
-                    select: {
-                        id: true,
-                        title: true,
-                        year: true,
-                        provider: true,
-                        providerId: true,
-                        externalIds: {
-                            select: {
-                                provider: true,
-                                externalId: true,
-                            },
-                        },
-                    },
-                },
-            },
-        })
-
-        const logByExtId = new Map<string, { id: string; mediaId: string; status: string | null }>()
-        const logBySourceId = new Map<string, { id: string; mediaId: string; status: string | null }>()
-        const logByNullSource = new Map<string, { id: string; mediaId: string; status: string | null }>()
-        const logByTitleYear = new Map<string, { id: string; mediaId: string; status: string | null }>()
-
-        for (const ul of allUserLogs) {
-            const m = ul.media
-            if (m.externalIds) {
-                for (const ext of m.externalIds) {
-                    logByExtId.set(`${ext.provider.toLowerCase()}:${ext.externalId}`, ul)
-                }
-            }
-            if (m.provider && m.providerId) {
-                logBySourceId.set(`${m.provider.toLowerCase()}:${m.providerId}`, ul)
-            }
-            if (m.provider && !m.providerId && m.title) {
-                const k = `null-source:${m.provider.toLowerCase()}:${m.title.toLowerCase()}:${m.year ?? ""}`
-                logByNullSource.set(k, ul)
-            }
-            if (m.title) {
-                logByTitleYear.set(letterboxdFilmKey(m.title, m.year), ul)
-            }
-        }
-
-        const logByFilmKey = new Map<string, { id: string; mediaId: string; status: string | null }>()
-
+        // Build log mapping by letterboxdFilmKey from resolved batch rows
+        const logByFilmKey = new Map<string, { id: string; mediaId: string }>()
         for (let i = 0; i < mergedFilms.length; i++) {
-            const f = mergedFilms[i]
-            const item = validItems[i]
-            const key = letterboxdFilmKey(f.name, f.year)
-
-            let matchedLog: { id: string; mediaId: string; status: string | null } | null = null
-
-            if (item.externalIds) {
-                for (const ext of item.externalIds) {
-                    const l = logByExtId.get(`${ext.provider.toLowerCase()}:${ext.id}`)
-                    if (l) {
-                        matchedLog = l
-                        break
-                    }
-                }
-            }
-            const prov = item.mediaData.provider ?? item.mediaData.source
-            const provId = item.mediaData.providerId ?? item.mediaData.sourceId
-            if (!matchedLog && prov && provId) {
-                matchedLog = logBySourceId.get(`${prov.toLowerCase()}:${provId}`) ?? null
-            }
-            if (!matchedLog && !provId && prov && item.mediaData.title) {
-                const nullKey = `null-source:${prov.toLowerCase()}:${item.mediaData.title.toLowerCase()}:${item.mediaData.year ?? ""}`
-                matchedLog = logByNullSource.get(nullKey) ?? null
-            }
-            if (!matchedLog && item.mediaData.title) {
-                matchedLog = logByTitleYear.get(letterboxdFilmKey(item.mediaData.title, item.mediaData.year)) ?? null
-            }
-            if (!matchedLog) {
-                matchedLog = logByTitleYear.get(key) ?? null
-            }
-
-            if (matchedLog) {
-                logByFilmKey.set(key, matchedLog)
+            const resolved = resolvedByRow.get(validItems[i].rowNum)
+            if (resolved) {
+                logByFilmKey.set(letterboxdFilmKey(mergedFilms[i].name, mergedFilms[i].year), {
+                    id: resolved.logId,
+                    mediaId: resolved.mediaId,
+                })
             }
         }
 
@@ -1183,7 +1084,7 @@ export class LetterboxdImportService {
         for (const f of onlyInListsFilms) {
             const filmKey = letterboxdFilmKey(f.name, f.year)
             const userLog = logByFilmKey.get(filmKey)
-            if (userLog && userLog.status === "wishlist" && !existingLogMediaIds.has(userLog.mediaId)) {
+            if (userLog && f.status === "wishlist" && !existingLogMediaIds.has(userLog.mediaId)) {
                 wishlistAddedCount++
             }
         }
