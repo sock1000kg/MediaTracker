@@ -3,9 +3,21 @@ import { DbClient, Prisma, toIdSource } from "@/db.js"
 import { AppError } from "@/api/domain/error.js"
 
 import { findUserByUsername } from "@/repositories/authRepository.js"
-import { findMediaByProviderId, createMedia, findMediaByExternalIds, attachExternalIdsToMedia, ExternalIdKey } from "@/repositories/mediaRepository.js"
+import {
+    findMediaByProviderId,
+    createMedia,
+    findMediaByExternalIds,
+    attachExternalIdsToMedia,
+    mergeMediaDetails,
+    setMediaCreatorIfNull,
+    setMediaDescriptionIfNull,
+    ExternalIdKey,
+} from "@/repositories/mediaRepository.js"
+import prisma from "@/prismaClient.js"
 import { MEDIA_INCLUDE, formatMedia } from "@/repositories/mediaFormat.js"
 import { setMediaGenres, setMediaCreators, CreatorInput } from "@/services/genreService.js"
+import { enrichTmdbOnLog, TmdbEnrichment } from "@/services/search/tmdbSearchService.js"
+import { enrichRawgOnLog, RawgEnrichment } from "@/services/search/rawgSearchService.js"
 import { findMediaTypeForUserOrGlobal } from "@/repositories/mediaTypeRepository.js"
 import { findLogOfUserByMediaId, createLog, updateLog, findLogById } from "@/repositories/logsRepository.js"
 import { tagService } from "@/services/tagService.js"
@@ -348,5 +360,53 @@ export async function createImportedMedia(
             log = (await findLogById(log.id, tx))!
         }
         return { media, log, logCreated: true, entryCreated: Boolean(entry) }
+    }
+}
+
+export type PendingMediaEnrichment = {
+    tmdb: TmdbEnrichment | null
+    rawg: RawgEnrichment | null
+}
+
+/** Fetches log-time provider details (TMDB/RAWG) before a transaction; mutates new mediaData or returns a patch for existing rows. */
+export async function prepareMediaEnrichment(
+    userId: string,
+    mediaData: {
+        source: string
+        sourceId: string | null
+        creator: string | null
+        description?: string | null
+        details?: unknown
+    }
+): Promise<PendingMediaEnrichment> {
+    const tmdb = mediaData.source === "tmdb" ? await enrichTmdbOnLog(userId, mediaData) : null
+    const rawg = mediaData.source === "rawg" ? await enrichRawgOnLog(userId, mediaData) : null
+    return { tmdb, rawg }
+}
+
+/** Applies post-transaction provider enrichment returned by prepareMediaEnrichment. Never throws. */
+export async function applyMediaEnrichment(enrichment: PendingMediaEnrichment, client: DbClient = prisma): Promise<void> {
+    if (enrichment.tmdb?.existingId) {
+        const { existingId, mediaType, creator, creators, genres, patch } = enrichment.tmdb
+        try {
+            await mergeMediaDetails(existingId, patch, client)
+            if (creator) await setMediaCreatorIfNull(existingId, creator, client)
+            if (genres) await setMediaGenres(existingId, genres, mediaType, client)
+            if (creators) await setMediaCreators(existingId, creators, mediaType, creator, client)
+        } catch (error: unknown) {
+            console.warn("Failed to store TMDB details:", error)
+        }
+    }
+    if (enrichment.rawg?.existingId) {
+        const { existingId, creator, creators, description, genres, patch } = enrichment.rawg
+        try {
+            await mergeMediaDetails(existingId, patch, client)
+            if (creator) await setMediaCreatorIfNull(existingId, creator, client)
+            if (description) await setMediaDescriptionIfNull(existingId, description, client)
+            if (genres) await setMediaGenres(existingId, genres, "game", client)
+            if (creators) await setMediaCreators(existingId, creators, "game", creator, client)
+        } catch (error: unknown) {
+            console.warn("Failed to store RAWG details:", error)
+        }
     }
 }

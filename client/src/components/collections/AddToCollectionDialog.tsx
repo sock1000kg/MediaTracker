@@ -11,6 +11,7 @@ import {
 } from "@/api/collections"
 import { normalizeCollectionName } from "@/lib/collectionHelpers"
 import { useLimits } from "@/hooks/useLimits"
+import { useLiveCollectionIds } from "@/hooks/useLiveCollectionIds"
 import type { CollectionSummary, Log } from "@/types/mainTypes"
 import { fetchLogsQueryOptions } from "@/queryOptions/fetchLogsQueryOptions"
 import { fetchCollectionsQueryOptions, fetchCollectionQueryOptions } from "@/queryOptions/collectionQueryOptions"
@@ -45,10 +46,8 @@ export function AddToCollectionDialog({ log, open, onOpenChange }: AddToCollecti
     enabled: open,
   })
 
-  const { data: cachedLogs } = useQuery({ ...fetchLogsQueryOptions(), enabled: false })
-  const cachedLog = cachedLogs?.find((l) => l.id === log.id)
-  const effectiveIds = cachedLog ? (cachedLog.collectionIds ?? []) : (optimisticIds ?? log.collectionIds ?? [])
-  const currentIds = new Set(effectiveIds)
+  const liveIds = useLiveCollectionIds(log)
+  const currentIds = new Set(optimisticIds ?? liveIds)
 
   const patchLogCollectionIds = (collectionId: string, isMember: boolean, prevLogs?: Log[]) => {
     const logs = prevLogs ?? queryClient.getQueryData<Log[]>(fetchLogsQueryOptions().queryKey)

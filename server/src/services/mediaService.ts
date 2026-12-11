@@ -1,4 +1,4 @@
-import { createImportedMedia } from "@/api/domain/media.js"
+import { createImportedMedia, prepareMediaEnrichment, applyMediaEnrichment } from "@/api/domain/media.js"
 import { handlePrismaError } from "@/middleWare/errorHandlerMiddleware.js"
 import prisma from "@/prismaClient.js"
 import {
@@ -7,12 +7,8 @@ import {
     updateMediaForUser,
     deleteMedia,
     getAllMediasUserCreated,
-    mergeMediaDetails,
-    setMediaCreatorIfNull,
-    setMediaDescriptionIfNull,
     findMediaChildren,
-} from "@/repositories/mediaRepository.js" 
-import { setMediaGenres, setMediaCreators } from "@/services/genreService.js" 
+} from "@/repositories/mediaRepository.js"
 
 import { findMediaTypeForUserOrGlobal } from "@/repositories/mediaTypeRepository.js" 
 
@@ -26,8 +22,6 @@ import { createMediaAndLogSchema } from "@/schemas/search/searchSchemas.js"
 import { AppError } from "@/api/domain/error.js"
 
 import { enrichMusicOnLog } from "@/services/search/musicBrainzSearchService.js"
-import { enrichTmdbOnLog } from "@/services/search/tmdbSearchService.js"
-import { enrichRawgOnLog } from "@/services/search/rawgSearchService.js"
 import { validateSchema } from "@/utilities.js" 
 import { DbClient } from "@/db.js"
 
@@ -200,11 +194,7 @@ export class MediaService {
         }
         const { parentMediaId } = await enrichMusicOnLog(mediaData, parent ?? null)
 
-        // TMDB search results carry no director/runtime: fetch them once, when first logged
-        const tmdbEnrichment = mediaData.source === "tmdb" ? await enrichTmdbOnLog(userId, mediaData) : null
-
-        // RAWG search results carry no developers/description/publishers: fetch them once, when first logged
-        const rawgEnrichment = mediaData.source === "rawg" ? await enrichRawgOnLog(userId, mediaData) : null
+        const enrichment = await prepareMediaEnrichment(userId, mediaData)
 
         try {
             const result = await prisma.$transaction(async (tx: DbClient) => 
@@ -222,29 +212,7 @@ export class MediaService {
                 )
             )
 
-            if (tmdbEnrichment) {
-                try {
-                    await mergeMediaDetails(tmdbEnrichment.existingId!, tmdbEnrichment.patch, prisma)
-                    if (tmdbEnrichment.creator) await setMediaCreatorIfNull(tmdbEnrichment.existingId!, tmdbEnrichment.creator, prisma)
-                    if (tmdbEnrichment.genres) await setMediaGenres(tmdbEnrichment.existingId!, tmdbEnrichment.genres, tmdbEnrichment.mediaType, prisma)
-                    if (tmdbEnrichment.creators) await setMediaCreators(tmdbEnrichment.existingId!, tmdbEnrichment.creators, tmdbEnrichment.mediaType, tmdbEnrichment.creator, prisma)
-                } catch (error: unknown) {
-                    console.warn("Failed to store TMDB details:", error)
-                }
-            }
-
-            if (rawgEnrichment) {
-                try {
-                    await mergeMediaDetails(rawgEnrichment.existingId!, rawgEnrichment.patch, prisma)
-                    if (rawgEnrichment.creator) await setMediaCreatorIfNull(rawgEnrichment.existingId!, rawgEnrichment.creator, prisma)
-                    if (rawgEnrichment.description) await setMediaDescriptionIfNull(rawgEnrichment.existingId!, rawgEnrichment.description, prisma)
-                    if (rawgEnrichment.genres) await setMediaGenres(rawgEnrichment.existingId!, rawgEnrichment.genres, "game", prisma)
-                    if (rawgEnrichment.creators) await setMediaCreators(rawgEnrichment.existingId!, rawgEnrichment.creators, "game", rawgEnrichment.creator, prisma)
-                } catch (error: unknown) {
-                    console.warn("Failed to store RAWG details:", error)
-                }
-            }
-
+            await applyMediaEnrichment(enrichment)
             return result
         } catch(error: unknown) {
             handlePrismaError(error, {

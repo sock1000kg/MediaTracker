@@ -65,6 +65,116 @@ function buildSeasonResult(media: Media, tmdbId: number, seasonNumber: number): 
   }
 }
 
+function stripShowPrefix(title: string): string {
+  return title.replace(/^[^:]+:\s*/, "")
+}
+
+interface DbChild {
+  id: string
+  title: string
+  position: number | null
+  log: Log | null
+  details: Record<string, unknown> | null
+  providerId?: string | null
+}
+
+function mergeTvSeasons({
+  media,
+  parentDetails,
+  tmdbId,
+  dbChildren,
+  tmdbSeasons,
+  parentShowResult,
+}: {
+  media: Media
+  parentDetails: Record<string, unknown>
+  tmdbId: number
+  dbChildren: DbChild[]
+  tmdbSeasons: TvSeasonResult[] | null
+  parentShowResult: TvResult
+}): MergedChildItem[] {
+  const matchedDbIds = new Set<string>()
+  const merged: MergedChildItem[] = []
+
+  if (tmdbSeasons && tmdbSeasons.length > 0) {
+    for (const s of tmdbSeasons) {
+      const sDetails = (s.details ?? {}) as Record<string, unknown>
+      const sPosition = (s as { position?: number }).position
+      const seasonNum = typeof sDetails.seasonNumber === "number" ? sDetails.seasonNumber : sPosition
+      const match = dbChildren.find(
+        (c) => !matchedDbIds.has(c.id) && (
+          c.providerId === s.sourceId ||
+          (seasonNum != null && (c.position === seasonNum || (c.details as Record<string, unknown> | undefined)?.seasonNumber === seasonNum)) ||
+          normalizeTitle(c.title) === normalizeTitle(s.title)
+        )
+      )
+
+      if (match) {
+        matchedDbIds.add(match.id)
+        merged.push({
+          id: match.id,
+          title: stripShowPrefix(match.title) || stripShowPrefix(s.title),
+          position: seasonNum ?? match.position,
+          log: match.log,
+        })
+      } else {
+        merged.push({
+          id: `unlogged-season-${s.sourceId || seasonNum}`,
+          title: stripShowPrefix(s.title) || (seasonNum != null ? `Season ${seasonNum}` : s.title),
+          position: seasonNum ?? null,
+          log: null,
+          unloggedMedia: s,
+          parentMedia: parentShowResult,
+        })
+      }
+    }
+  } else {
+    const seasonCount = typeof parentDetails.seasonCount === "number" ? parentDetails.seasonCount : 0
+    for (let s = 1; s <= seasonCount; s++) {
+      const match = dbChildren.find(
+        (c) => !matchedDbIds.has(c.id) && (
+          c.position === s ||
+          (c.details as Record<string, unknown> | undefined)?.seasonNumber === s ||
+          normalizeTitle(c.title) === normalizeTitle(`Season ${s}`)
+        )
+      )
+
+      if (match) {
+        matchedDbIds.add(match.id)
+        merged.push({
+          id: match.id,
+          title: stripShowPrefix(match.title) || `Season ${s}`,
+          position: s,
+          log: match.log,
+        })
+      } else {
+        merged.push({
+          id: `unlogged-season-${s}`,
+          title: `Season ${s}`,
+          position: s,
+          log: null,
+          unloggedMedia: buildSeasonResult(media, tmdbId, s),
+          parentMedia: parentShowResult,
+        })
+      }
+    }
+  }
+
+  for (const c of dbChildren) {
+    if (!matchedDbIds.has(c.id) && c.log != null) {
+      matchedDbIds.add(c.id)
+      merged.push({
+        id: c.id,
+        title: stripShowPrefix(c.title),
+        position: c.position,
+        log: c.log,
+      })
+    }
+  }
+
+  return merged
+}
+
 interface UseExpandedChildrenOptions {
   log: Log
   expanded: boolean
@@ -298,88 +408,8 @@ export function useExpandedChildren({ log, expanded, childrenLogs }: UseExpanded
       }
 
       const tmdbSeasons = !tvSeasonsError && tvSeasonsData?.seasons ? tvSeasonsData.seasons : null
-      const matchedDbIds = new Set<string>()
-      const merged: MergedChildItem[] = []
-
-      if (tmdbSeasons && tmdbSeasons.length > 0) {
-        for (const s of tmdbSeasons) {
-          const sDetails = (s.details ?? {}) as Record<string, unknown>
-          const sPosition = (s as { position?: number }).position
-          const seasonNum = typeof sDetails.seasonNumber === "number" ? sDetails.seasonNumber : sPosition
-          const match = dbChildren.find(
-            (c) => !matchedDbIds.has(c.id) && (
-              c.providerId === s.sourceId ||
-              (seasonNum != null && (c.position === seasonNum || (c.details as Record<string, unknown> | undefined)?.seasonNumber === seasonNum)) ||
-              normalizeTitle(c.title) === normalizeTitle(s.title)
-            )
-          )
-
-          if (match) {
-            matchedDbIds.add(match.id)
-            merged.push({
-              id: match.id,
-              title: match.title.replace(/^[^:]+:\s*/, "") || s.title.replace(/^[^:]+:\s*/, ""),
-              position: seasonNum ?? match.position,
-              log: match.log,
-            })
-          } else {
-            merged.push({
-              id: `unlogged-season-${s.sourceId || seasonNum}`,
-              title: s.title.replace(/^[^:]+:\s*/, "") || (seasonNum != null ? `Season ${seasonNum}` : s.title),
-              position: seasonNum ?? null,
-              log: null,
-              unloggedMedia: s,
-              parentMedia: parentShowResult,
-            })
-          }
-        }
-      } else {
-        const seasonCount = typeof parentDetails.seasonCount === "number" ? parentDetails.seasonCount : 0
-        if (seasonCount === 0 && dbChildren.length === 0) {
-          return { items: [], isLoading: false, errorNote: null, emptyMessage: "No seasons" }
-        }
-
-        for (let s = 1; s <= seasonCount; s++) {
-          const match = dbChildren.find(
-            (c) => !matchedDbIds.has(c.id) && (c.position === s || (c.details as Record<string, unknown> | undefined)?.seasonNumber === s || normalizeTitle(c.title) === normalizeTitle(`Season ${s}`))
-          )
-
-          if (match) {
-            matchedDbIds.add(match.id)
-            merged.push({
-              id: match.id,
-              title: match.title.replace(/^[^:]+:\s*/, "") || `Season ${s}`,
-              position: s,
-              log: match.log,
-            })
-          } else {
-            merged.push({
-              id: `unlogged-season-${s}`,
-              title: `Season ${s}`,
-              position: s,
-              log: null,
-              unloggedMedia: buildSeasonResult(media, tmdbId, s),
-              parentMedia: parentShowResult,
-            })
-          }
-        }
-      }
-
-      // Remaining logged seasons (specials, or seasons not in the list above)
-      for (const c of dbChildren) {
-        if (!matchedDbIds.has(c.id) && c.log != null) {
-          matchedDbIds.add(c.id)
-          merged.push({
-            id: c.id,
-            title: c.title.replace(/^[^:]+:\s*/, ""),
-            position: c.position,
-            log: c.log,
-          })
-        }
-      }
-
-      const empty = merged.length === 0 ? "No seasons" : null
-      return { items: merged, isLoading: false, errorNote: null, emptyMessage: empty }
+      const merged = mergeTvSeasons({ media, parentDetails, tmdbId, dbChildren, tmdbSeasons, parentShowResult })
+      return { items: merged, isLoading: false, errorNote: null, emptyMessage: merged.length === 0 ? "No seasons" : null }
     }
 
     // Other media types fallback

@@ -8,19 +8,10 @@ import {
     deleteLog,
 } from "@/repositories/logsRepository.js"
 
-import {
-    findMediaForUserById,
-    mergeMediaDetails,
-    setMediaCreatorIfNull,
-    setMediaDescriptionIfNull,
-} from "@/repositories/mediaRepository.js"
+import { findMediaForUserById } from "@/repositories/mediaRepository.js"
 import { findMediaTypeForUserOrGlobal } from "@/repositories/mediaTypeRepository.js"
-import { findUserByUsername } from "@/repositories/authRepository.js"
-import { findOrCreateCatalogMedia } from "@/api/domain/media.js"
-import { mergeUserLogInto } from "@/services/mediaMergeService.js"
-import { enrichTmdbOnLog } from "@/services/search/tmdbSearchService.js"
-import { enrichRawgOnLog } from "@/services/search/rawgSearchService.js"
-import { setMediaGenres, setMediaCreators } from "@/services/genreService.js"
+import { findOrCreateCatalogMedia, prepareMediaEnrichment, applyMediaEnrichment } from "@/api/domain/media.js"
+import { mergeUserLogInto, transferImportExternalIds } from "@/services/mediaMergeService.js"
 import { tagService } from "@/services/tagService.js"
 import { createLogSchema, updateLogSchema, deleteLogSchema, reassignLogMediaSchema, rejectEntryKeys, rejectLogTitle, LogEntriesChange } from "@/schemas/logSchemas.js"
 import { entryInputSchema, updateEntrySchema } from "@/schemas/entrySchemas.js"
@@ -174,9 +165,7 @@ export class LogService {
             throw new AppError("Replacement item must be the same media type", 400)
         }
 
-        // Same log-time provider enrichment as createMediaAndLog
-        const tmdbEnrichment = mediaData.source === "tmdb" ? await enrichTmdbOnLog(userId, mediaData) : null
-        const rawgEnrichment = mediaData.source === "rawg" ? await enrichRawgOnLog(userId, mediaData) : null
+        const enrichment = await prepareMediaEnrichment(userId, mediaData)
 
         try {
             const resultLogId = await prisma.$transaction(async (tx: DbClient) => {
@@ -206,57 +195,11 @@ export class LogService {
                     resultId = existingLog.id
                 }
 
-                // Letterboxd external ids move to the target so future re-imports match the corrected film
-                const systemUser = await findUserByUsername("system", tx)
-                if (systemUser && existingLog.media.userId === systemUser.id) {
-                    await tx.mediaExternalId.updateMany({
-                        where: { mediaId: existingLog.mediaId, provider: "letterboxd" },
-                        data: { mediaId: targetMedia.id },
-                    })
-                    if (existingLog.media.provider === "letterboxd") {
-                        if (existingLog.media.providerId) {
-                            await tx.mediaExternalId.createMany({
-                                data: [{
-                                    mediaId: targetMedia.id,
-                                    provider: "letterboxd",
-                                    externalId: existingLog.media.providerId,
-                                }],
-                                skipDuplicates: true,
-                            })
-                        }
-                        const remainingLogs = await tx.userLogs.count({ where: { mediaId: existingLog.mediaId } })
-                        if (remainingLogs === 0) {
-                            await tx.media.delete({ where: { id: existingLog.mediaId } })
-                        }
-                    }
-                }
-
+                await transferImportExternalIds(existingLog.media, targetMedia.id, tx)
                 return resultId
             })
 
-            if (tmdbEnrichment) {
-                try {
-                    await mergeMediaDetails(tmdbEnrichment.existingId!, tmdbEnrichment.patch, prisma)
-                    if (tmdbEnrichment.creator) await setMediaCreatorIfNull(tmdbEnrichment.existingId!, tmdbEnrichment.creator, prisma)
-                    if (tmdbEnrichment.genres) await setMediaGenres(tmdbEnrichment.existingId!, tmdbEnrichment.genres, tmdbEnrichment.mediaType, prisma)
-                    if (tmdbEnrichment.creators) await setMediaCreators(tmdbEnrichment.existingId!, tmdbEnrichment.creators, tmdbEnrichment.mediaType, tmdbEnrichment.creator, prisma)
-                } catch (error: unknown) {
-                    console.warn("Failed to store TMDB details:", error)
-                }
-            }
-
-            if (rawgEnrichment) {
-                try {
-                    await mergeMediaDetails(rawgEnrichment.existingId!, rawgEnrichment.patch, prisma)
-                    if (rawgEnrichment.creator) await setMediaCreatorIfNull(rawgEnrichment.existingId!, rawgEnrichment.creator, prisma)
-                    if (rawgEnrichment.description) await setMediaDescriptionIfNull(rawgEnrichment.existingId!, rawgEnrichment.description, prisma)
-                    if (rawgEnrichment.genres) await setMediaGenres(rawgEnrichment.existingId!, rawgEnrichment.genres, "game", prisma)
-                    if (rawgEnrichment.creators) await setMediaCreators(rawgEnrichment.existingId!, rawgEnrichment.creators, "game", rawgEnrichment.creator, prisma)
-                } catch (error: unknown) {
-                    console.warn("Failed to store RAWG details:", error)
-                }
-            }
-
+            await applyMediaEnrichment(enrichment)
             return await findLogById(resultLogId)
         } catch (error: unknown) {
             handlePrismaError(error, {

@@ -172,3 +172,34 @@ export async function mergeMediaInto(fromId: string, intoId: string, tx: DbClien
     await tx.media.delete({ where: { id: fromId } })
 }
 
+/**
+ * Moves Letterboxd external ids from a system-owned media row onto `targetMediaId` so future re-imports
+ * resolve to the reassigned item, and removes a bare `provider: "letterboxd"` orphan when no logs remain.
+ */
+export async function transferImportExternalIds(
+    fromMedia: { id: string; userId: string | null; provider: string | null; providerId: string | null },
+    targetMediaId: string,
+    tx: DbClient
+): Promise<void> {
+    const system = await tx.user.findUnique({ where: { username: "system" }, select: { id: true } })
+    if (!system || fromMedia.userId !== system.id) return
+
+    await tx.mediaExternalId.updateMany({
+        where: { mediaId: fromMedia.id, provider: "letterboxd" },
+        data: { mediaId: targetMediaId },
+    })
+
+    if (fromMedia.provider !== "letterboxd") return
+
+    if (fromMedia.providerId) {
+        await tx.mediaExternalId.createMany({
+            data: [{ mediaId: targetMediaId, provider: "letterboxd", externalId: fromMedia.providerId }],
+            skipDuplicates: true,
+        })
+    }
+    const remainingLogs = await tx.userLogs.count({ where: { mediaId: fromMedia.id } })
+    if (remainingLogs === 0) {
+        await tx.media.delete({ where: { id: fromMedia.id } })
+    }
+}
+
