@@ -29,7 +29,7 @@ import { enrichMusicOnLog } from "@/services/search/musicBrainzSearchService.js"
 import { enrichTmdbOnLog } from "@/services/search/tmdbSearchService.js"
 import { enrichRawgOnLog } from "@/services/search/rawgSearchService.js"
 import { validateSchema } from "@/utilities.js" 
-import { DbClient } from "@/db.js"
+import { DbClient, Prisma } from "@/db.js"
 
 export class MediaService {
     async getAll(userId: string) {
@@ -224,10 +224,10 @@ export class MediaService {
 
             if (tmdbEnrichment) {
                 try {
-                    await mergeMediaDetails(tmdbEnrichment.existingId!, tmdbEnrichment.patch, prisma)
+                    await mergeMediaDetails(tmdbEnrichment.existingId!, tmdbEnrichment.patch as Record<string, Prisma.InputJsonValue | null>, prisma)
                     if (tmdbEnrichment.creator) await setMediaCreatorIfNull(tmdbEnrichment.existingId!, tmdbEnrichment.creator, prisma)
-                    if (tmdbEnrichment.genres) await setMediaGenres(tmdbEnrichment.existingId!, tmdbEnrichment.genres, "movie", prisma)
-                    if (tmdbEnrichment.creators) await setMediaCreators(tmdbEnrichment.existingId!, tmdbEnrichment.creators, "movie", tmdbEnrichment.creator, prisma)
+                    if (tmdbEnrichment.genres) await setMediaGenres(tmdbEnrichment.existingId!, tmdbEnrichment.genres, tmdbEnrichment.mediaType, prisma)
+                    if (tmdbEnrichment.creators) await setMediaCreators(tmdbEnrichment.existingId!, tmdbEnrichment.creators, tmdbEnrichment.mediaType, tmdbEnrichment.creator, prisma)
                 } catch (error: unknown) {
                     console.warn("Failed to store TMDB details:", error)
                 }

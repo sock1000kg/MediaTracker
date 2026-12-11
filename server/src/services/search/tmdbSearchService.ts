@@ -595,13 +595,14 @@ export const tmdbSearchService = new TmdbSearchService()
 
 export type TmdbEnrichment = {
     existingId: string | null // set when the row already exists and must be updated after the transaction
+    mediaType: "movie" | "tv"
     creator: string | null
     creators: { name: string; role: string }[]
     genres: string[] | null
-    patch: { durationSec: number | null }
+    patch: Record<string, unknown>
 }
 
-// Log-time enrichment (durationSec: undefined = never tried, null = tried and TMDB has none).
+// Log-time enrichment (durationSec/seasonCount: undefined = never tried, null = tried and TMDB has none).
 // For a new media, mutates mediaData; for an existing un-enriched row, returns what to merge afterwards.
 // Never throws: failures (incl. missing/invalid key) are warned about and the log still succeeds.
 export async function enrichTmdbOnLog(
@@ -613,47 +614,90 @@ export async function enrichTmdbOnLog(
         const existingDetails = existing?.details && typeof existing.details === "object" && !Array.isArray(existing.details)
             ? existing.details as Record<string, unknown>
             : null
-        if (existing && existingDetails && existingDetails.durationSec !== undefined) return null
 
-        const tmdbId = Number(/^movie-(\d+)$/.exec(mediaData.sourceId ?? "")?.[1])
-        if (!Number.isInteger(tmdbId)) return null
+        const movieId = Number(/^movie-(\d+)$/.exec(mediaData.sourceId ?? "")?.[1])
+        if (Number.isInteger(movieId)) {
+            if (existing && existingDetails && existingDetails.durationSec !== undefined) return null
 
-        const details = await tmdbSearchService.fetchMovieDetails(userId, tmdbId)
-        const directors = details.directors.length ? details.directors.join(", ") : null
-        const directorsStructured = details.directors.map(name => ({ name, role: "director" }))
-        const durationSec = typeof details.runtime === "number" && details.runtime > 0 ? details.runtime * 60 : null
-        const patch = {
-            durationSec,
-        }
+            const details = await tmdbSearchService.fetchMovieDetails(userId, movieId)
+            const directors = details.directors.length ? details.directors.join(", ") : null
+            const directorsStructured = details.directors.map(name => ({ name, role: "director" }))
+            const durationSec = typeof details.runtime === "number" && details.runtime > 0 ? details.runtime * 60 : null
+            const patch = {
+                durationSec,
+            }
 
-        if (existing) {
+            if (existing) {
+                if (details.imdbId) {
+                    await attachExternalIdsToMedia(existing.id, [{ provider: "imdb", externalId: details.imdbId }], prisma)
+                }
+                return {
+                    existingId: existing.id,
+                    mediaType: "movie",
+                    creator: existing.creator ? null : directors,
+                    creators: directorsStructured,
+                    genres: details.genres && details.genres.length > 0 ? details.genres : null,
+                    patch,
+                }
+            }
+            mediaData.creator = mediaData.creator ?? directors
+            if (directorsStructured.length > 0) {
+                ;(mediaData as Record<string, unknown>).creators = directorsStructured
+            }
+            if (details.genres && details.genres.length > 0) {
+                ;(mediaData as Record<string, unknown>).genres = details.genres
+            }
             if (details.imdbId) {
-                await attachExternalIdsToMedia(existing.id, [{ provider: "imdb", externalId: details.imdbId }], prisma)
+                const extIds = (((mediaData as Record<string, unknown>).externalIds ?? []) as Array<{ provider: string, id: string }>).slice()
+                extIds.push({ provider: "imdb", id: details.imdbId })
+                ;(mediaData as Record<string, unknown>).externalIds = extIds
             }
-            return {
-                existingId: existing.id,
-                creator: existing.creator ? null : directors,
-                creators: directorsStructured,
-                genres: details.genres && details.genres.length > 0 ? details.genres : null,
-                patch,
+            mediaData.details = { ...(mediaData.details as object ?? {}), ...patch }
+            return null
+        }
+
+        const tvId = Number(/^tv:(\d+)$/.exec(mediaData.sourceId ?? "")?.[1])
+        if (Number.isInteger(tvId)) {
+            if (existing && existingDetails && existingDetails.seasonCount !== undefined) return null
+            const newDetails = !existing && mediaData.details && typeof mediaData.details === "object" && !Array.isArray(mediaData.details)
+                ? mediaData.details as Record<string, unknown>
+                : null
+            if (!existing && newDetails && newDetails.seasonCount !== undefined) return null
+
+            const { show } = await tmdbSearchService.fetchTvSeasons(userId, tvId)
+            const showDetails = (show.details ?? {}) as Record<string, unknown>
+            const patch: Record<string, unknown> = {
+                seasonCount: typeof showDetails.seasonCount === "number" ? showDetails.seasonCount : null,
             }
+            if (showDetails.networks !== undefined) patch.networks = showDetails.networks
+            if (showDetails.airingStatus !== undefined) patch.airingStatus = showDetails.airingStatus
+            if (showDetails.language !== undefined) patch.language = showDetails.language
+            if (showDetails.country !== undefined) patch.country = showDetails.country
+
+            if (existing) {
+                return {
+                    existingId: existing.id,
+                    mediaType: "tv",
+                    creator: existing.creator ? null : (show.creator ?? null),
+                    creators: show.creators ?? [],
+                    genres: show.genres && show.genres.length > 0 ? show.genres : null,
+                    patch,
+                }
+            }
+            mediaData.creator = mediaData.creator ?? show.creator ?? null
+            if (show.creators && show.creators.length > 0) {
+                ;(mediaData as Record<string, unknown>).creators = show.creators
+            }
+            if (show.genres && show.genres.length > 0) {
+                ;(mediaData as Record<string, unknown>).genres = show.genres
+            }
+            mediaData.details = { ...(mediaData.details as object ?? {}), ...patch }
+            return null
         }
-        mediaData.creator = mediaData.creator ?? directors
-        if (directorsStructured.length > 0) {
-            ;(mediaData as Record<string, unknown>).creators = directorsStructured
-        }
-        if (details.genres && details.genres.length > 0) {
-            ;(mediaData as Record<string, unknown>).genres = details.genres
-        }
-        if (details.imdbId) {
-            const extIds = (((mediaData as Record<string, unknown>).externalIds ?? []) as Array<{ provider: string, id: string }>).slice()
-            extIds.push({ provider: "imdb", id: details.imdbId })
-            ;(mediaData as Record<string, unknown>).externalIds = extIds
-        }
-        mediaData.details = { ...(mediaData.details as object ?? {}), ...patch }
+
         return null
     } catch (error: unknown) {
-        console.warn("Failed to enrich TMDB movie, logging without details:", error)
+        console.warn("Failed to enrich TMDB item, logging without details:", error)
         return null
     }
 }

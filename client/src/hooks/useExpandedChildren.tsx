@@ -10,6 +10,7 @@ import { fetchMediasQueryOptions } from "@/queryOptions/fetchMediasQueryOptions"
 import { fetchMediaChildrenQueryOptions } from "@/queryOptions/fetchMediaChildrenQueryOptions"
 import { fetchTagsQueryOptions } from "@/queryOptions/fetchTagsQueryOptions"
 import { albumTracksBaseKey, fetchAlbumTracksQueryOptions } from "@/queryOptions/fetchAlbumTracksQueryOptions"
+import { fetchTvSeasonsQueryOptions } from "@/queryOptions/fetchTvSeasonsQueryOptions"
 
 export interface MergedChildItem {
   id: string
@@ -24,13 +25,18 @@ function normalizeTitle(title: string): string {
   return title.toLowerCase().replace(/[\W_]+/g, " ").trim()
 }
 
-function buildSeasonResult(media: Media, seasonNumber: number): TvSeasonResult {
+function resolveTmdbId(media: Media, details: Record<string, unknown>): number {
   const effectiveId = media.providerId
   const tmdbExt = media.externalIds?.find((e) => e.provider === "tmdb")?.externalId
-  const d = (media.details ?? {}) as Record<string, unknown>
-  const tmdbId = typeof d.tmdbId === "number"
-    ? (d.tmdbId as number)
+  const tmdbId = typeof details.tmdbId === "number"
+    ? (details.tmdbId as number)
     : (tmdbExt ? Number(tmdbExt) : (effectiveId?.startsWith("tv:") ? Number(effectiveId.replace("tv:", "")) : 0))
+  return Number.isFinite(tmdbId) ? tmdbId : 0
+}
+
+function buildSeasonResult(media: Media, tmdbId: number, seasonNumber: number): TvSeasonResult {
+  const effectiveId = media.providerId
+  const d = (media.details ?? {}) as Record<string, unknown>
 
   const showTitle = media.title
   const title = `${showTitle}: Season ${seasonNumber}`
@@ -75,6 +81,7 @@ export function useExpandedChildren({ log, expanded, childrenLogs }: UseExpanded
   const parentSubtype = media.subtype ?? (typeof parentDetails.subtype === "string" ? parentDetails.subtype : null)
   const isMusicAlbum = parentSubtype === "album" || (isMusic && parentSubtype !== "track")
   const isTvShow = parentSubtype === "show" || (isTv && parentSubtype !== "season")
+  const tmdbId = useMemo(() => resolveTmdbId(media, parentDetails), [media, parentDetails])
 
   // Prefilled parent objects for logging unlogged children
   const parentAlbumResult: MusicResult = useMemo(() => {
@@ -108,10 +115,6 @@ export function useExpandedChildren({ log, expanded, childrenLogs }: UseExpanded
   const parentShowResult: TvResult = useMemo(() => {
     const effectiveProv = media.provider
     const effectiveId = media.providerId
-    const tmdbExt = media.externalIds?.find((e) => e.provider === "tmdb")?.externalId
-    const tmdbId = typeof parentDetails.tmdbId === "number"
-      ? (parentDetails.tmdbId as number)
-      : (tmdbExt ? Number(tmdbExt) : (effectiveId?.startsWith("tv:") ? Number(effectiveId.replace("tv:", "")) : 0))
 
     return {
       mediaType: "tv",
@@ -129,7 +132,7 @@ export function useExpandedChildren({ log, expanded, childrenLogs }: UseExpanded
         ...(media.details ?? {}),
       },
     }
-  }, [media, parentDetails])
+  }, [media, tmdbId])
 
   // 1. Fetch logged children from DB (if not passed as childrenLogs prop)
   const { data: fetchedChildren = [], isLoading: queryLoading } = useQuery({
@@ -182,6 +185,17 @@ export function useExpandedChildren({ log, expanded, childrenLogs }: UseExpanded
     }),
     staleTime: 1000 * 60 * 60 * 24, // long staleTime
     enabled: expanded && isMusicAlbum,
+  })
+
+  // 2b. Season list for TV shows, so shows logged without a seasonCount still list their seasons
+  const {
+    data: tvSeasonsData,
+    isLoading: tvSeasonsLoading,
+    isError: tvSeasonsError,
+  } = useQuery({
+    ...fetchTvSeasonsQueryOptions(tmdbId),
+    staleTime: 1000 * 60 * 60 * 24,
+    enabled: expanded && isTvShow && tmdbId > 0,
   })
 
   // 3. Merging logic
@@ -279,53 +293,101 @@ export function useExpandedChildren({ log, expanded, childrenLogs }: UseExpanded
 
     // TV Show
     if (isTvShow) {
-      if (childrenLoading) {
+      if (childrenLoading || (tmdbId > 0 && tvSeasonsLoading)) {
         return { items: [], isLoading: true, errorNote: null, emptyMessage: null }
       }
 
-      const seasonCount = typeof parentDetails.seasonCount === "number" ? (parentDetails.seasonCount as number) : 0
-      if (seasonCount === 0 && dbChildren.length === 0) {
-        return { items: [], isLoading: false, errorNote: null, emptyMessage: "No seasons" }
-      }
-
+      const tmdbSeasons = !tvSeasonsError && tvSeasonsData?.seasons ? tvSeasonsData.seasons : null
       const matchedDbIds = new Set<string>()
       const merged: MergedChildItem[] = []
 
-      for (let s = 1; s <= seasonCount; s++) {
-        const match = dbChildren.find(
-          (c) => !matchedDbIds.has(c.id) && (c.position === s || (c.details as Record<string, unknown> | undefined)?.seasonNumber === s || normalizeTitle(c.title) === normalizeTitle(`Season ${s}`))
-        )
+      if (tmdbSeasons && tmdbSeasons.length > 0) {
+        for (const s of tmdbSeasons) {
+          const sDetails = (s.details ?? {}) as Record<string, unknown>
+          const sPosition = (s as { position?: number }).position
+          const seasonNum = typeof sDetails.seasonNumber === "number" ? (sDetails.seasonNumber as number) : sPosition
+          const match = dbChildren.find(
+            (c) => !matchedDbIds.has(c.id) && (
+              c.providerId === s.sourceId ||
+              (seasonNum != null && (c.position === seasonNum || (c.details as Record<string, unknown> | undefined)?.seasonNumber === seasonNum)) ||
+              normalizeTitle(c.title) === normalizeTitle(s.title)
+            )
+          )
 
-        if (match) {
-          matchedDbIds.add(match.id)
-          merged.push({
-            id: match.id,
-            title: match.title.replace(/^[^:]+:\s*/, "") || `Season ${s}`,
-            position: s,
-            log: match.log,
-          })
-        } else {
-          merged.push({
-            id: `unlogged-season-${s}`,
-            title: `Season ${s}`,
-            position: s,
-            log: null,
-            unloggedMedia: buildSeasonResult(media, s),
-            parentMedia: parentShowResult,
-          })
+          if (match) {
+            matchedDbIds.add(match.id)
+            merged.push({
+              id: match.id,
+              title: match.title.replace(/^[^:]+:\s*/, "") || s.title.replace(/^[^:]+:\s*/, ""),
+              position: seasonNum ?? match.position,
+              log: match.log,
+            })
+          } else {
+            merged.push({
+              id: `unlogged-season-${s.sourceId || seasonNum}`,
+              title: s.title.replace(/^[^:]+:\s*/, "") || (seasonNum != null ? `Season ${seasonNum}` : s.title),
+              position: seasonNum ?? null,
+              log: null,
+              unloggedMedia: s,
+              parentMedia: parentShowResult,
+            })
+          }
         }
-      }
 
-      // Remaining logged seasons: specials (season 0) or seasons beyond seasonCount
-      for (const c of dbChildren) {
-        if (!matchedDbIds.has(c.id) && c.log != null) {
-          matchedDbIds.add(c.id)
-          merged.push({
-            id: c.id,
-            title: c.title.replace(/^[^:]+:\s*/, ""),
-            position: c.position,
-            log: c.log,
-          })
+        // Logged seasons that TMDB didn't return (specials, or a stale season list)
+        for (const c of dbChildren) {
+          if (!matchedDbIds.has(c.id) && c.log != null) {
+            matchedDbIds.add(c.id)
+            merged.push({
+              id: c.id,
+              title: c.title.replace(/^[^:]+:\s*/, ""),
+              position: c.position,
+              log: c.log,
+            })
+          }
+        }
+      } else {
+        const seasonCount = typeof parentDetails.seasonCount === "number" ? (parentDetails.seasonCount as number) : 0
+        if (seasonCount === 0 && dbChildren.length === 0) {
+          return { items: [], isLoading: false, errorNote: null, emptyMessage: "No seasons" }
+        }
+
+        for (let s = 1; s <= seasonCount; s++) {
+          const match = dbChildren.find(
+            (c) => !matchedDbIds.has(c.id) && (c.position === s || (c.details as Record<string, unknown> | undefined)?.seasonNumber === s || normalizeTitle(c.title) === normalizeTitle(`Season ${s}`))
+          )
+
+          if (match) {
+            matchedDbIds.add(match.id)
+            merged.push({
+              id: match.id,
+              title: match.title.replace(/^[^:]+:\s*/, "") || `Season ${s}`,
+              position: s,
+              log: match.log,
+            })
+          } else {
+            merged.push({
+              id: `unlogged-season-${s}`,
+              title: `Season ${s}`,
+              position: s,
+              log: null,
+              unloggedMedia: buildSeasonResult(media, tmdbId, s),
+              parentMedia: parentShowResult,
+            })
+          }
+        }
+
+        // Remaining logged seasons: specials (season 0) or seasons beyond seasonCount
+        for (const c of dbChildren) {
+          if (!matchedDbIds.has(c.id) && c.log != null) {
+            matchedDbIds.add(c.id)
+            merged.push({
+              id: c.id,
+              title: c.title.replace(/^[^:]+:\s*/, ""),
+              position: c.position,
+              log: c.log,
+            })
+          }
         }
       }
 
@@ -363,6 +425,10 @@ export function useExpandedChildren({ log, expanded, childrenLogs }: UseExpanded
     parentAlbumResult,
     parentShowResult,
     parentDetails,
+    tmdbId,
+    tvSeasonsData,
+    tvSeasonsLoading,
+    tvSeasonsError,
   ])
 
   // 4. Dialog state for unlogged tracks/seasons

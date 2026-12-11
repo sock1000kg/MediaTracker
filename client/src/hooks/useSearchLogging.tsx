@@ -52,8 +52,11 @@ export function useSearchLogging<T extends MediaResult>(logs: Log[], extraInvali
   /** How many entries the user's log of `item` has (0 when it isn't logged). */
   const entryCountFor = (item: T): number => findLogForResult(logs, item)?.entryCount ?? 0
 
+  // Keep the open dialog's log live (e.g. collection ids) instead of showing the snapshot it opened with
+  const liveTargetLog = targetLog ? (logs.find((l) => l.id === targetLog.id) ?? targetLog) : null
+
   const handleSubmit = async (save: JournalSave) => {
-    if (targetLog) return editMutation.mutateAsync({ log: targetLog, save })
+    if (liveTargetLog) return editMutation.mutateAsync({ log: liveTargetLog, save })
     if (!target) throw new Error("Cannot create log: Target media data is missing.")
     return createMutation.mutateAsync({ media: target, save, parent })
   }
@@ -62,8 +65,8 @@ export function useSearchLogging<T extends MediaResult>(logs: Log[], extraInvali
     <LogJournalDialog
       open={open}
       onOpenChange={setOpen}
-      media={journalMediaOfResult(target, targetLog?.media.id)}
-      log={targetLog}
+      media={journalMediaOfResult(target, liveTargetLog?.media.id)}
+      log={liveTargetLog}
       initialEntry={initialEntryOfResult(target)}
       onSave={handleSubmit}
     />

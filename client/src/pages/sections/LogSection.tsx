@@ -202,28 +202,25 @@ export default function LogsSection() {
     return RATING_BUCKETS.filter(b => present.has(b))
   }, [logs])
 
-  // Set of media IDs of parents that the user has logged
-  const loggedParentMediaIds = useMemo(() => {
+  // Set of media IDs of parents still visible after filters/search: a child is only nested under a parent that matched
+  const visibleParentMediaIds = useMemo(() => {
     const set = new Set<string>()
-    const allParentIds = new Set(logs.map(l => l.media.parentId).filter((id): id is string => id != null))
-    for (const l of logs) {
-      if (l.media.id && (l.media.childSummary !== undefined || allParentIds.has(l.media.id))) {
-        set.add(l.media.id)
-      }
+    for (const l of processedLogs) {
+      if (l.media.id) set.add(l.media.id)
     }
     return set
-  }, [logs])
+  }, [processedLogs])
 
-  // A child log whose parent the user has also logged is listed under that parent, not as its own top-level row
+  // A child log whose parent is also visible is listed under that parent, not as its own top-level row
   const displayLogs = useMemo(() => {
     return processedLogs.filter((l) => {
       const parentId = l.media.parentId
-      if (parentId && loggedParentMediaIds.has(parentId)) {
+      if (parentId && visibleParentMediaIds.has(parentId)) {
         return false
       }
       return true
     })
-  }, [processedLogs, loggedParentMediaIds])
+  }, [processedLogs, visibleParentMediaIds])
 
   // Grouping happens AFTER filters/sorts, so group order follows the sorted list
   const groups = useMemo(() => groupLogs(displayLogs, groupBy), [displayLogs, groupBy])
@@ -255,6 +252,9 @@ export default function LogsSection() {
     const year = new Date().getFullYear()
     return logs.filter((l) => new Date(l.logged_at).getFullYear() === year).length
   }, [logs])
+
+  // Keep the open dialog's log live (e.g. collection ids) instead of showing the snapshot it opened with
+  const liveTargetLog = targetLog ? (logs.find((l) => l.id === targetLog.id) ?? targetLog) : null
 
   return (
     <div className="relative isolate flex flex-col h-full overflow-hidden">
@@ -382,13 +382,13 @@ export default function LogsSection() {
       </div>
 
       {/* Dialogs */}
-      {targetLog && (
+      {liveTargetLog && (
         <LogJournalDialog
           open={openDialog === "logForm"}
           onOpenChange={(isOpen) => setOpenDialog(isOpen ? "logForm" : null)}
-          media={targetLog.media}
-          log={targetLog}
-          onSave={(save) => editMutation.mutateAsync({ log: targetLog, save })}
+          media={liveTargetLog.media}
+          log={liveTargetLog}
+          onSave={(save) => editMutation.mutateAsync({ log: liveTargetLog, save })}
         />
       )}
 

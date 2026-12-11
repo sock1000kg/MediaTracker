@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button"
 import { TagInput } from "@/components/tags/TagInput"
 import { Cover } from "@/components/media-view/Cover"
 import { AddToCollectionDialog } from "@/components/collections/AddToCollectionDialog"
+import { useLiveCollectionIds } from "@/hooks/useLiveCollectionIds"
 import { EntryCard, type EntryMediaInfo } from "@/components/logs/EntryCard"
 import { WriteLetterDialog } from "@/components/letters/WriteLetterDialog"
 import { RelogPrompt } from "@/components/letters/RelogPrompt"
@@ -99,6 +100,7 @@ function JournalBook({ open, onOpenChange, media, log, initialEntry, onSave }: L
   const queryClient = useQueryClient()
   const isPhone = useIsPhone()
   const isEdit = Boolean(log)
+  const liveCollectionIds = useLiveCollectionIds(log)
   const today = getTodayString()
 
   const [status, setStatus] = useState<LogStatus | "">(() => log?.status ?? "")
@@ -323,7 +325,7 @@ function JournalBook({ open, onOpenChange, media, log, initialEntry, onSave }: L
             onClick={() => setCollectionsOpen(true)}
             className="text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xs"
           >
-            Collections ({log.collectionIds?.length ?? 0}) · Add to collection…
+            Collections ({liveCollectionIds.length}) · Add to collection…
           </button>
           <button
             type="button"
@@ -509,7 +511,7 @@ function JournalBook({ open, onOpenChange, media, log, initialEntry, onSave }: L
         </AlertDialogContent>
       </AlertDialog>
 
-      {log && <AddToCollectionDialog log={log} open={collectionsOpen} onOpenChange={setCollectionsOpen} />}
+      {log && <AddToCollectionDialog log={{ ...log, collectionIds: liveCollectionIds }} open={collectionsOpen} onOpenChange={setCollectionsOpen} />}
       {log && writingLetter && <WriteLetterDialog log={{ id: log.id, media }} onClose={() => setWritingLetter(false)} />}
       {relogLetter && <RelogPrompt letter={relogLetter} onClose={() => setRelogLetter(null)} />}
     </>

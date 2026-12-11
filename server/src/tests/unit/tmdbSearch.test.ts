@@ -1,8 +1,10 @@
 import { jest } from '@jest/globals'
 import type { SpiedFunction } from 'jest-mock'
 import {
-    buildTmdbSearchUrl, buildTmdbDetailsUrl, mapTmdbMovie, parseTmdbDetails, TmdbSearchService, TMDB_MOVIE_GENRES
+    buildTmdbSearchUrl, buildTmdbDetailsUrl, mapTmdbMovie, parseTmdbDetails, TmdbSearchService, TMDB_MOVIE_GENRES,
+    enrichTmdbOnLog, tmdbSearchService
 } from '@/services/search/tmdbSearchService.js'
+import prisma from '@/prismaClient.js'
 import { tmdbMovieItemSchema, movieSearchQuerySchema } from '@/schemas/search/movieSchemas.js'
 import { searchResultsSchema } from '@/schemas/search/searchSchemas.js'
 
@@ -177,5 +179,90 @@ describe('TmdbSearchService error mapping', () => {
         expect(init.headers.Authorization).toBe(`Bearer ${JWT}`)
         expect(init.headers['User-Agent']).toMatch(/^MediaTracker/)
         expect(String(spy.mock.calls[0][0])).not.toContain('api_key')
+    })
+})
+
+describe('enrichTmdbOnLog TV', () => {
+    const show = {
+        mediaType: 'tv', subtype: 'show', source: 'tmdb', sourceId: 'tv:14693', title: 'The Show',
+        creator: 'Creator', creators: [{ name: 'Creator', role: 'creator' }], genres: ['Drama'],
+        details: {
+            seasonCount: 5, networks: ['Net'], airingStatus: 'Returning Series', language: 'en', country: 'US',
+        },
+    }
+    const tvData = () => ({
+        source: 'tmdb', sourceId: 'tv:14693', creator: null as string | null,
+        details: {} as Record<string, unknown>,
+    })
+
+    afterEach(() => { jest.restoreAllMocks() })
+
+    it('fetches /tv for a new show without seasonCount and fills details, creators and genres', async () => {
+        jest.spyOn(prisma.mediaExternalId, 'findMany').mockResolvedValue([] as never)
+        const fetchSeasons = jest.spyOn(tmdbSearchService, 'fetchTvSeasons')
+            .mockResolvedValue({ show, seasons: [] } as never)
+
+        const mediaData = tvData()
+        const result = await enrichTmdbOnLog('mock-user-1', mediaData)
+
+        expect(result).toBeNull()
+        expect(fetchSeasons).toHaveBeenCalledWith('mock-user-1', 14693)
+        expect(mediaData.details).toMatchObject({
+            seasonCount: 5, networks: ['Net'], airingStatus: 'Returning Series', language: 'en', country: 'US',
+        })
+        expect((mediaData as Record<string, unknown>).creator).toBe('Creator')
+        expect((mediaData as Record<string, unknown>).creators).toEqual([{ name: 'Creator', role: 'creator' }])
+        expect((mediaData as Record<string, unknown>).genres).toEqual(['Drama'])
+    })
+
+    it('skips fetching when seasonCount is already set on the incoming details', async () => {
+        jest.spyOn(prisma.mediaExternalId, 'findMany').mockResolvedValue([] as never)
+        const fetchSeasons = jest.spyOn(tmdbSearchService, 'fetchTvSeasons')
+
+        const mediaData = tvData()
+        mediaData.details = { seasonCount: 3 }
+        const result = await enrichTmdbOnLog('mock-user-1', mediaData)
+
+        expect(result).toBeNull()
+        expect(fetchSeasons).not.toHaveBeenCalled()
+    })
+
+    it('skips fetching when an existing row already has seasonCount', async () => {
+        jest.spyOn(prisma.mediaExternalId, 'findMany').mockResolvedValue([
+            { provider: 'tmdb', externalId: 'tv:14693', media: { id: 'existing-tv' } },
+        ] as never)
+        jest.spyOn(prisma.media, 'findUnique').mockResolvedValue({
+            id: 'existing-tv', creator: null, details: { seasonCount: 3 },
+        } as never)
+        const fetchSeasons = jest.spyOn(tmdbSearchService, 'fetchTvSeasons')
+
+        const result = await enrichTmdbOnLog('mock-user-1', tvData())
+
+        expect(result).toBeNull()
+        expect(fetchSeasons).not.toHaveBeenCalled()
+    })
+
+    it('returns mediaType tv for an existing un-enriched show and does not throw when TMDB fails', async () => {
+        jest.spyOn(prisma.mediaExternalId, 'findMany').mockResolvedValue([
+            { provider: 'tmdb', externalId: 'tv:14693', media: { id: 'existing-tv' } },
+        ] as never)
+        jest.spyOn(prisma.media, 'findUnique').mockResolvedValue({
+            id: 'existing-tv', creator: null, details: {},
+        } as never)
+        jest.spyOn(tmdbSearchService, 'fetchTvSeasons').mockResolvedValue({ show, seasons: [] } as never)
+
+        const result = await enrichTmdbOnLog('mock-user-1', tvData())
+
+        expect(result).toMatchObject({
+            existingId: 'existing-tv',
+            mediaType: 'tv',
+            creator: 'Creator',
+            creators: [{ name: 'Creator', role: 'creator' }],
+            genres: ['Drama'],
+            patch: { seasonCount: 5, networks: ['Net'], airingStatus: 'Returning Series', language: 'en', country: 'US' },
+        })
+
+        jest.spyOn(tmdbSearchService, 'fetchTvSeasons').mockRejectedValue(new Error('offline'))
+        await expect(enrichTmdbOnLog('mock-user-1', tvData())).resolves.toBeNull()
     })
 })

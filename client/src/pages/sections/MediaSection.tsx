@@ -247,6 +247,9 @@ export default function MediasSection() {
     setOpenDialog("logForm")
   }
 
+  // Keep the open dialog's log live (e.g. collection ids) instead of showing the snapshot it opened with
+  const liveTargetLog = targetLog ? (logs.find((l) => l.id === targetLog.id) ?? targetLog) : null
+
   //FORMS
   // Media Form
   const renderMediaForm = (
@@ -383,10 +386,10 @@ export default function MediasSection() {
           open={openDialog === "logForm"}
           onOpenChange={(isOpen) => setOpenDialog(isOpen ? "logForm" : null)}
           media={targetMediaForLog}
-          log={targetLog}
+          log={liveTargetLog}
           onSave={(save) =>
-            targetLog
-              ? editLogMutation.mutateAsync({ log: targetLog, save })
+            liveTargetLog
+              ? editLogMutation.mutateAsync({ log: liveTargetLog, save })
               : createLogMutation.mutateAsync({ media: targetMediaForLog, save })}
         />
       )}
