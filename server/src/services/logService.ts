@@ -29,7 +29,7 @@ import { createEntry, updateEntry, deleteEntry, findEntriesOfLog, findEntry, cou
 import { newestEntry, isOpenEntry } from "@/services/logEntries.js"
 import { AppError } from "@/api/domain/error.js"
 import { validateSchema, toDayPrecision } from "@/utilities.js"
-import { DbClient, Prisma } from "@/db.js"
+import { DbClient } from "@/db.js"
 
 const MAX_ENTRIES = LIMITS.logs.maxEntriesPerLog
 
@@ -236,7 +236,7 @@ export class LogService {
 
             if (tmdbEnrichment) {
                 try {
-                    await mergeMediaDetails(tmdbEnrichment.existingId!, tmdbEnrichment.patch as Record<string, Prisma.InputJsonValue | null>, prisma)
+                    await mergeMediaDetails(tmdbEnrichment.existingId!, tmdbEnrichment.patch, prisma)
                     if (tmdbEnrichment.creator) await setMediaCreatorIfNull(tmdbEnrichment.existingId!, tmdbEnrichment.creator, prisma)
                     if (tmdbEnrichment.genres) await setMediaGenres(tmdbEnrichment.existingId!, tmdbEnrichment.genres, tmdbEnrichment.mediaType, prisma)
                     if (tmdbEnrichment.creators) await setMediaCreators(tmdbEnrichment.existingId!, tmdbEnrichment.creators, tmdbEnrichment.mediaType, tmdbEnrichment.creator, prisma)

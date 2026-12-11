@@ -11,7 +11,7 @@ import {
 } from "@/api/collections"
 import { normalizeCollectionName } from "@/lib/collectionHelpers"
 import { useLimits } from "@/hooks/useLimits"
-import type { CollectionDetail, CollectionSummary, Log } from "@/types/mainTypes"
+import type { CollectionSummary, Log } from "@/types/mainTypes"
 import { fetchLogsQueryOptions } from "@/queryOptions/fetchLogsQueryOptions"
 import { fetchCollectionsQueryOptions, fetchCollectionQueryOptions } from "@/queryOptions/collectionQueryOptions"
 
@@ -50,6 +50,22 @@ export function AddToCollectionDialog({ log, open, onOpenChange }: AddToCollecti
   const effectiveIds = cachedLog ? (cachedLog.collectionIds ?? []) : (optimisticIds ?? log.collectionIds ?? [])
   const currentIds = new Set(effectiveIds)
 
+  const patchLogCollectionIds = (collectionId: string, isMember: boolean, prevLogs?: Log[]) => {
+    const logs = prevLogs ?? queryClient.getQueryData<Log[]>(fetchLogsQueryOptions().queryKey)
+    let foundInLogs = false
+    if (logs) {
+      const next = logs.map((l) => {
+        if (l.id !== log.id) return l
+        foundInLogs = true
+        return { ...l, collectionIds: toggleId(l.collectionIds ?? [], collectionId, isMember) }
+      })
+      if (foundInLogs) queryClient.setQueryData(fetchLogsQueryOptions().queryKey, next)
+    }
+    if (!foundInLogs) {
+      setOptimisticIds(toggleId(optimisticIds ?? log.collectionIds ?? [], collectionId, isMember))
+    }
+  }
+
   const toggleMutation = useMutation({
     mutationFn: async ({ collectionId, isMember }: { collectionId: string; isMember: boolean }) => {
       if (isMember) {
@@ -66,21 +82,9 @@ export function AddToCollectionDialog({ log, open, onOpenChange }: AddToCollecti
       ])
       const prevLogs = queryClient.getQueryData<Log[]>(fetchLogsQueryOptions().queryKey)
       const prevCollections = queryClient.getQueryData<CollectionSummary[]>(fetchCollectionsQueryOptions().queryKey)
-      const prevCollection = queryClient.getQueryData<CollectionDetail>(fetchCollectionQueryOptions(collectionId).queryKey)
       const prevOptimistic = optimisticIds
 
-      let foundInLogs = false
-      if (prevLogs) {
-        const next = prevLogs.map((l) => {
-          if (l.id !== log.id) return l
-          foundInLogs = true
-          return { ...l, collectionIds: toggleId(l.collectionIds ?? [], collectionId, isMember) }
-        })
-        if (foundInLogs) queryClient.setQueryData(fetchLogsQueryOptions().queryKey, next)
-      }
-      if (!foundInLogs) {
-        setOptimisticIds(toggleId(optimisticIds ?? log.collectionIds ?? [], collectionId, isMember))
-      }
+      patchLogCollectionIds(collectionId, isMember, prevLogs)
 
       if (prevCollections) {
         queryClient.setQueryData<CollectionSummary[]>(
@@ -93,7 +97,7 @@ export function AddToCollectionDialog({ log, open, onOpenChange }: AddToCollecti
         )
       }
 
-      return { collectionId, prevLogs, prevCollections, prevCollection, prevOptimistic }
+      return { prevLogs, prevCollections, prevOptimistic }
     },
     onError: (err: unknown, _vars, context) => {
       if (context) {
@@ -102,12 +106,6 @@ export function AddToCollectionDialog({ log, open, onOpenChange }: AddToCollecti
         }
         if (context.prevCollections !== undefined) {
           queryClient.setQueryData(fetchCollectionsQueryOptions().queryKey, context.prevCollections)
-        }
-        if (context.prevCollection !== undefined) {
-          queryClient.setQueryData(
-            fetchCollectionQueryOptions(context.collectionId).queryKey,
-            context.prevCollection
-          )
         }
         setOptimisticIds(context.prevOptimistic)
       }
@@ -130,19 +128,7 @@ export function AddToCollectionDialog({ log, open, onOpenChange }: AddToCollecti
       setNewColName("")
       setError(null)
 
-      let foundInLogs = false
-      const prevLogs = queryClient.getQueryData<Log[]>(fetchLogsQueryOptions().queryKey)
-      if (prevLogs) {
-        const next = prevLogs.map((l) => {
-          if (l.id !== log.id) return l
-          foundInLogs = true
-          return { ...l, collectionIds: toggleId(l.collectionIds ?? [], created.id, false) }
-        })
-        if (foundInLogs) queryClient.setQueryData(fetchLogsQueryOptions().queryKey, next)
-      }
-      if (!foundInLogs) {
-        setOptimisticIds(toggleId(optimisticIds ?? log.collectionIds ?? [], created.id, false))
-      }
+      patchLogCollectionIds(created.id, false)
 
       const prevCollections = queryClient.getQueryData<CollectionSummary[]>(
         fetchCollectionsQueryOptions().queryKey

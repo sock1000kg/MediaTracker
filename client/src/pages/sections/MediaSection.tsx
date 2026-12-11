@@ -247,7 +247,6 @@ export default function MediasSection() {
     setOpenDialog("logForm")
   }
 
-  // Keep the open dialog's log live (e.g. collection ids) instead of showing the snapshot it opened with
   const liveTargetLog = targetLog ? (logs.find((l) => l.id === targetLog.id) ?? targetLog) : null
 
   //FORMS

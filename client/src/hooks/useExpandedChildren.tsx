@@ -29,7 +29,7 @@ function resolveTmdbId(media: Media, details: Record<string, unknown>): number {
   const effectiveId = media.providerId
   const tmdbExt = media.externalIds?.find((e) => e.provider === "tmdb")?.externalId
   const tmdbId = typeof details.tmdbId === "number"
-    ? (details.tmdbId as number)
+    ? details.tmdbId
     : (tmdbExt ? Number(tmdbExt) : (effectiveId?.startsWith("tv:") ? Number(effectiveId.replace("tv:", "")) : 0))
   return Number.isFinite(tmdbId) ? tmdbId : 0
 }
@@ -305,7 +305,7 @@ export function useExpandedChildren({ log, expanded, childrenLogs }: UseExpanded
         for (const s of tmdbSeasons) {
           const sDetails = (s.details ?? {}) as Record<string, unknown>
           const sPosition = (s as { position?: number }).position
-          const seasonNum = typeof sDetails.seasonNumber === "number" ? (sDetails.seasonNumber as number) : sPosition
+          const seasonNum = typeof sDetails.seasonNumber === "number" ? sDetails.seasonNumber : sPosition
           const match = dbChildren.find(
             (c) => !matchedDbIds.has(c.id) && (
               c.providerId === s.sourceId ||
@@ -333,21 +333,8 @@ export function useExpandedChildren({ log, expanded, childrenLogs }: UseExpanded
             })
           }
         }
-
-        // Logged seasons that TMDB didn't return (specials, or a stale season list)
-        for (const c of dbChildren) {
-          if (!matchedDbIds.has(c.id) && c.log != null) {
-            matchedDbIds.add(c.id)
-            merged.push({
-              id: c.id,
-              title: c.title.replace(/^[^:]+:\s*/, ""),
-              position: c.position,
-              log: c.log,
-            })
-          }
-        }
       } else {
-        const seasonCount = typeof parentDetails.seasonCount === "number" ? (parentDetails.seasonCount as number) : 0
+        const seasonCount = typeof parentDetails.seasonCount === "number" ? parentDetails.seasonCount : 0
         if (seasonCount === 0 && dbChildren.length === 0) {
           return { items: [], isLoading: false, errorNote: null, emptyMessage: "No seasons" }
         }
@@ -376,18 +363,18 @@ export function useExpandedChildren({ log, expanded, childrenLogs }: UseExpanded
             })
           }
         }
+      }
 
-        // Remaining logged seasons: specials (season 0) or seasons beyond seasonCount
-        for (const c of dbChildren) {
-          if (!matchedDbIds.has(c.id) && c.log != null) {
-            matchedDbIds.add(c.id)
-            merged.push({
-              id: c.id,
-              title: c.title.replace(/^[^:]+:\s*/, ""),
-              position: c.position,
-              log: c.log,
-            })
-          }
+      // Remaining logged seasons (specials, or seasons not in the list above)
+      for (const c of dbChildren) {
+        if (!matchedDbIds.has(c.id) && c.log != null) {
+          matchedDbIds.add(c.id)
+          merged.push({
+            id: c.id,
+            title: c.title.replace(/^[^:]+:\s*/, ""),
+            position: c.position,
+            log: c.log,
+          })
         }
       }
 

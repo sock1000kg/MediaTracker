@@ -142,7 +142,7 @@ export async function mergeMediaInto(fromId: string, intoId: string, tx: DbClien
 
     const fromLogs = await tx.userLogs.findMany({
         where: { mediaId: fromId },
-        include: { entries: true, tags: true, collectionItems: true },
+        select: { id: true, userId: true },
     })
 
     for (const fromLog of fromLogs) {

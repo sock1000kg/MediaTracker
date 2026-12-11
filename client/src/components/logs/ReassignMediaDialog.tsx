@@ -18,11 +18,6 @@ interface ReassignMediaDialogProps {
   onReassigned?: (updated: Log) => void
 }
 
-/**
- * "Change match…": move a log to the right catalogue item. The log keeps its entries, review, tags, collections
- * and letters; if the user already has a log on the target, the two logs merge. Search defaults to the logged
- * title with the year blank so premiere-year vs theatrical-year variants both appear.
- */
 export function ReassignMediaDialog({ log, open, onOpenChange, onReassigned }: ReassignMediaDialogProps) {
   const queryClient = useQueryClient()
   const [query, setQuery] = useState(log.media.title)

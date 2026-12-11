@@ -310,7 +310,6 @@ export default function CollectionsSection() {
     const countLabel = `${items.length} ${items.length === 1 ? "item" : "items"}${
       activeCollection.ranked ? " · Ranked" : ""
     }`
-    // Keep the open dialog's log live while its item stays in this collection
     const liveTargetLog = targetLog
       ? (activeCollection.items.find((i) => i.log.id === targetLog.id)?.log ?? targetLog)
       : null

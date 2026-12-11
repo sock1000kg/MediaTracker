@@ -253,7 +253,6 @@ export default function LogsSection() {
     return logs.filter((l) => new Date(l.logged_at).getFullYear() === year).length
   }, [logs])
 
-  // Keep the open dialog's log live (e.g. collection ids) instead of showing the snapshot it opened with
   const liveTargetLog = targetLog ? (logs.find((l) => l.id === targetLog.id) ?? targetLog) : null
 
   return (

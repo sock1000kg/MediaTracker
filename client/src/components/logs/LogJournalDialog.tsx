@@ -101,6 +101,7 @@ function JournalBook({ open, onOpenChange, media, log, initialEntry, onSave }: L
   const queryClient = useQueryClient()
   const isPhone = useIsPhone()
   const isEdit = Boolean(log)
+  const isMovie = log?.media?.mediaType?.name?.toLowerCase() === "movie"
   const liveCollectionIds = useLiveCollectionIds(log)
   const today = getTodayString()
 
@@ -336,7 +337,7 @@ function JournalBook({ open, onOpenChange, media, log, initialEntry, onSave }: L
           >
             Seal a letter…
           </button>
-          {log.media?.mediaType?.name?.toLowerCase() === "movie" && (
+          {isMovie && (
             <button
               type="button"
               onClick={() => setReassignOpen(true)}
@@ -523,7 +524,7 @@ function JournalBook({ open, onOpenChange, media, log, initialEntry, onSave }: L
       </AlertDialog>
 
       {log && <AddToCollectionDialog log={{ ...log, collectionIds: liveCollectionIds }} open={collectionsOpen} onOpenChange={setCollectionsOpen} />}
-      {log && log.media?.mediaType?.name?.toLowerCase() === "movie" && (
+      {log && isMovie && (
         <ReassignMediaDialog
           log={log}
           open={reassignOpen}

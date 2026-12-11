@@ -12,6 +12,7 @@ import { findMediaByProviderId, attachExternalIdsToMedia } from "@/repositories/
 import { unexpectedShape } from "./providerErrors.js"
 import { providerFetch } from "@/providers/providerFetch.js"
 import { getUserApiKey as getRegistryUserApiKey } from "@/providers/auth.js"
+import { Prisma } from "@/db.js"
 
 const BASE_URL = "https://api.themoviedb.org/3"
 const IMAGE_BASE = "https://image.tmdb.org/t/p/w342"
@@ -607,7 +608,7 @@ export type TmdbEnrichment = {
     creator: string | null
     creators: { name: string; role: string }[]
     genres: string[] | null
-    patch: Record<string, unknown>
+    patch: Record<string, Prisma.InputJsonValue | null>
 }
 
 // Log-time enrichment (durationSec/seasonCount: undefined = never tried, null = tried and TMDB has none).
@@ -674,13 +675,13 @@ export async function enrichTmdbOnLog(
 
             const { show } = await tmdbSearchService.fetchTvSeasons(userId, tvId)
             const showDetails = (show.details ?? {}) as Record<string, unknown>
-            const patch: Record<string, unknown> = {
+            const patch: Record<string, Prisma.InputJsonValue | null> = {
                 seasonCount: typeof showDetails.seasonCount === "number" ? showDetails.seasonCount : null,
             }
-            if (showDetails.networks !== undefined) patch.networks = showDetails.networks
-            if (showDetails.airingStatus !== undefined) patch.airingStatus = showDetails.airingStatus
-            if (showDetails.language !== undefined) patch.language = showDetails.language
-            if (showDetails.country !== undefined) patch.country = showDetails.country
+            if (showDetails.networks !== undefined) patch.networks = showDetails.networks as Prisma.InputJsonValue
+            if (showDetails.airingStatus !== undefined) patch.airingStatus = showDetails.airingStatus as Prisma.InputJsonValue
+            if (showDetails.language !== undefined) patch.language = showDetails.language as Prisma.InputJsonValue
+            if (showDetails.country !== undefined) patch.country = showDetails.country as Prisma.InputJsonValue
 
             if (existing) {
                 return {
