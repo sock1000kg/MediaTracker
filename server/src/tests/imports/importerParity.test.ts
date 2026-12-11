@@ -32,8 +32,12 @@ describe("Importer parity (P8, T1)", () => {
             },
         }
 
-        // Mock tmdbSearchService.findMovie directly to return the search result
-        const findMovieSpy = jest.spyOn(tmdbSearchService, "findMovie").mockResolvedValue(mockSearchResult)
+        // Mock findMovieWithMeta (findMovie delegates to it) to return the search result
+        const findMovieSpy = jest.spyOn(tmdbSearchService, "findMovieWithMeta").mockResolvedValue({
+            match: mockSearchResult,
+            ambiguous: false,
+            candidateCount: 1,
+        })
 
         // 1. Resolve via direct TMDB search service findMovie
         const searchResult = await tmdbSearchService.findMovie("Fight Club", 1999, { apiKey: "test-api-key" })

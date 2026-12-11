@@ -13,6 +13,7 @@ import {
     letterboxdImportService,
     LetterboxdImportService,
     type LetterboxdResolver,
+    type LetterboxdResolvedMatch,
     letterboxdFilmKey,
 } from "@/services/imports/letterboxdImportService.js"
 import { SearchResult } from "@/schemas/search/searchSchemas.js"
@@ -821,5 +822,44 @@ describe("Media Import Routes (Letterboxd)", () => {
         // and a second re-import after the upgrade changes nothing
         const settled = await importAndWait(token, Buffer.from(zipBytes))
         expect(settled.job.result).toMatchObject({ imported: 0, updated: 0, skipped: 1, entriesAdded: 0 })
+    })
+
+    it("reports ambiguous TMDB matches in the import summary", async () => {
+        const zipBytes = zipSync({
+            "watched.csv": strToU8("Date,Name,Year,Letterboxd URI\n2024-02-14,Ambiguous Film,2024,https://boxd.it/amb\n"),
+        })
+
+        const ambiguousResolver: LetterboxdResolver = async (films) => {
+            const map = new Map<string, LetterboxdResolvedMatch | null>()
+            for (const f of films) {
+                map.set(letterboxdFilmKey(f.name, f.year), {
+                    mediaType: "movie",
+                    title: "Ambiguous Film",
+                    creator: null,
+                    year: "2024",
+                    description: null,
+                    source: "tmdb",
+                    sourceId: "movie-ambiguous",
+                    imageUrl: null,
+                    details: null,
+                    ambiguous: true,
+                })
+            }
+            return map
+        }
+
+        jest.spyOn(letterboxdImportService, "importFromLetterboxd").mockImplementation(async (u, files, opts) => {
+            return LetterboxdImportService.prototype.importFromLetterboxd.call(
+                letterboxdImportService, u, files, { ...opts, resolver: ambiguousResolver }
+            )
+        })
+
+        const { job } = await importAndWait(token, Buffer.from(zipBytes))
+        expect(job.result.ambiguous).toBe(1)
+        expect(job.result.notes).toEqual(expect.arrayContaining([
+            expect.stringContaining("1 film had multiple TMDB matches"),
+            expect.stringContaining("Ambiguous Film (2024)"),
+        ]))
+        expect(job.result.notes.join(" ")).toContain('"Change match…"')
     })
 })

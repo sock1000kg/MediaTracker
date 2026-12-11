@@ -66,6 +66,22 @@ export const deleteExistingLog = async (req: Request, res: Response, next: NextF
     }
 }
 
+// Reassign a log to another media item
+export const reassignLogMedia = async (req: Request, res: Response, next: NextFunction) => {
+    const userId = req.userId
+    if (!userId) {
+        return res.status(401).json({ message: "Unauthorized: missing userId" })
+    }
+
+    try {
+        const { id } = validateSchema(idParamSchema, req.params)
+        const log = await logService.reassignMedia(userId, id, req.body)
+        res.status(200).json(log)
+    } catch (error) {
+        next(error)
+    }
+}
+
 const entryParamsSchema = z.object({ id: uuidSchema, entryId: uuidSchema })
 
 // Add an entry to a log

@@ -19,7 +19,7 @@ export type BookMetadata = {
     url?: string | null
 }
 
-type CreateImportedMediaInput = {
+export type CreateImportedMediaInput = {
     userId: string
     // An existing media to attach to as the parent, already resolved by the caller
     parentMediaId?: string | null
@@ -71,14 +71,20 @@ type CreateImportedMediaInput = {
 }
 
 /**
- * Ensures media exists (system-owned)
- * Creates or updates user's log
+ * Ensures a system-owned catalogue row exists for the item: resolves the parent, looks it up by external id,
+ * creates or updates it, and returns the formatted media. Does not touch the user's log.
  */
-export async function createImportedMedia(
-    input: CreateImportedMediaInput,
+export async function findOrCreateCatalogMedia(
+    input: {
+        userId: string
+        mediaTypeName: string
+        mediaData: CreateImportedMediaInput["mediaData"]
+        parent?: CreateImportedMediaInput["parent"]
+        parentMediaId?: string | null
+    },
     tx: DbClient
 ) {
-    const { userId, mediaTypeName, mediaData, logData, parent, parentMediaId, entry } = input
+    const { userId, mediaTypeName, mediaData, parent, parentMediaId } = input
 
     let parentMedia: { id: string } | null = null
     if (parentMediaId) {
@@ -282,6 +288,21 @@ export async function createImportedMedia(
             mediaData.syncCheckedAt ? new Date(mediaData.syncCheckedAt) : null
         )
     }
+
+    return media
+}
+
+/**
+ * Ensures media exists (system-owned)
+ * Creates or updates user's log
+ */
+export async function createImportedMedia(
+    input: CreateImportedMediaInput,
+    tx: DbClient
+) {
+    const { userId, mediaTypeName, mediaData, logData, parent, parentMediaId, entry } = input
+
+    const media = await findOrCreateCatalogMedia({ userId, mediaTypeName, mediaData, parent, parentMediaId }, tx)
 
     const existingLog = await findLogOfUserByMediaId(userId, media.id, tx)
 

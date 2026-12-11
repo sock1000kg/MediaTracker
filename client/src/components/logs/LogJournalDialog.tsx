@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button"
 import { TagInput } from "@/components/tags/TagInput"
 import { Cover } from "@/components/media-view/Cover"
 import { AddToCollectionDialog } from "@/components/collections/AddToCollectionDialog"
+import { ReassignMediaDialog } from "@/components/logs/ReassignMediaDialog"
 import { useLiveCollectionIds } from "@/hooks/useLiveCollectionIds"
 import { EntryCard, type EntryMediaInfo } from "@/components/logs/EntryCard"
 import { WriteLetterDialog } from "@/components/letters/WriteLetterDialog"
@@ -114,6 +115,7 @@ function JournalBook({ open, onOpenChange, media, log, initialEntry, onSave }: L
   const [saveError, setSaveError] = useState<string | null>(null)
   const [confirmDiscard, setConfirmDiscard] = useState(false)
   const [collectionsOpen, setCollectionsOpen] = useState(false)
+  const [reassignOpen, setReassignOpen] = useState(false)
   const [writingLetter, setWritingLetter] = useState(false)
   const [relogLetter, setRelogLetter] = useState<Letter | null>(null)
 
@@ -334,6 +336,15 @@ function JournalBook({ open, onOpenChange, media, log, initialEntry, onSave }: L
           >
             Seal a letter…
           </button>
+          {log.media?.mediaType?.name?.toLowerCase() === "movie" && (
+            <button
+              type="button"
+              onClick={() => setReassignOpen(true)}
+              className="text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xs"
+            >
+              Change match…
+            </button>
+          )}
         </div>
       )}
     </section>
@@ -512,6 +523,14 @@ function JournalBook({ open, onOpenChange, media, log, initialEntry, onSave }: L
       </AlertDialog>
 
       {log && <AddToCollectionDialog log={{ ...log, collectionIds: liveCollectionIds }} open={collectionsOpen} onOpenChange={setCollectionsOpen} />}
+      {log && log.media?.mediaType?.name?.toLowerCase() === "movie" && (
+        <ReassignMediaDialog
+          log={log}
+          open={reassignOpen}
+          onOpenChange={setReassignOpen}
+          onReassigned={() => onOpenChange(false)}
+        />
+      )}
       {log && writingLetter && <WriteLetterDialog log={{ id: log.id, media }} onClose={() => setWritingLetter(false)} />}
       {relogLetter && <RelogPrompt letter={relogLetter} onClose={() => setRelogLetter(null)} />}
     </>

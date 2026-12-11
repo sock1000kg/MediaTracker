@@ -12,6 +12,7 @@ export type ImportResult = {
   failuresTruncated?: number // failures dropped from the list
   notes?: string[]
   unmatched?: number
+  ambiguous?: number
   liked?: number
   lists?: number
 }

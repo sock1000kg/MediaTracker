@@ -170,6 +170,12 @@ export function parseTmdbDetails(raw: unknown): MovieDetails {
 }
 
 
+export interface TmdbMovieMatchResult {
+    match: SearchResult | null
+    ambiguous: boolean
+    candidateCount: number
+}
+
 export class TmdbSearchService {
     async getUserApiKey(userId: string): Promise<string> {
         return getRegistryUserApiKey("tmdb", userId)
@@ -213,11 +219,11 @@ export class TmdbSearchService {
         return this.fetchJson(url, apiKey)
     }
 
-    async findMovie(
+    async findMovieWithMeta(
         title: string,
         year: number | null | undefined,
         options?: { apiKey?: string; userId?: string }
-    ): Promise<SearchResult | null> {
+    ): Promise<TmdbMovieMatchResult> {
         const key = await this.resolveKey(options)
 
         const url = buildTmdbSearchUrl({ q: title, year: year ?? undefined, anyReleaseYear: true })
@@ -225,52 +231,54 @@ export class TmdbSearchService {
         try {
             raw = await this.fetchJson(url, key)
         } catch {
-            return null
+            return { match: null, ambiguous: false, candidateCount: 0 }
         }
 
         const parsed = tmdbSearchResponseSchema.safeParse(raw)
-        if (!parsed.success) return null
+        if (!parsed.success) return { match: null, ambiguous: false, candidateCount: 0 }
 
         const targetTitle = normalizeTitle(title)
         const items = parsed.data.results
 
-        // 1. the first result whose normalised title (or original title) equals the name and release year equals year
+        const seen = new Set<number>()
+        const exactYear: TmdbMovieItem[] = []
+        const nearYear: TmdbMovieItem[] = []
+        const noYear: TmdbMovieItem[] = []
+
         for (const item of items) {
-            if (!item.id) continue
+            if (!item.id || seen.has(item.id)) continue
             const rTitle = item.title ? normalizeTitle(item.title) : ""
             const rOrig = item.original_title ? normalizeTitle(item.original_title) : ""
-            const titleMatch = rTitle === targetTitle || rOrig === targetTitle
+            if (rTitle !== targetTitle && rOrig !== targetTitle) continue
+            seen.add(item.id)
+
             const rYear = item.release_date ? parseInt(item.release_date.slice(0, 4), 10) : null
-            if (titleMatch && year != null && rYear === year) {
-                return mapTmdbMovie(item)
+            if (year == null) {
+                noYear.push(item)
+            } else if (rYear === year) {
+                exactYear.push(item)
+            } else if (rYear != null && Math.abs(rYear - year) === 1) {
+                nearYear.push(item)
             }
         }
 
-        // 2. else the first result with the year +/- 1
-        for (const item of items) {
-            if (!item.id) continue
-            const rTitle = item.title ? normalizeTitle(item.title) : ""
-            const rOrig = item.original_title ? normalizeTitle(item.original_title) : ""
-            const titleMatch = rTitle === targetTitle || rOrig === targetTitle
-            const rYear = item.release_date ? parseInt(item.release_date.slice(0, 4), 10) : null
-            if (titleMatch && year != null && rYear != null && Math.abs(rYear - year) === 1) {
-                return mapTmdbMovie(item)
-            }
-        }
+        const chosen = year != null ? (exactYear[0] ?? nearYear[0]) : noYear[0]
+        const candidateCount = year != null ? exactYear.length + nearYear.length : noYear.length
+        const ambiguous = chosen != null && candidateCount >= 2
 
-        // 3. Fallback if year was not provided in export
-        if (year == null) {
-            for (const item of items) {
-                if (!item.id) continue
-                const rTitle = item.title ? normalizeTitle(item.title) : ""
-                const rOrig = item.original_title ? normalizeTitle(item.original_title) : ""
-                if (rTitle === targetTitle || rOrig === targetTitle) {
-                    return mapTmdbMovie(item)
-                }
-            }
+        return {
+            match: chosen ? mapTmdbMovie(chosen) : null,
+            ambiguous,
+            candidateCount,
         }
+    }
 
-        return null
+    async findMovie(
+        title: string,
+        year: number | null | undefined,
+        options?: { apiKey?: string; userId?: string }
+    ): Promise<SearchResult | null> {
+        return (await this.findMovieWithMeta(title, year, options)).match
     }
 
     async getMovie(id: number, options?: { apiKey?: string; userId?: string }): Promise<SearchResult> {

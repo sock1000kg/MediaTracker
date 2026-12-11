@@ -12,6 +12,7 @@ import {
     MAX_TAGS_PER_LOG,
 } from "@/utilities.js"
 import { entryInputSchema, entryWithIdSchema, ENTRY_ONLY_KEYS } from "@/schemas/entrySchemas.js"
+import { searchMediaSchema } from "@/schemas/mediaSchemas.js"
 import { AppError } from "@/api/domain/error.js"
 
 /** Dates and progress live on entries; a log body carrying them is a client bug, not something to drop silently. */
@@ -161,4 +162,9 @@ export const updateLogSchema = z.object({
 // schema for deletion (optional confirm flag)
 export const deleteLogSchema = z.object({
     confirm: z.boolean()
+})
+
+/** Reassign a log to another catalogue item, described as a search result. */
+export const reassignLogMediaSchema = z.object({
+    mediaData: searchMediaSchema,
 })

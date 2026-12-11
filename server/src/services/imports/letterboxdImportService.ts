@@ -188,10 +188,12 @@ export async function loadCollectionState(collectionId: string, client = prisma)
     }
 }
 
+export type LetterboxdResolvedMatch = SearchResult & { ambiguous?: boolean }
+
 export type LetterboxdResolver = (
     films: { name: string; year: number | null }[],
     userId: string
-) => Promise<Map<string, SearchResult | null>>
+) => Promise<Map<string, LetterboxdResolvedMatch | null>>
 
 export interface LetterboxdImportOptions {
     resolver?: LetterboxdResolver
@@ -567,14 +569,14 @@ export function mergeLetterboxdFiles(files: LetterboxdExportFiles): LetterboxdMe
 export async function resolveLetterboxdFilmsWithKey(
     films: { name: string; year: number | null }[],
     apiKey: string
-): Promise<Map<string, SearchResult | null>> {
-    const result = new Map<string, SearchResult | null>()
+): Promise<Map<string, LetterboxdResolvedMatch | null>> {
+    const result = new Map<string, LetterboxdResolvedMatch | null>()
     if (films.length === 0) return result
 
     const lookups = films.map(async (f) => {
         const key = letterboxdFilmKey(f.name, f.year)
-        const match = await tmdbSearchService.findMovie(f.name, f.year, { apiKey })
-        result.set(key, match)
+        const { match, ambiguous } = await tmdbSearchService.findMovieWithMeta(f.name, f.year, { apiKey })
+        result.set(key, match ? (ambiguous ? { ...match, ambiguous: true } : match) : null)
     })
 
     await Promise.all(lookups)
@@ -587,7 +589,7 @@ export const defaultLetterboxdResolver: LetterboxdResolver = async (films, userI
         apiKey = await tmdbSearchService.getUserApiKey(userId)
     } catch {
         // Missing key is not an error: return null for all
-        const result = new Map<string, SearchResult | null>()
+        const result = new Map<string, LetterboxdResolvedMatch | null>()
         for (const f of films) {
             result.set(letterboxdFilmKey(f.name, f.year), null)
         }
@@ -723,7 +725,9 @@ export class LetterboxdImportService {
 
         // Build batch row items
         let unmatchedCount = 0
+        let ambiguousCount = 0
         const unmatchedExamples: string[] = []
+        const ambiguousExamples: string[] = []
         const validItems: BatchRowItem[] = []
 
         for (let i = 0; i < mergedFilms.length; i++) {
@@ -760,6 +764,10 @@ export class LetterboxdImportService {
                 const res = resolvedMap.get(key)
 
                 if (res) {
+                    if (res.ambiguous) {
+                        ambiguousCount++
+                        ambiguousExamples.push(f.year ? `${f.name} (${f.year})` : f.name)
+                    }
                     const existingTmdb = catalogueByTmdb.get(`tmdb:${res.sourceId}`)
 
                     if (existingTmdb) {
@@ -905,6 +913,17 @@ export class LetterboxdImportService {
                 `${unmatchedCount} films couldn't be matched to TMDB and were added by title.`,
                 `Unmatched: ${examples.join(", ")}${moreSuffix}`,
             ]
+        }
+
+        results.ambiguous = ambiguousCount
+        if (ambiguousCount > 0) {
+            const examples = ambiguousExamples.slice(0, 20)
+            const moreSuffix = ambiguousExamples.length > 20 ? ` (+${ambiguousExamples.length - 20} more)` : ""
+            const ambiguousNotes = [
+                `${ambiguousCount} ${ambiguousCount === 1 ? "film" : "films"} had multiple TMDB matches — verify them and use "Change match…" in the log dialog if needed.`,
+                `Ambiguous: ${examples.join(", ")}${moreSuffix}`,
+            ]
+            results.notes = results.notes ? [...results.notes, ...ambiguousNotes] : ambiguousNotes
         }
 
         // Build log mapping by letterboxdFilmKey
