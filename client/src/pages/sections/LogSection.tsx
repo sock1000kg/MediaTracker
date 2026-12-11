@@ -3,9 +3,10 @@ import { sortPrefsToCriteria } from "@/lib/preferences"
 import EmptyState from "@/components/EmptyState"
 import { EMPTY_LINES, pickLoadingLine } from "@/lib/whimsy"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useQuery } from "@tanstack/react-query"
 
-import { deleteLog, deleteWarningLog, editLog } from "@/api/logs"
+import { deleteWarningLog } from "@/api/logs"
+import { useDeleteLogMutation, useEditLogMutation, useLiveLog } from "@/hooks/useLogMutations"
 import { fetchLogsQueryOptions } from "@/queryOptions/fetchLogsQueryOptions"
 import { fetchMediaTypesQueryOptions } from "@/queryOptions/fetchMediaTypesQueryOptions"
 import { unionCI } from "@/lib/filterValues"
@@ -18,11 +19,11 @@ import { groupLogs, type GroupMode } from "@/lib/logView"
 import { GroupFooter } from "@/components/media-view/GroupFooter"
 import { useGroupReveal } from "@/hooks/useGroupReveal"
 import { step } from "@/lib/logView"
-import { LogJournalDialog, type JournalSave } from "@/components/logs/LogJournalDialog"
+import { LogJournalDialog } from "@/components/logs/LogJournalDialog"
 import { ConfirmDeleteDialog } from "@/components/dialogs/ConfirmDeleteDialog"
 import { LettersDialog } from "@/components/letters/LettersDialog"
 import { WaxSeal } from "@/components/letters/WaxSeal"
-import { letterSummaryQueryOptions, lettersBaseKey } from "@/queryOptions/letterQueryOptions"
+import { letterSummaryQueryOptions } from "@/queryOptions/letterQueryOptions"
 
 // --- NEW IMPORTS ---
 import { DataControls } from "@/components/ui/DataControls" 
@@ -31,8 +32,6 @@ import { AVAILABLE_SORT_FIELDS_LOGS, type SortCriterion, type SortField } from "
 import type { DialogName, Log } from "@/types/mainTypes"
 import { logDateOf } from "@/lib/logEntries"
 import { RATING_BUCKETS, getCategories, ratingBucket, readStoredString, sourceLabel, writeStoredString } from "@/lib/utils"
-import { mediaChildrenBaseKey } from "@/queryOptions/fetchMediaChildrenQueryOptions"
-import { fetchTagsQueryOptions } from "@/queryOptions/fetchTagsQueryOptions"
 
 const VIEWS = ["list", "grid"] as const
 type LogView = (typeof VIEWS)[number]
@@ -71,8 +70,6 @@ export default function LogsSection() {
   const setView = (v: LogView) => { setViewState(v); writeStoredString("logs.view", v) }
   const setGroupBy = (g: GroupMode) => { setGroupByState(g); writeStoredString("logs.group", g) }
 
-  const queryClient = useQueryClient()
-  
   // Fetch Data
   const { data: logs = [], error, isPending } = useQuery(fetchLogsQueryOptions())
 
@@ -81,24 +78,8 @@ export default function LogsSection() {
   const readyLetters = letterSummary?.ready ?? 0
 
   // Mutations
-  const deleteMutation = useMutation({
-    mutationFn: deleteLog,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: fetchLogsQueryOptions().queryKey })
-      queryClient.invalidateQueries({ queryKey: fetchTagsQueryOptions().queryKey })
-      // Its letters went with it
-      queryClient.invalidateQueries({ queryKey: lettersBaseKey })
-    },
-  })
-
-  const editMutation = useMutation({
-    mutationFn: ({ log, save }: { log: Log; save: JournalSave }) => editLog({ id: log.id, ...save.log }, save.entries),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: fetchLogsQueryOptions().queryKey })
-      queryClient.invalidateQueries({ queryKey: mediaChildrenBaseKey })
-      queryClient.invalidateQueries({ queryKey: fetchTagsQueryOptions().queryKey })
-    },
-  })
+  const deleteMutation = useDeleteLogMutation()
+  const editMutation = useEditLogMutation()
 
   // Case-insensitive unique categories, first spelling seen wins
   const uniqueCategories = useMemo(() => {
@@ -253,7 +234,7 @@ export default function LogsSection() {
     return logs.filter((l) => new Date(l.logged_at).getFullYear() === year).length
   }, [logs])
 
-  const liveTargetLog = targetLog ? (logs.find((l) => l.id === targetLog.id) ?? targetLog) : null
+  const liveTargetLog = useLiveLog(targetLog, logs)
 
   return (
     <div className="relative isolate flex flex-col h-full overflow-hidden">

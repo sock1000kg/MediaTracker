@@ -1,13 +1,11 @@
 import { useEffect, useState } from "react"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useQuery } from "@tanstack/react-query"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Cover } from "@/components/media-view/Cover"
 import { searchMovies } from "@/api/search"
-import { reassignLogMedia } from "@/api/logs"
-import { fetchLogsQueryOptions } from "@/queryOptions/fetchLogsQueryOptions"
-import { fetchCollectionsQueryOptions } from "@/queryOptions/collectionQueryOptions"
+import { useReassignLogMutation } from "@/hooks/useLogMutations"
 import type { Log } from "@/types/mainTypes"
 import type { MovieResult } from "@/types/search"
 
@@ -19,7 +17,6 @@ interface ReassignMediaDialogProps {
 }
 
 export function ReassignMediaDialog({ log, open, onOpenChange, onReassigned }: ReassignMediaDialogProps) {
-  const queryClient = useQueryClient()
   const [query, setQuery] = useState(log.media.title)
   const [year, setYear] = useState("")
   const [submitted, setSubmitted] = useState<{ query: string; year: string }>({
@@ -44,17 +41,13 @@ export function ReassignMediaDialog({ log, open, onOpenChange, onReassigned }: R
 
   const results = data?.results ?? []
 
-  const mutation = useMutation({
-    mutationFn: (item: MovieResult) => reassignLogMedia(log.id, item),
+  const mutation = useReassignLogMutation(log.id, {
     onSuccess: (updated) => {
-      queryClient.invalidateQueries({ queryKey: fetchLogsQueryOptions().queryKey })
-      queryClient.invalidateQueries({ queryKey: fetchCollectionsQueryOptions().queryKey })
-      queryClient.invalidateQueries({ queryKey: ["collection"] })
       setError(null)
       onOpenChange(false)
       onReassigned?.(updated)
     },
-    onError: (err: unknown) => {
+    onError: (err) => {
       setError(err instanceof Error ? err.message : "Failed to change match")
     },
   })

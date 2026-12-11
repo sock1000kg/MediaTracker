@@ -13,7 +13,7 @@ import { TagInput } from "@/components/tags/TagInput"
 import { Cover } from "@/components/media-view/Cover"
 import { AddToCollectionDialog } from "@/components/collections/AddToCollectionDialog"
 import { ReassignMediaDialog } from "@/components/logs/ReassignMediaDialog"
-import { useLiveCollectionIds } from "@/hooks/useLiveCollectionIds"
+import { useLiveLog } from "@/hooks/useLogMutations"
 import { EntryCard, type EntryMediaInfo } from "@/components/logs/EntryCard"
 import { WriteLetterDialog } from "@/components/letters/WriteLetterDialog"
 import { RelogPrompt } from "@/components/letters/RelogPrompt"
@@ -102,7 +102,7 @@ function JournalBook({ open, onOpenChange, media, log, initialEntry, onSave }: L
   const isPhone = useIsPhone()
   const isEdit = Boolean(log)
   const isMovie = log?.media?.mediaType?.name?.toLowerCase() === "movie"
-  const liveCollectionIds = useLiveCollectionIds(log)
+  const liveCollectionIds = useLiveLog(log)?.collectionIds ?? []
   const today = getTodayString()
 
   const [status, setStatus] = useState<LogStatus | "">(() => log?.status ?? "")
@@ -192,7 +192,6 @@ function JournalBook({ open, onOpenChange, media, log, initialEntry, onSave }: L
           await onSave({ log: changed, ...(entries ? { entries } : {}) })
           // The page that saved refetches the logs; the letters are refreshed here
           if (entries?.create?.length) void lookForRelogLetter(log.id)
-          else void queryClient.invalidateQueries({ queryKey: lettersBaseKey })
         }
       } else {
         const first = cards[0]?.draft

@@ -11,7 +11,7 @@ import {
 } from "@/api/collections"
 import { normalizeCollectionName } from "@/lib/collectionHelpers"
 import { useLimits } from "@/hooks/useLimits"
-import { useLiveCollectionIds } from "@/hooks/useLiveCollectionIds"
+import { patchCachedLogCollectionIds, toggleCollectionId, useLiveLog } from "@/hooks/useLogMutations"
 import type { CollectionSummary, Log } from "@/types/mainTypes"
 import { fetchLogsQueryOptions } from "@/queryOptions/fetchLogsQueryOptions"
 import { fetchCollectionsQueryOptions, fetchCollectionQueryOptions } from "@/queryOptions/collectionQueryOptions"
@@ -20,13 +20,6 @@ interface AddToCollectionDialogProps {
   log: Log
   open: boolean
   onOpenChange: (open: boolean) => void
-}
-
-function toggleId(ids: string[], collectionId: string, isMember: boolean): string[] {
-  const next = new Set(ids)
-  if (isMember) next.delete(collectionId)
-  else next.add(collectionId)
-  return [...next]
 }
 
 export function AddToCollectionDialog({ log, open, onOpenChange }: AddToCollectionDialogProps) {
@@ -46,24 +39,8 @@ export function AddToCollectionDialog({ log, open, onOpenChange }: AddToCollecti
     enabled: open,
   })
 
-  const liveIds = useLiveCollectionIds(log)
+  const liveIds = useLiveLog(log)?.collectionIds ?? []
   const currentIds = new Set(optimisticIds ?? liveIds)
-
-  const patchLogCollectionIds = (collectionId: string, isMember: boolean, prevLogs?: Log[]) => {
-    const logs = prevLogs ?? queryClient.getQueryData<Log[]>(fetchLogsQueryOptions().queryKey)
-    let foundInLogs = false
-    if (logs) {
-      const next = logs.map((l) => {
-        if (l.id !== log.id) return l
-        foundInLogs = true
-        return { ...l, collectionIds: toggleId(l.collectionIds ?? [], collectionId, isMember) }
-      })
-      if (foundInLogs) queryClient.setQueryData(fetchLogsQueryOptions().queryKey, next)
-    }
-    if (!foundInLogs) {
-      setOptimisticIds(toggleId(optimisticIds ?? log.collectionIds ?? [], collectionId, isMember))
-    }
-  }
 
   const toggleMutation = useMutation({
     mutationFn: async ({ collectionId, isMember }: { collectionId: string; isMember: boolean }) => {
@@ -83,7 +60,10 @@ export function AddToCollectionDialog({ log, open, onOpenChange }: AddToCollecti
       const prevCollections = queryClient.getQueryData<CollectionSummary[]>(fetchCollectionsQueryOptions().queryKey)
       const prevOptimistic = optimisticIds
 
-      patchLogCollectionIds(collectionId, isMember, prevLogs)
+      const foundInLogs = patchCachedLogCollectionIds(queryClient, log.id, collectionId, isMember, prevLogs)
+      if (!foundInLogs) {
+        setOptimisticIds(toggleCollectionId(optimisticIds ?? log.collectionIds ?? [], collectionId, isMember))
+      }
 
       if (prevCollections) {
         queryClient.setQueryData<CollectionSummary[]>(
@@ -127,7 +107,10 @@ export function AddToCollectionDialog({ log, open, onOpenChange }: AddToCollecti
       setNewColName("")
       setError(null)
 
-      patchLogCollectionIds(created.id, false)
+      const foundInLogs = patchCachedLogCollectionIds(queryClient, log.id, created.id, false)
+      if (!foundInLogs) {
+        setOptimisticIds(toggleCollectionId(optimisticIds ?? log.collectionIds ?? [], created.id, false))
+      }
 
       const prevCollections = queryClient.getQueryData<CollectionSummary[]>(
         fetchCollectionsQueryOptions().queryKey

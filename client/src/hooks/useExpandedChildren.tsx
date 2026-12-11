@@ -1,14 +1,11 @@
 import { useState, useMemo, useCallback } from "react"
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
+import { useQuery } from "@tanstack/react-query"
 import type { Log, Media } from "@/types/mainTypes"
 import type { MediaResult, MusicResult, TvResult, TvSeasonResult, MusicTrackResult } from "@/types/search"
-import { createMediaAndLog } from "@/api/media"
 import { LogJournalDialog, type JournalSave } from "@/components/logs/LogJournalDialog"
 import { initialEntryOfResult, journalMediaOfResult } from "@/lib/journalDraft"
-import { fetchLogsQueryOptions } from "@/queryOptions/fetchLogsQueryOptions"
-import { fetchMediasQueryOptions } from "@/queryOptions/fetchMediasQueryOptions"
+import { useCreateMediaAndLogMutation } from "@/hooks/useLogMutations"
 import { fetchMediaChildrenQueryOptions } from "@/queryOptions/fetchMediaChildrenQueryOptions"
-import { fetchTagsQueryOptions } from "@/queryOptions/fetchTagsQueryOptions"
 import { albumTracksBaseKey, fetchAlbumTracksQueryOptions } from "@/queryOptions/fetchAlbumTracksQueryOptions"
 import { fetchTvSeasonsQueryOptions } from "@/queryOptions/fetchTvSeasonsQueryOptions"
 
@@ -182,7 +179,6 @@ interface UseExpandedChildrenOptions {
 }
 
 export function useExpandedChildren({ log, expanded, childrenLogs }: UseExpandedChildrenOptions) {
-  const queryClient = useQueryClient()
   const { media } = log
   const parentDetails = useMemo(() => (media.details ?? {}) as Record<string, unknown>, [media.details])
 
@@ -463,17 +459,7 @@ export function useExpandedChildren({ log, expanded, childrenLogs }: UseExpanded
     }
   }, [])
 
-  const createMutation = useMutation({
-    mutationFn: ({ media: itemMedia, save, parent }: { media: MediaResult; save: JournalSave; parent?: MediaResult }) =>
-      createMediaAndLog(itemMedia, save.log, parent, save.entry ?? null),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: fetchLogsQueryOptions().queryKey })
-      queryClient.invalidateQueries({ queryKey: fetchMediasQueryOptions().queryKey })
-      queryClient.invalidateQueries({ queryKey: fetchMediaChildrenQueryOptions(media.id).queryKey })
-      queryClient.invalidateQueries({ queryKey: albumTracksBaseKey })
-      queryClient.invalidateQueries({ queryKey: fetchTagsQueryOptions().queryKey })
-    },
-  })
+  const createMutation = useCreateMediaAndLogMutation({ extraInvalidate: [albumTracksBaseKey] })
 
   const handleSubmit = async (save: JournalSave) => {
     if (!targetMedia) throw new Error("Target media missing")
