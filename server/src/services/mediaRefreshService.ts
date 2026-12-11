@@ -1,13 +1,10 @@
 import prisma from "@/prismaClient.js"
 import { AppError } from "@/api/domain/error.js"
 import { MEDIA_INCLUDE, formatMedia } from "@/repositories/mediaFormat.js"
-import { setMediaGenres, setMediaCreators, isJunkGenre } from "@/services/genreService.js"
-import { attachExternalIdsToMedia, findOtherMediaWithProviderId } from "@/repositories/mediaRepository.js"
 import { getStorageProviderForSource, ProviderName } from "@/providers/registry.js"
-import { validateDetails } from "@/schemas/detailsSchemas.js"
-import { mergeMediaInto, inTransaction } from "@/services/mediaMergeService.js"
 import { applySearchResultToMedia } from "@/services/applySearchResult.js"
-import { Prisma } from "@/generated/prisma/client.js"
+import { promoteGoodreadsToOpenLibrary } from "@/services/openLibrarySyncService.js"
+import { SearchResult } from "@/schemas/search/searchSchemas.js"
 
 // TMDB
 import { tmdbSearchService } from "@/services/search/tmdbSearchService.js"
@@ -159,7 +156,7 @@ export class MediaRefreshService {
         }
 
         const userApiKey = await tmdbSearchService.getUserApiKey(userId)
-        await refreshSingleTmdbItem(media, userApiKey, prisma, { setRefreshedAt: true })
+        await refreshSingleTmdbItem(media, userApiKey, prisma)
     }
 
     private async refreshRawg(userId: string, media: RefreshableMedia, _details: Record<string, unknown>) {
@@ -228,7 +225,7 @@ export class MediaRefreshService {
         await applySearchResultToMedia(media, openLibraryService.mapResults([book])[0], { mediaTypeName: "book" })
     }
 
-    private async refreshGoodreads(userId: string, media: RefreshableMedia, details: Record<string, unknown>) {
+    private async refreshGoodreads(_userId: string, media: RefreshableMedia, _details: Record<string, unknown>) {
         const olWorkKey = media.externalIds?.find(e => e.provider === "openlibrary")?.externalId
 
         const cleanIsbn = media.externalIds?.find(e => e.provider === "isbn13" || e.provider === "isbn")?.externalId
@@ -258,58 +255,8 @@ export class MediaRefreshService {
             throw new AppError("The provider no longer has this item", 404)
         }
 
-        // Another edition of this book already holds the work: the two become one item
-        const otherId = await findOtherMediaWithProviderId("openlibrary", doc.key, media.id, prisma)
-        if (otherId) {
-            await inTransaction(prisma, (tx) => mergeMediaInto(media.id, otherId, tx))
-            return { mergedInto: otherId }
-        }
-
-        const now = new Date()
-        const newImageUrl = doc.cover_i
-            ? `https://covers.openlibrary.org/b/id/${doc.cover_i}-M.jpg`
-            : media.imageUrl
-
-        const pageCount = doc.number_of_pages_median ?? (typeof details.pageCount === "number" ? details.pageCount : undefined)
-        const publisher = doc.publisher?.[0] ?? (typeof details.publisher === "string" ? details.publisher : undefined)
-        const year = doc.first_publish_year ?? media.year // we store what Open Library says
-
-        const updatedDetails = {
-            ...(pageCount ? { pageCount } : {}),
-            ...(publisher ? { publisher } : {}),
-        }
-        const validated = validateDetails(updatedDetails, { subtype: null, mediaTypeName: "book", hasProvider: true })
-
-        await prisma.media.update({
-            where: { id: media.id },
-            data: {
-                imageUrl: newImageUrl,
-                year,
-                details: (validated ?? Prisma.JsonNull) as Prisma.InputJsonValue,
-                provider: "openlibrary",
-                providerId: doc.key,
-                syncedAt: now,
-                syncCheckedAt: now,
-            },
-        })
-
-        if (media.providerId) {
-            await attachExternalIdsToMedia(media.id, [{ provider: "goodreads", externalId: media.providerId }], prisma)
-        }
-
-        const categories = (doc.subject ?? []).filter(s => !isJunkGenre(s, "book")).slice(0, 3)
-        if (categories.length > 0) {
-            await setMediaGenres(media.id, categories, "book", prisma)
-        }
-
-        if (doc.author_name?.length) {
-            const creators = doc.author_name.map(name => ({ name, role: "author" }))
-            await setMediaCreators(media.id, creators, "book", media.creator, prisma)
-        }
-
-        if (doc.key) {
-            await attachExternalIdsToMedia(media.id, [{ provider: "openlibrary", externalId: doc.key }], prisma)
-        }
+        const res = await promoteGoodreadsToOpenLibrary(media, doc, { db: prisma, onMergeError: "throw" })
+        if (res.outcome === "merged") return { mergedInto: res.mergedInto }
     }
 
     private async refreshBgg(userId: string, media: RefreshableMedia, _details: Record<string, unknown>) {
@@ -321,7 +268,7 @@ export class MediaRefreshService {
         await applySearchResultToMedia(media, thing, { mediaTypeName: "boardgame" })
     }
 
-    private async refreshMusic(userId: string, media: RefreshableMedia, details: Record<string, unknown>) {
+    private async refreshMusic(_userId: string, media: RefreshableMedia, _details: Record<string, unknown>) {
         const isTrack = media.subtype === "track"
         const now = new Date()
 
@@ -352,34 +299,35 @@ export class MediaRefreshService {
 
             const creditedName = creditName(rec["artist-credit"])
             const durationSec = rec.length ? Math.round(rec.length / 1000) : null
-            const updatedDetails = {
-                durationSec: durationSec ?? (typeof details.durationSec === "number" ? details.durationSec : undefined),
+            const result: SearchResult = {
+                mediaType: "music",
+                subtype: "track",
+                source: "musicbrainz",
+                sourceId: media.providerId ?? "",
+                title: rec.title || media.title,
+                originalTitle: null,
+                creator: creditedName || media.creator,
+                creators: creditedName ? [{ name: creditedName, role: "artist" }] : undefined,
+                year: null,
+                description: media.description,
+                imageUrl: rg ? musicBrainzClient.getCoverArtUrl(rg.id) : media.imageUrl,
+                genres: [],
+                details: durationSec != null ? { durationSec } : {},
             }
-            const validated = validateDetails(updatedDetails, { subtype: "track", mediaTypeName: "music", hasProvider: true })
-
-            await prisma.media.update({
-                where: { id: media.id },
+            await applySearchResultToMedia(media, result, {
+                mediaTypeName: "music",
+                subtype: "track",
+                keepDetails: ["durationSec"],
+                replaceGenres: true,
                 data: {
-                    title: rec.title || media.title,
-                    originalTitle: null,
-                    creator: creditedName || media.creator,
-                    description: media.description,
-                    imageUrl: rg ? musicBrainzClient.getCoverArtUrl(rg.id) : media.imageUrl,
                     parentId,
                     provider: "musicbrainz",
                     providerId: media.providerId,
                     subtype: "track",
-                    details: (validated ?? Prisma.JsonNull) as Prisma.InputJsonValue,
-                    syncedAt: now,
-                    syncCheckedAt: now,
                 },
+                externalIds: [{ provider: "musicbrainz", externalId: media.providerId ?? "" }],
+                now,
             })
-            if (creditedName) {
-                await setMediaCreators(media.id, [{ name: creditedName, role: "artist" }], "music", creditedName, prisma)
-            }
-            // MusicBrainz gives a track no genres
-            await setMediaGenres(media.id, [], "music", prisma)
-            await attachExternalIdsToMedia(media.id, [{ provider: "musicbrainz", externalId: media.providerId ?? "" }], prisma)
         } else {
             // Album (M1)
             const mbReleaseGroupId = media.provider === "musicbrainz"
@@ -402,46 +350,45 @@ export class MediaRefreshService {
 
             const artistCredit = creditName(rg["artist-credit"]) || media.creator
             let year = media.year
-            let releaseDate: Date | null = media.releaseDate
             const firstReleaseDate = rg["first-release-date"]
             if (firstReleaseDate) {
                 const y = parseInt(firstReleaseDate.slice(0, 4), 10)
                 if (!Number.isNaN(y)) year = y
-                releaseDate = new Date(firstReleaseDate)
             }
             const coverUrl = musicBrainzClient.getCoverArtUrl(mbReleaseGroupId) || media.imageUrl
             const mbGenres = extractReleaseGroupGenres(rg.genres)
 
-            const updatedDetails = {
-                format: rg["primary-type"] ?? undefined,
-                formatTags: rg["secondary-types"] ?? undefined,
+            const result: SearchResult = {
+                mediaType: "music",
+                subtype: "album",
+                source: "musicbrainz",
+                sourceId: mbReleaseGroupId,
+                title: rg.title || media.title,
+                originalTitle: null,
+                creator: artistCredit,
+                creators: artistCredit ? [{ name: artistCredit, role: "artist" }] : undefined,
+                year: year != null ? String(year) : null,
+                releaseDate: firstReleaseDate ?? null,
+                description: media.description,
+                imageUrl: coverUrl,
+                genres: mbGenres,
+                details: {
+                    format: rg["primary-type"] ?? undefined,
+                    formatTags: rg["secondary-types"] ?? undefined,
+                },
             }
-            const validated = validateDetails(updatedDetails, { subtype: "album", mediaTypeName: "music", hasProvider: true })
-
-            await prisma.media.update({
-                where: { id: media.id },
+            await applySearchResultToMedia(media, result, {
+                mediaTypeName: "music",
+                subtype: "album",
+                replaceGenres: true,
                 data: {
-                    title: rg.title || media.title,
-                    originalTitle: null,
-                    creator: artistCredit || media.creator,
-                    description: media.description,
-                    year: year ?? media.year,
-                    releaseDate,
-                    imageUrl: coverUrl,
                     provider: "musicbrainz",
                     providerId: mbReleaseGroupId,
                     subtype: "album",
-                    details: (validated ?? Prisma.JsonNull) as Prisma.InputJsonValue,
-                    syncedAt: now,
-                    syncCheckedAt: now,
                 },
+                externalIds: [{ provider: "musicbrainz", externalId: mbReleaseGroupId }],
+                now,
             })
-            if (artistCredit) {
-                await setMediaCreators(media.id, [{ name: artistCredit, role: "artist" }], "music", artistCredit, prisma)
-            }
-            // Replace the genres, even with none, so the row matches MusicBrainz
-            await setMediaGenres(media.id, mbGenres, "music", prisma)
-            await attachExternalIdsToMedia(media.id, [{ provider: "musicbrainz", externalId: mbReleaseGroupId }], prisma)
         }
     }
 }

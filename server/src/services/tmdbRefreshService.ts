@@ -37,7 +37,7 @@ export async function refreshSingleTmdbItem(
     m: RefreshTmdbItemInput,
     apiKey: string,
     db: DbClient = prisma,
-    options?: { setRefreshedAt?: boolean; timestamp?: string }
+    options?: { timestamp?: string }
 ): Promise<void> {
     const now = options?.timestamp ? new Date(options.timestamp) : new Date()
 
