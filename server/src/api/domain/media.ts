@@ -5,7 +5,7 @@ import { AppError } from "@/api/domain/error.js"
 import { findUserByUsername } from "@/repositories/authRepository.js"
 import {
     findMediaByProviderId,
-    createMedia,
+    createMediaRecord,
     findMediaByExternalIds,
     attachExternalIdsToMedia,
     mergeMediaDetails,
@@ -18,6 +18,7 @@ import { MEDIA_INCLUDE, formatMedia } from "@/repositories/mediaFormat.js"
 import { setMediaGenres, setMediaCreators, CreatorInput } from "@/services/genreService.js"
 import { enrichTmdbOnLog, TmdbEnrichment } from "@/services/search/tmdbSearchService.js"
 import { enrichRawgOnLog, RawgEnrichment } from "@/services/search/rawgSearchService.js"
+import { enrichMusicOnLog, MusicMediaData, MusicParent } from "@/services/search/musicBrainzSearchService.js"
 import { findMediaTypeForUserOrGlobal } from "@/repositories/mediaTypeRepository.js"
 import { findLogOfUserByMediaId, createLog, updateLog, findLogById } from "@/repositories/logsRepository.js"
 import { tagService } from "@/services/tagService.js"
@@ -118,27 +119,26 @@ export async function findOrCreateCatalogMedia(
                 const { url: _unusedUrl, ...restDetails } = effectiveParentDetails as Record<string, unknown>
                 effectiveParentDetails = restDetails as Prisma.JsonValue
             }
-            parentMedia = await createMedia(
-                parent.title,
-                parentType,
-                parent.creator ?? null,
-                parent.year ? Number(parent.year) : null,
-                parent.source,
-                parent.sourceId,
-                parent.description ?? null,
-                effectiveParentDetails,
-                parent.imageUrl ?? null,
-                systemUser.id,
-                tx,
-                null,
-                null,
-                undefined,
-                parent.genres,
-                parent.creators,
-                parent.subtype ?? null,
-                parent.releaseDate ? new Date(parent.releaseDate) : null,
-                parent.syncedAt ? new Date(parent.syncedAt) : null,
-                parent.syncCheckedAt ? new Date(parent.syncCheckedAt) : null
+            parentMedia = await createMediaRecord(
+                {
+                    title: parent.title,
+                    type: parentType,
+                    creator: parent.creator ?? null,
+                    year: parent.year ? Number(parent.year) : null,
+                    provider: parent.source,
+                    providerId: parent.sourceId,
+                    description: parent.description ?? null,
+                    details: effectiveParentDetails,
+                    imageUrl: parent.imageUrl ?? null,
+                    userId: systemUser.id,
+                    extraGenres: parent.genres,
+                    extraCreators: parent.creators,
+                    subtype: parent.subtype ?? null,
+                    releaseDate: parent.releaseDate ? new Date(parent.releaseDate) : null,
+                    syncedAt: parent.syncedAt ? new Date(parent.syncedAt) : null,
+                    syncCheckedAt: parent.syncCheckedAt ? new Date(parent.syncCheckedAt) : null,
+                },
+                tx
             )
         }
     }
@@ -238,7 +238,7 @@ export async function findOrCreateCatalogMedia(
         }
     }
 
-    let media: Awaited<ReturnType<typeof createMedia>>
+    let media: Awaited<ReturnType<typeof createMediaRecord>>
     if (mediaMatch) {
         const needsParent = parentMedia && !mediaMatch.parentId
         const needsPos = position != null && mediaMatch.position == null
@@ -277,27 +277,29 @@ export async function findOrCreateCatalogMedia(
             effectiveDetails = restDetails as Prisma.JsonValue
         }
 
-        media = await createMedia(
-            mediaData.title,
-            mediaType,
-            mediaData.creator,
-            mediaData.year,
-            mediaData.source,
-            mediaData.sourceId,
-            mediaData.description ?? null,
-            effectiveDetails,
-            mediaData.imageUrl ?? null,
-            systemUser.id,
-            tx,
-            parentMedia?.id ?? null,
-            position ?? null,
-            attachKeys,
-            mediaData.genres,
-            mediaData.creators,
-            effectiveSubtype,
-            mediaData.releaseDate ? new Date(mediaData.releaseDate) : null,
-            mediaData.syncedAt ? new Date(mediaData.syncedAt) : null,
-            mediaData.syncCheckedAt ? new Date(mediaData.syncCheckedAt) : null
+        media = await createMediaRecord(
+            {
+                title: mediaData.title,
+                type: mediaType,
+                creator: mediaData.creator,
+                year: mediaData.year,
+                provider: mediaData.source,
+                providerId: mediaData.sourceId,
+                description: mediaData.description ?? null,
+                details: effectiveDetails,
+                imageUrl: mediaData.imageUrl ?? null,
+                userId: systemUser.id,
+                parentId: parentMedia?.id ?? null,
+                position: position ?? null,
+                extraExternalIds: attachKeys,
+                extraGenres: mediaData.genres,
+                extraCreators: mediaData.creators,
+                subtype: effectiveSubtype,
+                releaseDate: mediaData.releaseDate ? new Date(mediaData.releaseDate) : null,
+                syncedAt: mediaData.syncedAt ? new Date(mediaData.syncedAt) : null,
+                syncCheckedAt: mediaData.syncCheckedAt ? new Date(mediaData.syncCheckedAt) : null,
+            },
+            tx
         )
     }
 
@@ -366,9 +368,10 @@ export async function createImportedMedia(
 export type PendingMediaEnrichment = {
     tmdb: TmdbEnrichment | null
     rawg: RawgEnrichment | null
+    parentMediaId: string | null
 }
 
-/** Fetches log-time provider details (TMDB/RAWG) before a transaction; mutates new mediaData or returns a patch for existing rows. */
+/** Fetches log-time provider details (TMDB/RAWG/MusicBrainz) before a transaction; mutates new mediaData or returns a patch for existing rows. */
 export async function prepareMediaEnrichment(
     userId: string,
     mediaData: {
@@ -377,11 +380,28 @@ export async function prepareMediaEnrichment(
         creator: string | null
         description?: string | null
         details?: unknown
-    }
+    },
+    parent: MusicParent = null
 ): Promise<PendingMediaEnrichment> {
+    const { parentMediaId } = mediaData.source === "musicbrainz"
+        ? await enrichMusicOnLog(mediaData as MusicMediaData, parent)
+        : { parentMediaId: null }
     const tmdb = mediaData.source === "tmdb" ? await enrichTmdbOnLog(userId, mediaData) : null
     const rawg = mediaData.source === "rawg" ? await enrichRawgOnLog(userId, mediaData) : null
-    return { tmdb, rawg }
+    return { tmdb, rawg, parentMediaId }
+}
+
+export async function withCatalogEnrichment<T>(
+    userId: string,
+    mediaData: Parameters<typeof prepareMediaEnrichment>[1],
+    parent: MusicParent,
+    runTx: (parentMediaId: string | null) => Promise<T>,
+    client: DbClient = prisma
+): Promise<T> {
+    const enrichment = await prepareMediaEnrichment(userId, mediaData, parent)
+    const result = await runTx(enrichment.parentMediaId)
+    await applyMediaEnrichment(enrichment, client)
+    return result
 }
 
 /** Applies post-transaction provider enrichment returned by prepareMediaEnrichment. Never throws. */

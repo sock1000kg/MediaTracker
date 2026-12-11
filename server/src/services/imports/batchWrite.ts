@@ -1,7 +1,6 @@
 import prisma from "@/prismaClient.js"
-import { Prisma, Media, UserLogs, IdSource, toIdSource, toMediaSubtype, toLogStatus } from "@/db.js"
-import { mergeMediaDetails, findMediaByExternalIds, ExternalIdKey } from "@/repositories/mediaRepository.js"
-import { validateDetails } from "@/schemas/detailsSchemas.js"
+import { Prisma, Media, UserLogs, IdSource, toIdSource, toLogStatus } from "@/db.js"
+import { mergeMediaDetails, findMediaByExternalIds, normalizeMediaDetailsInput, ExternalIdKey } from "@/repositories/mediaRepository.js"
 import { tagKey, normalizeTagName, sanitizeNotes, sanitizeStatus } from "@/utilities.js"
 import { ImportResult } from "@/api/domain/imports.js"
 import { LIMITS } from "@/config/limits.js"
@@ -341,34 +340,31 @@ export async function executeBatchImport(options: {
                 if (chunkRowsNeedingMedia.length > 0) {
                     await tx.media.createMany({
                         data: chunkRowsNeedingMedia.map(r => {
-                            const raw = r.item.mediaData.details as Record<string, unknown> | null | undefined
-                            const rawDetails = raw && typeof raw === "object" && !Array.isArray(raw)
-                                ? { ...raw }
-                                : {}
-                            const subtype = toMediaSubtype(r.item.subtype ?? (typeof rawDetails.subtype === "string" ? rawDetails.subtype : null))
-                            const originalTitle = r.item.originalTitle ?? (typeof rawDetails.originalTitle === "string" ? rawDetails.originalTitle : null)
-                            const releaseDate = r.item.releaseDate ?? r.item.mediaData.releaseDate ?? (rawDetails.firstReleaseDate ? new Date(String(rawDetails.firstReleaseDate)) : null)
-                            delete rawDetails.subtype
-                            delete rawDetails.originalTitle
-                            delete rawDetails.categories
-                            delete rawDetails.firstReleaseDate
-                            delete rawDetails.firstAirDate
-                            delete rawDetails.airDate
                             const prov = getBatchProvider(r.item.mediaData)
-                            const validated = validateDetails(rawDetails, { subtype, mediaTypeName, hasProvider: Boolean(prov) })
+                            const provId = getBatchProviderId(r.item.mediaData)
+                            const releaseDateInput = r.item.releaseDate ?? r.item.mediaData.releaseDate ?? null
+                            const normalized = normalizeMediaDetailsInput({
+                                details: (r.item.mediaData.details ?? null) as Prisma.JsonValue | null,
+                                subtype: r.item.subtype ?? null,
+                                originalTitle: r.item.originalTitle ?? null,
+                                releaseDate: releaseDateInput ? new Date(releaseDateInput) : null,
+                                provider: prov,
+                                providerId: provId,
+                                mediaTypeName,
+                            })
                             const now = new Date()
                             return {
                                 title: r.item.mediaData.title,
                                 creator: r.item.mediaData.creator ?? null,
-                                subtype,
-                                originalTitle,
-                                releaseDate,
+                                subtype: normalized.subtype,
+                                originalTitle: normalized.originalTitle,
+                                releaseDate: normalized.releaseDate,
                                 year: r.item.mediaData.year ?? null,
                                 provider: prov,
-                                providerId: getBatchProviderId(r.item.mediaData),
+                                providerId: provId,
                                 description: r.item.mediaData.description ?? null,
                                 imageUrl: r.item.mediaData.imageUrl ?? null,
-                                details: (validated ?? Prisma.JsonNull) as Prisma.InputJsonValue,
+                                details: (normalized.validatedDetails ?? Prisma.JsonNull) as Prisma.InputJsonValue,
                                 syncedAt: r.item.mediaData.syncedAt
                                     ? new Date(r.item.mediaData.syncedAt)
                                     : (prov && prov !== "goodreads" && prov !== "mal" && prov !== "letterboxd")

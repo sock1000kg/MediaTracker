@@ -10,7 +10,7 @@ import {
 
 import { findMediaForUserById } from "@/repositories/mediaRepository.js"
 import { findMediaTypeForUserOrGlobal } from "@/repositories/mediaTypeRepository.js"
-import { findOrCreateCatalogMedia, prepareMediaEnrichment, applyMediaEnrichment } from "@/api/domain/media.js"
+import { findOrCreateCatalogMedia, withCatalogEnrichment } from "@/api/domain/media.js"
 import { mergeUserLogInto, transferImportExternalIds } from "@/services/mediaMergeService.js"
 import { tagService } from "@/services/tagService.js"
 import { createLogSchema, updateLogSchema, deleteLogSchema, reassignLogMediaSchema, rejectEntryKeys, rejectLogTitle, LogEntriesChange } from "@/schemas/logSchemas.js"
@@ -165,41 +165,44 @@ export class LogService {
             throw new AppError("Replacement item must be the same media type", 400)
         }
 
-        const enrichment = await prepareMediaEnrichment(userId, mediaData)
-
         try {
-            const resultLogId = await prisma.$transaction(async (tx: DbClient) => {
-                const targetMedia = await findOrCreateCatalogMedia(
-                    { userId, mediaTypeName: mediaData.mediaType, mediaData },
-                    tx
-                )
+            const resultLogId = await withCatalogEnrichment(
+                userId,
+                mediaData,
+                null,
+                (parentMediaId) =>
+                    prisma.$transaction(async (tx: DbClient) => {
+                        const targetMedia = await findOrCreateCatalogMedia(
+                            { userId, mediaTypeName: mediaData.mediaType, mediaData, parentMediaId },
+                            tx
+                        )
 
-                if (targetMedia.id === existingLog.mediaId) {
-                    return existingLog.id
-                }
+                        if (targetMedia.id === existingLog.mediaId) {
+                            return existingLog.id
+                        }
 
-                const targetLog = await tx.userLogs.findUnique({
-                    where: { userId_mediaId: { userId, mediaId: targetMedia.id } },
-                    select: { id: true },
-                })
+                        const targetLog = await tx.userLogs.findUnique({
+                            where: { userId_mediaId: { userId, mediaId: targetMedia.id } },
+                            select: { id: true },
+                        })
 
-                let resultId: string
-                if (targetLog) {
-                    await mergeUserLogInto(existingLog.id, targetLog.id, tx)
-                    resultId = targetLog.id
-                } else {
-                    await tx.userLogs.update({
-                        where: { id: existingLog.id },
-                        data: { mediaId: targetMedia.id },
+                        let resultId: string
+                        if (targetLog) {
+                            await mergeUserLogInto(existingLog.id, targetLog.id, tx)
+                            resultId = targetLog.id
+                        } else {
+                            await tx.userLogs.update({
+                                where: { id: existingLog.id },
+                                data: { mediaId: targetMedia.id },
+                            })
+                            resultId = existingLog.id
+                        }
+
+                        await transferImportExternalIds(existingLog.media, targetMedia.id, tx)
+                        return resultId
                     })
-                    resultId = existingLog.id
-                }
+            )
 
-                await transferImportExternalIds(existingLog.media, targetMedia.id, tx)
-                return resultId
-            })
-
-            await applyMediaEnrichment(enrichment)
             return await findLogById(resultLogId)
         } catch (error: unknown) {
             handlePrismaError(error, {

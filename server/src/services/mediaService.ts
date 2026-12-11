@@ -1,9 +1,9 @@
-import { createImportedMedia, prepareMediaEnrichment, applyMediaEnrichment } from "@/api/domain/media.js"
+import { createImportedMedia, withCatalogEnrichment } from "@/api/domain/media.js"
 import { handlePrismaError } from "@/middleWare/errorHandlerMiddleware.js"
 import prisma from "@/prismaClient.js"
 import {
     findMediaById,
-    createMedia,
+    createMediaRecord,
     updateMediaForUser,
     deleteMedia,
     getAllMediasUserCreated,
@@ -21,7 +21,6 @@ import { rejectEntryKeys, rejectLogTitle } from "@/schemas/logSchemas.js"
 import { createMediaAndLogSchema } from "@/schemas/search/searchSchemas.js"
 import { AppError } from "@/api/domain/error.js"
 
-import { enrichMusicOnLog } from "@/services/search/musicBrainzSearchService.js"
 import { validateSchema } from "@/utilities.js" 
 import { DbClient } from "@/db.js"
 
@@ -58,26 +57,23 @@ export class MediaService {
         }
     
         try{
-            return await createMedia(
-                title,
-                type,
-                creator,
-                year,
-                null,
-                null,
-                description,
-                details,
-                imageUrl,
-                userId,
-                prisma,
-                null,
-                null,
-                undefined,
-                undefined,
-                undefined,
-                subtype,
-                releaseDate
-            ) 
+            return await createMediaRecord(
+                {
+                    title,
+                    type,
+                    creator,
+                    year,
+                    provider: null,
+                    providerId: null,
+                    description,
+                    details,
+                    imageUrl,
+                    userId,
+                    subtype,
+                    releaseDate,
+                },
+                prisma
+            )
         } catch(error: unknown) {
             handlePrismaError(error, { 
                 uniqueMessage: "Media already exists"
@@ -192,28 +188,27 @@ export class MediaService {
             notes: sent.has("notes") ? parsedLog.notes : undefined,
             tags: parsedLog.tags,
         }
-        const { parentMediaId } = await enrichMusicOnLog(mediaData, parent ?? null)
-
-        const enrichment = await prepareMediaEnrichment(userId, mediaData)
-
         try {
-            const result = await prisma.$transaction(async (tx: DbClient) => 
-                createImportedMedia(
-                    {
-                        userId,
-                        mediaTypeName: mediaData.mediaType,
-                        mediaData,
-                        logData,
-                        entry,
-                        parent: parent ?? null,
-                        parentMediaId,
-                    },
-                    tx
-                )
+            return await withCatalogEnrichment(
+                userId,
+                mediaData,
+                parent ?? null,
+                (parentMediaId) =>
+                    prisma.$transaction(async (tx: DbClient) =>
+                        createImportedMedia(
+                            {
+                                userId,
+                                mediaTypeName: mediaData.mediaType,
+                                mediaData,
+                                logData,
+                                entry,
+                                parent: parent ?? null,
+                                parentMediaId,
+                            },
+                            tx
+                        )
+                    )
             )
-
-            await applyMediaEnrichment(enrichment)
-            return result
         } catch(error: unknown) {
             handlePrismaError(error, {
                 notFoundMessage: "Media or log not found",
