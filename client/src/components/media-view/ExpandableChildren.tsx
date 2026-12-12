@@ -55,66 +55,73 @@ export function ExpandableChildren({
 }: ExpandableChildrenProps) {
   const generatedId = useId()
   const panelId = controlsId ?? generatedId
+  const isTile = variant === "tile"
+  const textSize = isTile ? "text-[11px]" : "text-xs"
 
-  if (variant === "tile") {
+  const panel = expanded && (
+    <div id={panelId} className={`mt-2 border-t border-border ${isTile ? "pt-1" : "pt-2"} flex flex-col gap-1`}>
+      {isLoading && <p className={`${textSize} text-muted-foreground animate-pulse`}>Loading...</p>}
+      {errorMessage && (
+        <div className={`flex items-center justify-between ${isTile ? "gap-1" : "gap-2"} ${textSize} text-muted-foreground`}>
+          <span>{errorMessage}</span>
+          {onRetry && (
+            <button type="button" onClick={onRetry} className="text-link hover:underline shrink-0">
+              Retry
+            </button>
+          )}
+        </div>
+      )}
+      {!isLoading && emptyMessage && (
+        <p className={`${textSize} text-muted-foreground`}>{emptyMessage}</p>
+      )}
+      {!isLoading && items.length > 0 && (
+        <ul className={`flex flex-col divide-y ${isTile ? "divide-border/30" : "divide-border/40"}`}>
+          {items.map((item) => {
+            const childRating = displayRating(item.rating)
+            const pos = showPosition && item.position != null ? `${item.position}. ` : ""
+            return (
+              <li key={item.id} className={`flex items-center justify-between py-1 ${textSize}`}>
+                <span className={`truncate font-medium ${isTile ? "mr-1" : "mr-2"}`} title={item.title}>
+                  {pos}{item.title}
+                </span>
+                <div className={`flex items-center shrink-0 ${isTile ? "gap-1" : "gap-2"}`}>
+                  <span className="tabular-nums text-muted-foreground" aria-label={isTile ? undefined : childRating.label}>
+                    {childRating.text}
+                    {!isTile && childRating.text !== "–" && <span className="text-[10px]">/100</span>}
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className={isTile ? "h-5 px-1 text-[10px]" : "h-6 px-2 text-xs"}
+                    aria-label={item.actionAriaLabel}
+                    onClick={item.onAction}
+                  >
+                    {item.actionLabel ?? (item.isLogged ? "Edit" : "+ Log")}
+                  </Button>
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </div>
+  )
+
+  if (isTile) {
     return (
       <div className="mt-1">
         <Button
           size="sm"
           variant="outline"
           aria-expanded={expanded}
-          aria-controls={controlsId}
+          aria-controls={panelId}
           onClick={onToggle}
           className="w-full text-xs h-6 px-1 flex items-center justify-between"
         >
           <span className="truncate">{tileLabel}</span>
           {expanded ? <ChevronUp className="size-3 shrink-0" /> : <ChevronDown className="size-3 shrink-0" />}
         </Button>
-        {expanded && (
-          <div id={controlsId} className="mt-2 border-t border-border pt-1 flex flex-col gap-1">
-            {isLoading && <p className="text-[11px] text-muted-foreground animate-pulse">Loading...</p>}
-            {errorMessage && (
-              <div className="flex items-center justify-between gap-1 text-[11px] text-muted-foreground">
-                <span>{errorMessage}</span>
-                {onRetry && (
-                  <button type="button" onClick={onRetry} className="text-link hover:underline shrink-0">
-                    Retry
-                  </button>
-                )}
-              </div>
-            )}
-            {!isLoading && emptyMessage && (
-              <p className="text-[11px] text-muted-foreground">{emptyMessage}</p>
-            )}
-            {!isLoading && items.length > 0 && (
-              <ul className="flex flex-col divide-y divide-border/30">
-                {items.map((item) => {
-                  const childRating = displayRating(item.rating)
-                  const pos = showPosition && item.position != null ? `${item.position}. ` : ""
-                  return (
-                    <li key={item.id} className="flex items-center justify-between py-1 text-[11px]">
-                      <span className="truncate mr-1 font-medium" title={item.title}>
-                        {pos}{item.title}
-                      </span>
-                      <div className="flex items-center gap-1 shrink-0">
-                        <span className="tabular-nums text-muted-foreground">{childRating.text}</span>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="h-5 px-1 text-[10px]"
-                          aria-label={item.actionAriaLabel}
-                          onClick={item.onAction}
-                        >
-                          {item.actionLabel ?? (item.isLogged ? "Edit" : "+ Log")}
-                        </Button>
-                      </div>
-                    </li>
-                  )
-                })}
-              </ul>
-            )}
-          </div>
-        )}
+        {panel}
       </div>
     )
   }
@@ -135,55 +142,7 @@ export function ExpandableChildren({
         {expanded ? "Hide" : "Show"} {rowNoun}
         {rowSummary && <span className="font-normal text-muted-foreground">· {rowSummary}</span>}
       </button>
-
-      {expanded && (
-        <div id={panelId} className="mt-2 border-t border-border pt-2 flex flex-col gap-1">
-          {isLoading && <p className="text-xs text-muted-foreground animate-pulse">Loading...</p>}
-          {errorMessage && (
-            <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-              <span>{errorMessage}</span>
-              {onRetry && (
-                <button type="button" onClick={onRetry} className="text-link hover:underline shrink-0">
-                  Retry
-                </button>
-              )}
-            </div>
-          )}
-          {!isLoading && emptyMessage && (
-            <p className="text-xs text-muted-foreground">{emptyMessage}</p>
-          )}
-          {!isLoading && items.length > 0 && (
-            <ul className="flex flex-col divide-y divide-border/40">
-              {items.map((item) => {
-                const childRating = displayRating(item.rating)
-                const pos = showPosition && item.position != null ? `${item.position}. ` : ""
-                return (
-                  <li key={item.id} className="flex items-center justify-between py-1 text-xs">
-                    <span className="font-medium truncate mr-2">
-                      {pos}{item.title}
-                    </span>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className="tabular-nums text-muted-foreground" aria-label={childRating.label}>
-                        {childRating.text}
-                        {childRating.text !== "–" && <span className="text-[10px]">/100</span>}
-                      </span>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="h-6 px-2 text-xs"
-                        aria-label={item.actionAriaLabel}
-                        onClick={item.onAction}
-                      >
-                        {item.actionLabel ?? (item.isLogged ? "Edit" : "+ Log")}
-                      </Button>
-                    </div>
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-        </div>
-      )}
+      {panel}
     </>
   )
 }
