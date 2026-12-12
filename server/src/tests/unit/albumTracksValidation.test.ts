@@ -1,7 +1,7 @@
 import { jest } from "@jest/globals"
 import type { Request, Response } from "express"
 import { getAlbumTracks } from "@/api/controllers/searchControllers.js"
-import { searchService } from "@/services/search/searchService.js"
+import { musicBrainzSearchService } from "@/services/search/musicBrainzSearchService.js"
 
 const UUID = "0f0a4a3e-7d1e-4c8e-9a8b-1b2c3d4e5f60"
 
@@ -15,7 +15,7 @@ function run(query: Record<string, string>) {
 describe("GET /search/music/albums/tracks id validation", () => {
     let spy: ReturnType<typeof jest.spyOn>
     beforeEach(() => {
-        spy = jest.spyOn(searchService, "getAlbumTracks").mockResolvedValue({ album: {}, tracks: [], provider: null } as never)
+        spy = jest.spyOn(musicBrainzSearchService, "fetchAlbumTracks").mockResolvedValue({ album: {}, tracks: [], provider: null } as never)
     })
     afterEach(() => spy.mockRestore())
 
@@ -33,12 +33,12 @@ describe("GET /search/music/albums/tracks id validation", () => {
     test("valid UUIDs pass through", async () => {
         const { res } = await run({ releaseGroupId: UUID, mbid: UUID })
         expect(res.status).toHaveBeenCalledWith(200)
-        expect(spy).toHaveBeenCalledWith("u1", "", "", UUID, UUID)
+        expect(spy).toHaveBeenCalledWith("", "", UUID, UUID, "u1")
     })
 
     test("artist and album alone still work, without ids", async () => {
         const { res } = await run({ artist: "Slowdive", album: "Souvlaki" })
         expect(res.status).toHaveBeenCalledWith(200)
-        expect(spy).toHaveBeenCalledWith("u1", "Slowdive", "Souvlaki", undefined, undefined)
+        expect(spy).toHaveBeenCalledWith("Slowdive", "Souvlaki", undefined, undefined, "u1")
     })
 })

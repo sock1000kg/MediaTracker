@@ -10,8 +10,10 @@ import {
 
 import { findMediaForUserById } from "@/repositories/mediaRepository.js"
 import { findMediaTypeForUserOrGlobal } from "@/repositories/mediaTypeRepository.js"
+import { findOrCreateCatalogMedia, withCatalogEnrichment } from "@/api/domain/media.js"
+import { mergeUserLogInto, transferImportExternalIds } from "@/services/mediaMergeService.js"
 import { tagService } from "@/services/tagService.js"
-import { createLogSchema, updateLogSchema, deleteLogSchema, rejectEntryKeys, rejectLogTitle, LogEntriesChange } from "@/schemas/logSchemas.js"
+import { createLogSchema, updateLogSchema, deleteLogSchema, reassignLogMediaSchema, rejectEntryKeys, rejectLogTitle, LogEntriesChange } from "@/schemas/logSchemas.js"
 import { entryInputSchema, updateEntrySchema } from "@/schemas/entrySchemas.js"
 import { LIMITS } from "@/config/limits.js"
 import { createEntry, updateEntry, deleteEntry, findEntriesOfLog, findEntry, countEntriesOfLog } from "@/repositories/logEntryRepository.js"
@@ -141,6 +143,73 @@ export class LogService {
                 })
             }
         })
+    }
+
+    /**
+     * Reassigns a log to the media described by a search result. Everything the log held (entries, rating, review,
+     * tags, collections, sealed letters) follows. If the user already has a log on the target item the two logs are
+     * merged. Letterboxd external ids move to the target so future re-imports match the corrected item.
+     */
+    async reassignMedia(userId: string, logId: string, payload: unknown) {
+        const { mediaData } = validateSchema(reassignLogMediaSchema, payload)
+
+        const existingLog = await prisma.userLogs.findUnique({
+            where: { id: logId },
+            include: { media: { include: { mediaType: true } } },
+        })
+        if (!existingLog || existingLog.userId !== userId) {
+            throw new AppError("Log not found", 404)
+        }
+        const existingType = existingLog.media.mediaType?.name?.toLowerCase()
+        if (existingType !== mediaData.mediaType.toLowerCase()) {
+            throw new AppError("Replacement item must be the same media type", 400)
+        }
+
+        try {
+            const resultLogId = await withCatalogEnrichment(
+                userId,
+                mediaData,
+                null,
+                (parentMediaId) =>
+                    prisma.$transaction(async (tx: DbClient) => {
+                        const targetMedia = await findOrCreateCatalogMedia(
+                            { userId, mediaTypeName: mediaData.mediaType, mediaData, parentMediaId },
+                            tx
+                        )
+
+                        if (targetMedia.id === existingLog.mediaId) {
+                            return existingLog.id
+                        }
+
+                        const targetLog = await tx.userLogs.findUnique({
+                            where: { userId_mediaId: { userId, mediaId: targetMedia.id } },
+                            select: { id: true },
+                        })
+
+                        let resultId: string
+                        if (targetLog) {
+                            await mergeUserLogInto(existingLog.id, targetLog.id, tx)
+                            resultId = targetLog.id
+                        } else {
+                            await tx.userLogs.update({
+                                where: { id: existingLog.id },
+                                data: { mediaId: targetMedia.id },
+                            })
+                            resultId = existingLog.id
+                        }
+
+                        await transferImportExternalIds(existingLog.media, targetMedia.id, tx)
+                        return resultId
+                    })
+            )
+
+            return await findLogById(resultLogId)
+        } catch (error: unknown) {
+            handlePrismaError(error, {
+                notFoundMessage: "Media or log not found",
+                uniqueMessage: "Media or log already exists",
+            })
+        }
     }
 
     /** Deletes, updates, then creates the entries of a log. Throws (rolling the transaction back) on any bad entry. */

@@ -31,7 +31,13 @@ const baseLog = (over: Partial<Log> = {}): Log => ({
   ...over,
 })
 
-const mediaOf = (log: Log) => ({ id: log.media.id, title: log.media.title, mediaType: { name: "book" } })
+const mediaOf = (log: Log) => ({ id: log.media.id, title: log.media.title, mediaType: { name: log.media.mediaType.name } })
+
+const movieLog = (over: Partial<Log> = {}): Log => ({
+  ...baseLog(),
+  media: { id: "m1", title: "Heat", mediaType: { name: "movie" } } as Log["media"],
+  ...over,
+})
 
 /** Calls of apiFetch that write (they carry a method); the tag list and the config are plain reads. */
 const writes = () => apiFetch.mock.calls.filter(([, init]) => Boolean((init as { method?: string } | undefined)?.method))
@@ -339,5 +345,19 @@ describe("LogJournalDialog", () => {
     expect(entriesHeader).not.toBeNull()
     const closeBtn = within(entriesHeader!).getByRole("button", { name: "Close" })
     expect(closeBtn).toBeInTheDocument()
+  })
+
+  it("shows 'Change match…' for a movie log and opens the reassignment dialog", async () => {
+    const user = userEvent.setup()
+    renderEdit(movieLog())
+
+    await user.click(screen.getByRole("button", { name: "Change match…" }))
+
+    expect(await screen.findByLabelText("Movie title")).toBeInTheDocument()
+  })
+
+  it("does not show 'Change match…' for a book log", () => {
+    renderEdit(baseLog())
+    expect(screen.queryByRole("button", { name: "Change match…" })).not.toBeInTheDocument()
   })
 })

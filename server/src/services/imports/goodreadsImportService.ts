@@ -9,32 +9,12 @@ import { validateSchema, parseImportDate, toDayPrecision } from "@/utilities.js"
 import { parse } from "csv-parse/sync"
 import { ZodError } from "zod"
 import { ImportResult } from "@/api/domain/imports.js"
-import { executeBatchImport, BatchRowItem } from "./batchWrite.js"
+import { executeBatchImport, BatchRowItem, makeProgressReporter, type ImportProgressCallback } from "./batchWrite.js"
 import { LIMITS } from "@/config/limits.js"
 
+export { makeProgressReporter, type ImportProgressCallback }
+
 export const MAX_IMPORT_FAILURES = LIMITS.imports.maxFailures
-
-export type ImportProgressCallback = (processed: number, total: number) => Promise<void> | void
-
-/**
- * Wraps a progress callback so it only fires when the integer percent changes
- * (plus once at 100%). With total 0 it reports 100 straight away via `start()`.
- * `report(processed)` is called after each row.
- */
-export function makeProgressReporter(total: number, report: ImportProgressCallback) {
-    let lastPct = -1
-    const emit = async (processed: number) => {
-        const pct = total <= 0 ? 100 : Math.floor((processed / total) * 100)
-        if (pct === lastPct) return
-        lastPct = pct
-        await report(processed, total)
-    }
-    return {
-        /** Call once before the first row: reports immediately when there is nothing to process. */
-        start: async () => { if (total <= 0) await emit(0) },
-        row: (processed: number) => emit(processed),
-    }
-}
 
 /** Date Added, then Date Read; null (so the DB default of now applies) when neither parses. */
 export function importedLogDate(record: Pick<GoodReadsRow, "Date Read" | "Date Added">): Date | null {

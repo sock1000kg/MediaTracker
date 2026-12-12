@@ -3,9 +3,22 @@ import { DbClient, Prisma, toIdSource } from "@/db.js"
 import { AppError } from "@/api/domain/error.js"
 
 import { findUserByUsername } from "@/repositories/authRepository.js"
-import { findMediaByProviderId, createMedia, findMediaByExternalIds, attachExternalIdsToMedia, ExternalIdKey } from "@/repositories/mediaRepository.js"
+import {
+    findMediaByProviderId,
+    createMediaRecord,
+    findMediaByExternalIds,
+    attachExternalIdsToMedia,
+    mergeMediaDetails,
+    setMediaCreatorIfNull,
+    setMediaDescriptionIfNull,
+    ExternalIdKey,
+} from "@/repositories/mediaRepository.js"
+import prisma from "@/prismaClient.js"
 import { MEDIA_INCLUDE, formatMedia } from "@/repositories/mediaFormat.js"
 import { setMediaGenres, setMediaCreators, CreatorInput } from "@/services/genreService.js"
+import { enrichTmdbOnLog, TmdbEnrichment } from "@/services/search/tmdbSearchService.js"
+import { enrichRawgOnLog, RawgEnrichment } from "@/services/search/rawgSearchService.js"
+import { enrichMusicOnLog, MusicMediaData, MusicParent } from "@/services/search/musicBrainzSearchService.js"
 import { findMediaTypeForUserOrGlobal } from "@/repositories/mediaTypeRepository.js"
 import { findLogOfUserByMediaId, createLog, updateLog, findLogById } from "@/repositories/logsRepository.js"
 import { tagService } from "@/services/tagService.js"
@@ -19,7 +32,7 @@ export type BookMetadata = {
     url?: string | null
 }
 
-type CreateImportedMediaInput = {
+export type CreateImportedMediaInput = {
     userId: string
     // An existing media to attach to as the parent, already resolved by the caller
     parentMediaId?: string | null
@@ -71,14 +84,20 @@ type CreateImportedMediaInput = {
 }
 
 /**
- * Ensures media exists (system-owned)
- * Creates or updates user's log
+ * Ensures a system-owned catalogue row exists for the item: resolves the parent, looks it up by external id,
+ * creates or updates it, and returns the formatted media. Does not touch the user's log.
  */
-export async function createImportedMedia(
-    input: CreateImportedMediaInput,
+export async function findOrCreateCatalogMedia(
+    input: {
+        userId: string
+        mediaTypeName: string
+        mediaData: CreateImportedMediaInput["mediaData"]
+        parent?: CreateImportedMediaInput["parent"]
+        parentMediaId?: string | null
+    },
     tx: DbClient
 ) {
-    const { userId, mediaTypeName, mediaData, logData, parent, parentMediaId, entry } = input
+    const { userId, mediaTypeName, mediaData, parent, parentMediaId } = input
 
     let parentMedia: { id: string } | null = null
     if (parentMediaId) {
@@ -95,32 +114,26 @@ export async function createImportedMedia(
             if (!systemUser) {
                 throw new AppError("System user missing", 500)
             }
-            let effectiveParentDetails = (parent.details ?? null) as Prisma.JsonValue
-            if (effectiveParentDetails && typeof effectiveParentDetails === "object" && !Array.isArray(effectiveParentDetails)) {
-                const { url: _unusedUrl, ...restDetails } = effectiveParentDetails as Record<string, unknown>
-                effectiveParentDetails = restDetails as Prisma.JsonValue
-            }
-            parentMedia = await createMedia(
-                parent.title,
-                parentType,
-                parent.creator ?? null,
-                parent.year ? Number(parent.year) : null,
-                parent.source,
-                parent.sourceId,
-                parent.description ?? null,
-                effectiveParentDetails,
-                parent.imageUrl ?? null,
-                systemUser.id,
-                tx,
-                null,
-                null,
-                undefined,
-                parent.genres,
-                parent.creators,
-                parent.subtype ?? null,
-                parent.releaseDate ? new Date(parent.releaseDate) : null,
-                parent.syncedAt ? new Date(parent.syncedAt) : null,
-                parent.syncCheckedAt ? new Date(parent.syncCheckedAt) : null
+            parentMedia = await createMediaRecord(
+                {
+                    title: parent.title,
+                    type: parentType,
+                    creator: parent.creator ?? null,
+                    year: parent.year ? Number(parent.year) : null,
+                    provider: parent.source,
+                    providerId: parent.sourceId,
+                    description: parent.description ?? null,
+                    details: (parent.details ?? null) as Prisma.JsonValue,
+                    imageUrl: parent.imageUrl ?? null,
+                    userId: systemUser.id,
+                    extraGenres: parent.genres,
+                    extraCreators: parent.creators,
+                    subtype: parent.subtype ?? null,
+                    releaseDate: parent.releaseDate ? new Date(parent.releaseDate) : null,
+                    syncedAt: parent.syncedAt ? new Date(parent.syncedAt) : null,
+                    syncCheckedAt: parent.syncCheckedAt ? new Date(parent.syncCheckedAt) : null,
+                },
+                tx
             )
         }
     }
@@ -220,7 +233,7 @@ export async function createImportedMedia(
         }
     }
 
-    let media: Awaited<ReturnType<typeof createMedia>>
+    let media: Awaited<ReturnType<typeof createMediaRecord>>
     if (mediaMatch) {
         const needsParent = parentMedia && !mediaMatch.parentId
         const needsPos = position != null && mediaMatch.position == null
@@ -253,35 +266,46 @@ export async function createImportedMedia(
             throw new AppError("System user missing", 500)
         }
 
-        let effectiveDetails = (mediaData.details ?? null) as Prisma.JsonValue
-        if (effectiveDetails && typeof effectiveDetails === "object" && !Array.isArray(effectiveDetails)) {
-            const { url: _unusedUrl, ...restDetails } = effectiveDetails as Record<string, unknown>
-            effectiveDetails = restDetails as Prisma.JsonValue
-        }
-
-        media = await createMedia(
-            mediaData.title,
-            mediaType,
-            mediaData.creator,
-            mediaData.year,
-            mediaData.source,
-            mediaData.sourceId,
-            mediaData.description ?? null,
-            effectiveDetails,
-            mediaData.imageUrl ?? null,
-            systemUser.id,
-            tx,
-            parentMedia?.id ?? null,
-            position ?? null,
-            attachKeys,
-            mediaData.genres,
-            mediaData.creators,
-            effectiveSubtype,
-            mediaData.releaseDate ? new Date(mediaData.releaseDate) : null,
-            mediaData.syncedAt ? new Date(mediaData.syncedAt) : null,
-            mediaData.syncCheckedAt ? new Date(mediaData.syncCheckedAt) : null
+        media = await createMediaRecord(
+            {
+                title: mediaData.title,
+                type: mediaType,
+                creator: mediaData.creator,
+                year: mediaData.year,
+                provider: mediaData.source,
+                providerId: mediaData.sourceId,
+                description: mediaData.description ?? null,
+                details: (mediaData.details ?? null) as Prisma.JsonValue,
+                imageUrl: mediaData.imageUrl ?? null,
+                userId: systemUser.id,
+                parentId: parentMedia?.id ?? null,
+                position: position ?? null,
+                extraExternalIds: attachKeys,
+                extraGenres: mediaData.genres,
+                extraCreators: mediaData.creators,
+                subtype: effectiveSubtype,
+                releaseDate: mediaData.releaseDate ? new Date(mediaData.releaseDate) : null,
+                syncedAt: mediaData.syncedAt ? new Date(mediaData.syncedAt) : null,
+                syncCheckedAt: mediaData.syncCheckedAt ? new Date(mediaData.syncCheckedAt) : null,
+            },
+            tx
         )
     }
+
+    return media
+}
+
+/**
+ * Ensures media exists (system-owned)
+ * Creates or updates user's log
+ */
+export async function createImportedMedia(
+    input: CreateImportedMediaInput,
+    tx: DbClient
+) {
+    const { userId, mediaTypeName, mediaData, logData, parent, parentMediaId, entry } = input
+
+    const media = await findOrCreateCatalogMedia({ userId, mediaTypeName, mediaData, parent, parentMediaId }, tx)
 
     const existingLog = await findLogOfUserByMediaId(userId, media.id, tx)
 
@@ -327,5 +351,71 @@ export async function createImportedMedia(
             log = (await findLogById(log.id, tx))!
         }
         return { media, log, logCreated: true, entryCreated: Boolean(entry) }
+    }
+}
+
+export type PendingMediaEnrichment = {
+    tmdb: TmdbEnrichment | null
+    rawg: RawgEnrichment | null
+    parentMediaId: string | null
+}
+
+/** Fetches log-time provider details (TMDB/RAWG/MusicBrainz) before a transaction; mutates new mediaData or returns a patch for existing rows. */
+export async function prepareMediaEnrichment(
+    userId: string,
+    mediaData: {
+        source: string
+        sourceId: string | null
+        creator: string | null
+        description?: string | null
+        details?: unknown
+    },
+    parent: MusicParent = null
+): Promise<PendingMediaEnrichment> {
+    const { parentMediaId } = mediaData.source === "musicbrainz"
+        ? await enrichMusicOnLog(mediaData as MusicMediaData, parent)
+        : { parentMediaId: null }
+    const tmdb = mediaData.source === "tmdb" ? await enrichTmdbOnLog(userId, mediaData) : null
+    const rawg = mediaData.source === "rawg" ? await enrichRawgOnLog(userId, mediaData) : null
+    return { tmdb, rawg, parentMediaId }
+}
+
+export async function withCatalogEnrichment<T>(
+    userId: string,
+    mediaData: Parameters<typeof prepareMediaEnrichment>[1],
+    parent: MusicParent,
+    runTx: (parentMediaId: string | null) => Promise<T>,
+    client: DbClient = prisma
+): Promise<T> {
+    const enrichment = await prepareMediaEnrichment(userId, mediaData, parent)
+    const result = await runTx(enrichment.parentMediaId)
+    await applyMediaEnrichment(enrichment, client)
+    return result
+}
+
+/** Applies post-transaction provider enrichment returned by prepareMediaEnrichment. Never throws. */
+export async function applyMediaEnrichment(enrichment: PendingMediaEnrichment, client: DbClient = prisma): Promise<void> {
+    if (enrichment.tmdb?.existingId) {
+        const { existingId, mediaType, creator, creators, genres, patch } = enrichment.tmdb
+        try {
+            await mergeMediaDetails(existingId, patch, client)
+            if (creator) await setMediaCreatorIfNull(existingId, creator, client)
+            if (genres) await setMediaGenres(existingId, genres, mediaType, client)
+            if (creators) await setMediaCreators(existingId, creators, mediaType, creator, client)
+        } catch (error: unknown) {
+            console.warn("Failed to store TMDB details:", error)
+        }
+    }
+    if (enrichment.rawg?.existingId) {
+        const { existingId, creator, creators, description, genres, patch } = enrichment.rawg
+        try {
+            await mergeMediaDetails(existingId, patch, client)
+            if (creator) await setMediaCreatorIfNull(existingId, creator, client)
+            if (description) await setMediaDescriptionIfNull(existingId, description, client)
+            if (genres) await setMediaGenres(existingId, genres, "game", client)
+            if (creators) await setMediaCreators(existingId, creators, "game", creator, client)
+        } catch (error: unknown) {
+            console.warn("Failed to store RAWG details:", error)
+        }
     }
 }

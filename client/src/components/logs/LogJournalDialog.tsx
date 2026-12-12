@@ -12,6 +12,8 @@ import { Button } from "@/components/ui/button"
 import { TagInput } from "@/components/tags/TagInput"
 import { Cover } from "@/components/media-view/Cover"
 import { AddToCollectionDialog } from "@/components/collections/AddToCollectionDialog"
+import { ReassignMediaDialog } from "@/components/logs/ReassignMediaDialog"
+import { useLiveLog } from "@/hooks/useLogMutations"
 import { EntryCard, type EntryMediaInfo } from "@/components/logs/EntryCard"
 import { WriteLetterDialog } from "@/components/letters/WriteLetterDialog"
 import { RelogPrompt } from "@/components/letters/RelogPrompt"
@@ -99,6 +101,8 @@ function JournalBook({ open, onOpenChange, media, log, initialEntry, onSave }: L
   const queryClient = useQueryClient()
   const isPhone = useIsPhone()
   const isEdit = Boolean(log)
+  const isMovie = log?.media?.mediaType?.name?.toLowerCase() === "movie"
+  const liveCollectionIds = useLiveLog(log)?.collectionIds ?? []
   const today = getTodayString()
 
   const [status, setStatus] = useState<LogStatus | "">(() => log?.status ?? "")
@@ -112,6 +116,7 @@ function JournalBook({ open, onOpenChange, media, log, initialEntry, onSave }: L
   const [saveError, setSaveError] = useState<string | null>(null)
   const [confirmDiscard, setConfirmDiscard] = useState(false)
   const [collectionsOpen, setCollectionsOpen] = useState(false)
+  const [reassignOpen, setReassignOpen] = useState(false)
   const [writingLetter, setWritingLetter] = useState(false)
   const [relogLetter, setRelogLetter] = useState<Letter | null>(null)
 
@@ -187,7 +192,6 @@ function JournalBook({ open, onOpenChange, media, log, initialEntry, onSave }: L
           await onSave({ log: changed, ...(entries ? { entries } : {}) })
           // The page that saved refetches the logs; the letters are refreshed here
           if (entries?.create?.length) void lookForRelogLetter(log.id)
-          else void queryClient.invalidateQueries({ queryKey: lettersBaseKey })
         }
       } else {
         const first = cards[0]?.draft
@@ -323,7 +327,7 @@ function JournalBook({ open, onOpenChange, media, log, initialEntry, onSave }: L
             onClick={() => setCollectionsOpen(true)}
             className="text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xs"
           >
-            Collections ({log.collectionIds?.length ?? 0}) · Add to collection…
+            Collections ({liveCollectionIds.length}) · Add to collection…
           </button>
           <button
             type="button"
@@ -332,6 +336,15 @@ function JournalBook({ open, onOpenChange, media, log, initialEntry, onSave }: L
           >
             Seal a letter…
           </button>
+          {isMovie && (
+            <button
+              type="button"
+              onClick={() => setReassignOpen(true)}
+              className="text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xs"
+            >
+              Change match…
+            </button>
+          )}
         </div>
       )}
     </section>
@@ -509,7 +522,15 @@ function JournalBook({ open, onOpenChange, media, log, initialEntry, onSave }: L
         </AlertDialogContent>
       </AlertDialog>
 
-      {log && <AddToCollectionDialog log={log} open={collectionsOpen} onOpenChange={setCollectionsOpen} />}
+      {log && <AddToCollectionDialog log={{ ...log, collectionIds: liveCollectionIds }} open={collectionsOpen} onOpenChange={setCollectionsOpen} />}
+      {log && isMovie && (
+        <ReassignMediaDialog
+          log={log}
+          open={reassignOpen}
+          onOpenChange={setReassignOpen}
+          onReassigned={() => onOpenChange(false)}
+        />
+      )}
       {log && writingLetter && <WriteLetterDialog log={{ id: log.id, media }} onClose={() => setWritingLetter(false)} />}
       {relogLetter && <RelogPrompt letter={relogLetter} onClose={() => setRelogLetter(null)} />}
     </>

@@ -9,6 +9,7 @@ import { setMediaGenres, setMediaCreators } from "@/services/genreService.js"
 export interface StoredMedia {
     id: string
     title: string
+    originalTitle?: string | null
     year: number | null
     releaseDate?: Date | null
     description: string | null
@@ -25,6 +26,8 @@ export interface ApplyOptions {
     data?: Prisma.MediaUncheckedUpdateInput
     /** Details keys that keep the stored value when the provider returns nothing for them */
     keepDetails?: string[]
+    /** When true, always call setMediaGenres even if result.genres is empty */
+    replaceGenres?: boolean
     externalIds?: { provider: string; externalId: string }[]
     now?: Date
     db?: DbClient
@@ -73,7 +76,9 @@ export async function applySearchResultToMedia(
         },
     })
 
-    if (result.genres && result.genres.length > 0) {
+    if (opts.replaceGenres) {
+        await setMediaGenres(media.id, result.genres ?? [], opts.mediaTypeName, db)
+    } else if (result.genres && result.genres.length > 0) {
         await setMediaGenres(media.id, result.genres, opts.mediaTypeName, db)
     }
     if (result.creators && result.creators.length > 0) {

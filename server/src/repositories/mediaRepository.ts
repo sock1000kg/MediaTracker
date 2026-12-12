@@ -289,30 +289,39 @@ export async function findFirstMediaByTitle(
 
 
 
-export async function createMedia(
-    title: string,
-    type: MediaType,
-    creator: string | null,
-    year: number | null,
-    provider: string | null,
-    providerId: string | null,
-    description: string | null,
-    details: Prisma.JsonValue | null,
-    imageUrl: string | null,
-    userId: string,
-    client: DbClient,
-    parentId?: string | null,
-    position?: number | null,
-    extraExternalIds?: ExternalIdKey[],
-    extraGenres?: (string | null | undefined)[] | null,
-    extraCreators?: CreatorInput[] | null,
-    subtype?: MediaSubtype | string | null,
-    releaseDate?: Date | null,
-    syncedAt?: Date | null,
-    syncCheckedAt?: Date | null,
-    purgedAt?: Date | null,
+export interface NormalizeMediaDetailsParams {
+    details: Prisma.JsonValue | null | undefined
+    subtype?: MediaSubtype | string | null
     originalTitle?: string | null
-) {
+    releaseDate?: Date | null
+    provider?: string | null
+    providerId?: string | null
+    mediaTypeName: string
+    extraExternalIds?: ExternalIdKey[]
+}
+
+export interface NormalizedMediaDetails {
+    subtype: MediaSubtype | null
+    originalTitle: string | null
+    releaseDate: Date | null
+    provider: IdSource | null
+    providerId: string | null
+    validatedDetails: Record<string, unknown> | null
+    externalIds: ExternalIdKey[]
+}
+
+export function normalizeMediaDetailsInput(params: NormalizeMediaDetailsParams): NormalizedMediaDetails {
+    const {
+        details,
+        subtype,
+        originalTitle,
+        releaseDate,
+        provider,
+        providerId,
+        mediaTypeName,
+        extraExternalIds,
+    } = params
+
     let cleanSubtype = toMediaSubtype(subtype)
     let cleanOriginalTitle = originalTitle ?? null
     let cleanReleaseDate = releaseDate ?? null
@@ -408,10 +417,89 @@ export async function createMedia(
     const validatedDetails = rawDetailsObj && Object.keys(rawDetailsObj).length > 0
         ? validateDetails(rawDetailsObj, {
             subtype: cleanSubtype,
-            mediaTypeName: type.name,
+            mediaTypeName,
             hasProvider: Boolean(prov),
         })
         : null
+
+    return {
+        subtype: cleanSubtype,
+        originalTitle: cleanOriginalTitle,
+        releaseDate: cleanReleaseDate,
+        provider: prov,
+        providerId: provId,
+        validatedDetails,
+        externalIds: allIds,
+    }
+}
+
+export interface CreateMediaInput {
+    title: string
+    type: MediaType
+    creator: string | null
+    year: number | null
+    provider: string | null
+    providerId: string | null
+    description: string | null
+    details: Prisma.JsonValue | null
+    imageUrl: string | null
+    userId: string
+    parentId?: string | null
+    position?: number | null
+    extraExternalIds?: ExternalIdKey[]
+    extraGenres?: (string | null | undefined)[] | null
+    extraCreators?: CreatorInput[] | null
+    subtype?: MediaSubtype | string | null
+    releaseDate?: Date | null
+    syncedAt?: Date | null
+    syncCheckedAt?: Date | null
+    purgedAt?: Date | null
+    originalTitle?: string | null
+}
+
+export async function createMediaRecord(input: CreateMediaInput, client: DbClient) {
+    const {
+        title,
+        type,
+        creator,
+        year,
+        provider,
+        providerId,
+        description,
+        details,
+        imageUrl,
+        userId,
+        parentId,
+        position,
+        extraExternalIds,
+        extraGenres,
+        extraCreators,
+        subtype,
+        releaseDate,
+        syncedAt,
+        syncCheckedAt,
+        purgedAt,
+        originalTitle,
+    } = input
+
+    const {
+        subtype: cleanSubtype,
+        originalTitle: cleanOriginalTitle,
+        releaseDate: cleanReleaseDate,
+        provider: prov,
+        providerId: provId,
+        validatedDetails,
+        externalIds: allIds,
+    } = normalizeMediaDetailsInput({
+        details,
+        subtype,
+        originalTitle,
+        releaseDate,
+        provider,
+        providerId,
+        mediaTypeName: type.name,
+        extraExternalIds,
+    })
 
     const media = await client.media.create({
         data: {
@@ -454,6 +542,58 @@ export async function createMedia(
     return formatMedia(full)!
 }
 
+export async function createMedia(
+    title: string,
+    type: MediaType,
+    creator: string | null,
+    year: number | null,
+    provider: string | null,
+    providerId: string | null,
+    description: string | null,
+    details: Prisma.JsonValue | null,
+    imageUrl: string | null,
+    userId: string,
+    client: DbClient,
+    parentId?: string | null,
+    position?: number | null,
+    extraExternalIds?: ExternalIdKey[],
+    extraGenres?: (string | null | undefined)[] | null,
+    extraCreators?: CreatorInput[] | null,
+    subtype?: MediaSubtype | string | null,
+    releaseDate?: Date | null,
+    syncedAt?: Date | null,
+    syncCheckedAt?: Date | null,
+    purgedAt?: Date | null,
+    originalTitle?: string | null
+) {
+    return createMediaRecord(
+        {
+            title,
+            type,
+            creator,
+            year,
+            provider,
+            providerId,
+            description,
+            details,
+            imageUrl,
+            userId,
+            parentId,
+            position,
+            extraExternalIds,
+            extraGenres,
+            extraCreators,
+            subtype,
+            releaseDate,
+            syncedAt,
+            syncCheckedAt,
+            purgedAt,
+            originalTitle,
+        },
+        client
+    )
+}
+
 /** For creator, year, description and imageUrl: undefined keeps the stored value, null clears it. */
 export async function updateMediaForUser(
     title: string,
@@ -471,50 +611,27 @@ export async function updateMediaForUser(
     releaseDate?: Date | null,
     originalTitle?: string | null
 ) {
-    let cleanSubtype = toMediaSubtype(subtype)
-    let cleanOriginalTitle = originalTitle ?? null
-    let cleanReleaseDate = releaseDate ?? null
-    let rawDetailsObj: Record<string, unknown> | null = null
+    const normalized = normalizeMediaDetailsInput({
+        details,
+        subtype,
+        originalTitle,
+        releaseDate,
+        provider,
+        providerId,
+        mediaTypeName: type.name,
+    })
+    const cleanSubtype = normalized.subtype
+    const cleanOriginalTitle = normalized.originalTitle
+    const cleanReleaseDate = normalized.releaseDate
     let detailsUpdate: Prisma.InputJsonValue | undefined = undefined
     let genresToSet: (string | null | undefined)[] | null | undefined = undefined
 
     if (details && typeof details === "object" && !Array.isArray(details)) {
-        rawDetailsObj = { ...(details as Record<string, unknown>) }
-        if (!cleanSubtype && typeof rawDetailsObj["k" + "ind"] === "string") {
-            cleanSubtype = toMediaSubtype(rawDetailsObj["k" + "ind"])
-        }
-        if (!cleanSubtype && typeof rawDetailsObj.subtype === "string") {
-            cleanSubtype = toMediaSubtype(rawDetailsObj.subtype)
-        }
-        delete rawDetailsObj["k" + "ind"]
-        delete rawDetailsObj.subtype
-        if (!cleanOriginalTitle && typeof rawDetailsObj.originalTitle === "string" && rawDetailsObj.originalTitle.trim()) {
-            cleanOriginalTitle = rawDetailsObj.originalTitle.trim()
-        }
-        delete rawDetailsObj.originalTitle
-        if (rawDetailsObj.firstReleaseDate && !cleanReleaseDate) {
-            cleanReleaseDate = new Date(String(rawDetailsObj.firstReleaseDate))
-        }
-        if (rawDetailsObj.firstAirDate && !cleanReleaseDate) {
-            cleanReleaseDate = new Date(String(rawDetailsObj.firstAirDate))
-        }
-        if (rawDetailsObj.airDate && !cleanReleaseDate) {
-            cleanReleaseDate = new Date(String(rawDetailsObj.airDate))
-        }
-        delete rawDetailsObj.firstReleaseDate
-        delete rawDetailsObj.firstAirDate
-        delete rawDetailsObj.airDate
+        const rawDetailsObj = details as Record<string, unknown>
         genresToSet = Array.isArray(rawDetailsObj.categories)
             ? (rawDetailsObj.categories as string[])
             : (typeof rawDetailsObj.categories === "string" ? rawDetailsObj.categories.split(", ") : [])
-        delete rawDetailsObj.categories
-
-        const validated = validateDetails(rawDetailsObj, {
-            subtype: cleanSubtype,
-            mediaTypeName: type.name,
-            hasProvider: Boolean(provider),
-        })
-        detailsUpdate = (validated ?? {}) as Prisma.InputJsonValue
+        detailsUpdate = (normalized.validatedDetails ?? {}) as Prisma.InputJsonValue
     }
 
     const existing = await prisma.media.findUnique({

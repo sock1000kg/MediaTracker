@@ -1,4 +1,3 @@
-import { ISearchService } from "@/services/search/searchServiceInterface.js"
 import { SearchResult, searchResultsSchema } from "@/schemas/search/searchSchemas.js"
 import { BookSearchFilters, OpenLibraryBook, openLibraryResponseSchema } from "@/schemas/search/bookSchemas.js"
 import { validateSchema } from "@/utilities.js"
@@ -55,7 +54,7 @@ function matchedEdition(item: OpenLibraryBook): { title?: string; language?: str
     return title || language ? { ...(title ? { title } : {}), ...(language ? { language } : {}) } : null
 }
 
-export class OpenLibraryService implements ISearchService {
+export class OpenLibraryService {
     // Open Library uses 'limit' for page size
     limit = 20
 

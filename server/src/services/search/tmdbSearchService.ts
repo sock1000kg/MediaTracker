@@ -12,6 +12,7 @@ import { findMediaByProviderId, attachExternalIdsToMedia } from "@/repositories/
 import { unexpectedShape } from "./providerErrors.js"
 import { providerFetch } from "@/providers/providerFetch.js"
 import { getUserApiKey as getRegistryUserApiKey } from "@/providers/auth.js"
+import { Prisma } from "@/db.js"
 
 const BASE_URL = "https://api.themoviedb.org/3"
 const IMAGE_BASE = "https://image.tmdb.org/t/p/w342"
@@ -170,6 +171,12 @@ export function parseTmdbDetails(raw: unknown): MovieDetails {
 }
 
 
+export interface TmdbMovieMatchResult {
+    match: SearchResult | null
+    ambiguous: boolean
+    candidateCount: number
+}
+
 export class TmdbSearchService {
     async getUserApiKey(userId: string): Promise<string> {
         return getRegistryUserApiKey("tmdb", userId)
@@ -213,11 +220,11 @@ export class TmdbSearchService {
         return this.fetchJson(url, apiKey)
     }
 
-    async findMovie(
+    async findMovieWithMeta(
         title: string,
         year: number | null | undefined,
         options?: { apiKey?: string; userId?: string }
-    ): Promise<SearchResult | null> {
+    ): Promise<TmdbMovieMatchResult> {
         const key = await this.resolveKey(options)
 
         const url = buildTmdbSearchUrl({ q: title, year: year ?? undefined, anyReleaseYear: true })
@@ -225,52 +232,54 @@ export class TmdbSearchService {
         try {
             raw = await this.fetchJson(url, key)
         } catch {
-            return null
+            return { match: null, ambiguous: false, candidateCount: 0 }
         }
 
         const parsed = tmdbSearchResponseSchema.safeParse(raw)
-        if (!parsed.success) return null
+        if (!parsed.success) return { match: null, ambiguous: false, candidateCount: 0 }
 
         const targetTitle = normalizeTitle(title)
         const items = parsed.data.results
 
-        // 1. the first result whose normalised title (or original title) equals the name and release year equals year
+        const seen = new Set<number>()
+        const exactYear: TmdbMovieItem[] = []
+        const nearYear: TmdbMovieItem[] = []
+        const noYear: TmdbMovieItem[] = []
+
         for (const item of items) {
-            if (!item.id) continue
+            if (!item.id || seen.has(item.id)) continue
             const rTitle = item.title ? normalizeTitle(item.title) : ""
             const rOrig = item.original_title ? normalizeTitle(item.original_title) : ""
-            const titleMatch = rTitle === targetTitle || rOrig === targetTitle
+            if (rTitle !== targetTitle && rOrig !== targetTitle) continue
+            seen.add(item.id)
+
             const rYear = item.release_date ? parseInt(item.release_date.slice(0, 4), 10) : null
-            if (titleMatch && year != null && rYear === year) {
-                return mapTmdbMovie(item)
+            if (year == null) {
+                noYear.push(item)
+            } else if (rYear === year) {
+                exactYear.push(item)
+            } else if (rYear != null && Math.abs(rYear - year) === 1) {
+                nearYear.push(item)
             }
         }
 
-        // 2. else the first result with the year +/- 1
-        for (const item of items) {
-            if (!item.id) continue
-            const rTitle = item.title ? normalizeTitle(item.title) : ""
-            const rOrig = item.original_title ? normalizeTitle(item.original_title) : ""
-            const titleMatch = rTitle === targetTitle || rOrig === targetTitle
-            const rYear = item.release_date ? parseInt(item.release_date.slice(0, 4), 10) : null
-            if (titleMatch && year != null && rYear != null && Math.abs(rYear - year) === 1) {
-                return mapTmdbMovie(item)
-            }
-        }
+        const chosen = year != null ? (exactYear[0] ?? nearYear[0]) : noYear[0]
+        const candidateCount = year != null ? exactYear.length + nearYear.length : noYear.length
+        const ambiguous = chosen != null && candidateCount >= 2
 
-        // 3. Fallback if year was not provided in export
-        if (year == null) {
-            for (const item of items) {
-                if (!item.id) continue
-                const rTitle = item.title ? normalizeTitle(item.title) : ""
-                const rOrig = item.original_title ? normalizeTitle(item.original_title) : ""
-                if (rTitle === targetTitle || rOrig === targetTitle) {
-                    return mapTmdbMovie(item)
-                }
-            }
+        return {
+            match: chosen ? mapTmdbMovie(chosen) : null,
+            ambiguous,
+            candidateCount,
         }
+    }
 
-        return null
+    async findMovie(
+        title: string,
+        year: number | null | undefined,
+        options?: { apiKey?: string; userId?: string }
+    ): Promise<SearchResult | null> {
+        return (await this.findMovieWithMeta(title, year, options)).match
     }
 
     async getMovie(id: number, options?: { apiKey?: string; userId?: string }): Promise<SearchResult> {
@@ -595,13 +604,72 @@ export const tmdbSearchService = new TmdbSearchService()
 
 export type TmdbEnrichment = {
     existingId: string | null // set when the row already exists and must be updated after the transaction
+    mediaType: "movie" | "tv"
     creator: string | null
     creators: { name: string; role: string }[]
     genres: string[] | null
-    patch: { durationSec: number | null }
+    patch: Record<string, Prisma.InputJsonValue | null>
 }
 
-// Log-time enrichment (durationSec: undefined = never tried, null = tried and TMDB has none).
+type TmdbEnrichmentPayload = {
+    mediaType: "movie" | "tv"
+    creator: string | null
+    creators: { name: string; role: string }[]
+    genres: string[] | null
+    imdbId?: string | null
+    patch: Record<string, Prisma.InputJsonValue | null>
+}
+
+function asDetailsRecord(details: unknown): Record<string, unknown> | null {
+    return details && typeof details === "object" && !Array.isArray(details)
+        ? details as Record<string, unknown>
+        : null
+}
+
+async function fetchTmdbEnrichmentPayload(
+    userId: string,
+    mediaData: { sourceId: string | null; details?: unknown },
+    existingDetails: Record<string, unknown> | null,
+    hasExisting: boolean
+): Promise<TmdbEnrichmentPayload | null> {
+    const movieId = Number(/^movie-(\d+)$/.exec(mediaData.sourceId ?? "")?.[1])
+    if (Number.isInteger(movieId)) {
+        if (hasExisting && existingDetails?.durationSec !== undefined) return null
+        const details = await tmdbSearchService.fetchMovieDetails(userId, movieId)
+        return {
+            mediaType: "movie",
+            creator: details.directors.length ? details.directors.join(", ") : null,
+            creators: details.directors.map(name => ({ name, role: "director" })),
+            genres: details.genres && details.genres.length > 0 ? details.genres : null,
+            imdbId: details.imdbId,
+            patch: { durationSec: typeof details.runtime === "number" && details.runtime > 0 ? details.runtime * 60 : null },
+        }
+    }
+
+    const tvId = Number(/^tv:(\d+)$/.exec(mediaData.sourceId ?? "")?.[1])
+    if (!Number.isInteger(tvId)) return null
+
+    if (hasExisting && existingDetails?.seasonCount !== undefined) return null
+    if (!hasExisting && asDetailsRecord(mediaData.details)?.seasonCount !== undefined) return null
+
+    const { show } = await tmdbSearchService.fetchTvSeasons(userId, tvId)
+    const showDetails = asDetailsRecord(show.details) ?? {}
+    const patch: Record<string, Prisma.InputJsonValue | null> = {
+        seasonCount: typeof showDetails.seasonCount === "number" ? showDetails.seasonCount : null,
+    }
+    for (const key of ["networks", "airingStatus", "language", "country"] as const) {
+        if (showDetails[key] !== undefined) patch[key] = showDetails[key] as Prisma.InputJsonValue
+    }
+    return {
+        mediaType: "tv",
+        creator: show.creator ?? null,
+        creators: show.creators ?? [],
+        genres: show.genres && show.genres.length > 0 ? show.genres : null,
+        patch,
+    }
+}
+
+// Log-time enrichment (durationSec/seasonCount: undefined = never tried, null = tried and TMDB has none).
 // For a new media, mutates mediaData; for an existing un-enriched row, returns what to merge afterwards.
 // Never throws: failures (incl. missing/invalid key) are warned about and the log still succeeds.
 export async function enrichTmdbOnLog(
@@ -610,50 +678,36 @@ export async function enrichTmdbOnLog(
 ): Promise<TmdbEnrichment | null> {
     try {
         const existing = await findMediaByProviderId(mediaData.source, mediaData.sourceId, prisma)
-        const existingDetails = existing?.details && typeof existing.details === "object" && !Array.isArray(existing.details)
-            ? existing.details as Record<string, unknown>
-            : null
-        if (existing && existingDetails && existingDetails.durationSec !== undefined) return null
-
-        const tmdbId = Number(/^movie-(\d+)$/.exec(mediaData.sourceId ?? "")?.[1])
-        if (!Number.isInteger(tmdbId)) return null
-
-        const details = await tmdbSearchService.fetchMovieDetails(userId, tmdbId)
-        const directors = details.directors.length ? details.directors.join(", ") : null
-        const directorsStructured = details.directors.map(name => ({ name, role: "director" }))
-        const durationSec = typeof details.runtime === "number" && details.runtime > 0 ? details.runtime * 60 : null
-        const patch = {
-            durationSec,
-        }
+        const payload = await fetchTmdbEnrichmentPayload(userId, mediaData, asDetailsRecord(existing?.details), Boolean(existing))
+        if (!payload) return null
 
         if (existing) {
-            if (details.imdbId) {
-                await attachExternalIdsToMedia(existing.id, [{ provider: "imdb", externalId: details.imdbId }], prisma)
+            if (payload.imdbId) {
+                await attachExternalIdsToMedia(existing.id, [{ provider: "imdb", externalId: payload.imdbId }], prisma)
             }
             return {
                 existingId: existing.id,
-                creator: existing.creator ? null : directors,
-                creators: directorsStructured,
-                genres: details.genres && details.genres.length > 0 ? details.genres : null,
-                patch,
+                mediaType: payload.mediaType,
+                creator: existing.creator ? null : payload.creator,
+                creators: payload.creators,
+                genres: payload.genres,
+                patch: payload.patch,
             }
         }
-        mediaData.creator = mediaData.creator ?? directors
-        if (directorsStructured.length > 0) {
-            ;(mediaData as Record<string, unknown>).creators = directorsStructured
+
+        const mutable = mediaData as Record<string, unknown>
+        mediaData.creator = mediaData.creator ?? payload.creator
+        if (payload.creators.length > 0) mutable.creators = payload.creators
+        if (payload.genres) mutable.genres = payload.genres
+        if (payload.imdbId) {
+            const extIds = ((mutable.externalIds ?? []) as Array<{ provider: string, id: string }>).slice()
+            extIds.push({ provider: "imdb", id: payload.imdbId })
+            mutable.externalIds = extIds
         }
-        if (details.genres && details.genres.length > 0) {
-            ;(mediaData as Record<string, unknown>).genres = details.genres
-        }
-        if (details.imdbId) {
-            const extIds = (((mediaData as Record<string, unknown>).externalIds ?? []) as Array<{ provider: string, id: string }>).slice()
-            extIds.push({ provider: "imdb", id: details.imdbId })
-            ;(mediaData as Record<string, unknown>).externalIds = extIds
-        }
-        mediaData.details = { ...(mediaData.details as object ?? {}), ...patch }
+        mediaData.details = { ...(mediaData.details as object ?? {}), ...payload.patch }
         return null
     } catch (error: unknown) {
-        console.warn("Failed to enrich TMDB movie, logging without details:", error)
+        console.warn("Failed to enrich TMDB item, logging without details:", error)
         return null
     }
 }
