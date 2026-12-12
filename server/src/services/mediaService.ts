@@ -1,18 +1,14 @@
-import { createImportedMedia } from "@/api/domain/media.js"
+import { createImportedMedia, withCatalogEnrichment } from "@/api/domain/media.js"
 import { handlePrismaError } from "@/middleWare/errorHandlerMiddleware.js"
 import prisma from "@/prismaClient.js"
 import {
     findMediaById,
-    createMedia,
+    createMediaRecord,
     updateMediaForUser,
     deleteMedia,
     getAllMediasUserCreated,
-    mergeMediaDetails,
-    setMediaCreatorIfNull,
-    setMediaDescriptionIfNull,
     findMediaChildren,
-} from "@/repositories/mediaRepository.js" 
-import { setMediaGenres, setMediaCreators } from "@/services/genreService.js" 
+} from "@/repositories/mediaRepository.js"
 
 import { findMediaTypeForUserOrGlobal } from "@/repositories/mediaTypeRepository.js" 
 
@@ -25,9 +21,6 @@ import { rejectEntryKeys, rejectLogTitle } from "@/schemas/logSchemas.js"
 import { createMediaAndLogSchema } from "@/schemas/search/searchSchemas.js"
 import { AppError } from "@/api/domain/error.js"
 
-import { enrichMusicOnLog } from "@/services/search/musicBrainzSearchService.js"
-import { enrichTmdbOnLog } from "@/services/search/tmdbSearchService.js"
-import { enrichRawgOnLog } from "@/services/search/rawgSearchService.js"
 import { validateSchema } from "@/utilities.js" 
 import { DbClient } from "@/db.js"
 
@@ -64,26 +57,23 @@ export class MediaService {
         }
     
         try{
-            return await createMedia(
-                title,
-                type,
-                creator,
-                year,
-                null,
-                null,
-                description,
-                details,
-                imageUrl,
-                userId,
-                prisma,
-                null,
-                null,
-                undefined,
-                undefined,
-                undefined,
-                subtype,
-                releaseDate
-            ) 
+            return await createMediaRecord(
+                {
+                    title,
+                    type,
+                    creator,
+                    year,
+                    provider: null,
+                    providerId: null,
+                    description,
+                    details,
+                    imageUrl,
+                    userId,
+                    subtype,
+                    releaseDate,
+                },
+                prisma
+            )
         } catch(error: unknown) {
             handlePrismaError(error, { 
                 uniqueMessage: "Media already exists"
@@ -198,54 +188,27 @@ export class MediaService {
             notes: sent.has("notes") ? parsedLog.notes : undefined,
             tags: parsedLog.tags,
         }
-        const { parentMediaId } = await enrichMusicOnLog(mediaData, parent ?? null)
-
-        // TMDB search results carry no director/runtime: fetch them once, when first logged
-        const tmdbEnrichment = mediaData.source === "tmdb" ? await enrichTmdbOnLog(userId, mediaData) : null
-
-        // RAWG search results carry no developers/description/publishers: fetch them once, when first logged
-        const rawgEnrichment = mediaData.source === "rawg" ? await enrichRawgOnLog(userId, mediaData) : null
-
         try {
-            const result = await prisma.$transaction(async (tx: DbClient) => 
-                createImportedMedia(
-                    {
-                        userId,
-                        mediaTypeName: mediaData.mediaType,
-                        mediaData,
-                        logData,
-                        entry,
-                        parent: parent ?? null,
-                        parentMediaId,
-                    },
-                    tx
-                )
+            return await withCatalogEnrichment(
+                userId,
+                mediaData,
+                parent ?? null,
+                (parentMediaId) =>
+                    prisma.$transaction(async (tx: DbClient) =>
+                        createImportedMedia(
+                            {
+                                userId,
+                                mediaTypeName: mediaData.mediaType,
+                                mediaData,
+                                logData,
+                                entry,
+                                parent: parent ?? null,
+                                parentMediaId,
+                            },
+                            tx
+                        )
+                    )
             )
-
-            if (tmdbEnrichment) {
-                try {
-                    await mergeMediaDetails(tmdbEnrichment.existingId!, tmdbEnrichment.patch, prisma)
-                    if (tmdbEnrichment.creator) await setMediaCreatorIfNull(tmdbEnrichment.existingId!, tmdbEnrichment.creator, prisma)
-                    if (tmdbEnrichment.genres) await setMediaGenres(tmdbEnrichment.existingId!, tmdbEnrichment.genres, "movie", prisma)
-                    if (tmdbEnrichment.creators) await setMediaCreators(tmdbEnrichment.existingId!, tmdbEnrichment.creators, "movie", tmdbEnrichment.creator, prisma)
-                } catch (error: unknown) {
-                    console.warn("Failed to store TMDB details:", error)
-                }
-            }
-
-            if (rawgEnrichment) {
-                try {
-                    await mergeMediaDetails(rawgEnrichment.existingId!, rawgEnrichment.patch, prisma)
-                    if (rawgEnrichment.creator) await setMediaCreatorIfNull(rawgEnrichment.existingId!, rawgEnrichment.creator, prisma)
-                    if (rawgEnrichment.description) await setMediaDescriptionIfNull(rawgEnrichment.existingId!, rawgEnrichment.description, prisma)
-                    if (rawgEnrichment.genres) await setMediaGenres(rawgEnrichment.existingId!, rawgEnrichment.genres, "game", prisma)
-                    if (rawgEnrichment.creators) await setMediaCreators(rawgEnrichment.existingId!, rawgEnrichment.creators, "game", rawgEnrichment.creator, prisma)
-                } catch (error: unknown) {
-                    console.warn("Failed to store RAWG details:", error)
-                }
-            }
-
-            return result
         } catch(error: unknown) {
             handlePrismaError(error, {
                 notFoundMessage: "Media or log not found",

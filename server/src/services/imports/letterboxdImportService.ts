@@ -188,10 +188,12 @@ export async function loadCollectionState(collectionId: string, client = prisma)
     }
 }
 
+export type LetterboxdResolvedMatch = SearchResult & { ambiguous?: boolean }
+
 export type LetterboxdResolver = (
     films: { name: string; year: number | null }[],
     userId: string
-) => Promise<Map<string, SearchResult | null>>
+) => Promise<Map<string, LetterboxdResolvedMatch | null>>
 
 export interface LetterboxdImportOptions {
     resolver?: LetterboxdResolver
@@ -567,14 +569,14 @@ export function mergeLetterboxdFiles(files: LetterboxdExportFiles): LetterboxdMe
 export async function resolveLetterboxdFilmsWithKey(
     films: { name: string; year: number | null }[],
     apiKey: string
-): Promise<Map<string, SearchResult | null>> {
-    const result = new Map<string, SearchResult | null>()
+): Promise<Map<string, LetterboxdResolvedMatch | null>> {
+    const result = new Map<string, LetterboxdResolvedMatch | null>()
     if (films.length === 0) return result
 
     const lookups = films.map(async (f) => {
         const key = letterboxdFilmKey(f.name, f.year)
-        const match = await tmdbSearchService.findMovie(f.name, f.year, { apiKey })
-        result.set(key, match)
+        const { match, ambiguous } = await tmdbSearchService.findMovieWithMeta(f.name, f.year, { apiKey })
+        result.set(key, match ? (ambiguous ? { ...match, ambiguous: true } : match) : null)
     })
 
     await Promise.all(lookups)
@@ -587,7 +589,7 @@ export const defaultLetterboxdResolver: LetterboxdResolver = async (films, userI
         apiKey = await tmdbSearchService.getUserApiKey(userId)
     } catch {
         // Missing key is not an error: return null for all
-        const result = new Map<string, SearchResult | null>()
+        const result = new Map<string, LetterboxdResolvedMatch | null>()
         for (const f of films) {
             result.set(letterboxdFilmKey(f.name, f.year), null)
         }
@@ -723,7 +725,9 @@ export class LetterboxdImportService {
 
         // Build batch row items
         let unmatchedCount = 0
+        let ambiguousCount = 0
         const unmatchedExamples: string[] = []
+        const ambiguousExamples: string[] = []
         const validItems: BatchRowItem[] = []
 
         for (let i = 0; i < mergedFilms.length; i++) {
@@ -760,6 +764,10 @@ export class LetterboxdImportService {
                 const res = resolvedMap.get(key)
 
                 if (res) {
+                    if (res.ambiguous) {
+                        ambiguousCount++
+                        ambiguousExamples.push(f.year ? `${f.name} (${f.year})` : f.name)
+                    }
                     const existingTmdb = catalogueByTmdb.get(`tmdb:${res.sourceId}`)
 
                     if (existingTmdb) {
@@ -838,31 +846,13 @@ export class LetterboxdImportService {
             unmatched: unmatchedCount,
         }
 
+        const resolvedByRow = new Map<number, { mediaId: string; logId: string }>()
         const results = await executeBatchImport({
             userId,
             systemUserId: systemUser.id,
             mediaTypeId: movieType.id,
             items: validItems,
-            findExistingMediaMatch: (item, bySourceKey) => {
-                if (item.externalIds) {
-                    for (const ext of item.externalIds) {
-                        const m = bySourceKey.get(`${ext.provider.toLowerCase()}:${ext.id}`)
-                        if (m) return m
-                    }
-                }
-                const prov = item.mediaData.provider ?? item.mediaData.source
-                const provId = item.mediaData.providerId ?? item.mediaData.sourceId
-                if (prov && provId) {
-                    const m = bySourceKey.get(`${prov.toLowerCase()}:${provId}`)
-                    if (m) return m
-                }
-                if (!provId && prov && item.mediaData.title) {
-                    const key = `null-source:${prov.toLowerCase()}:${item.mediaData.title.toLowerCase()}:${item.mediaData.year ?? ""}`
-                    const m = bySourceKey.get(key)
-                    if (m) return m
-                }
-                return null
-            },
+            resolvedRows: resolvedByRow,
             computeGapFill: (_media, log, item, existingTags) => {
                 let filled = false
                 const logUpdates: {
@@ -907,96 +897,26 @@ export class LetterboxdImportService {
             ]
         }
 
-        // Build log mapping by letterboxdFilmKey
-        const allUserLogs = await prisma.userLogs.findMany({
-            where: {
-                userId,
-                media: {
-                    mediaTypeId: movieType.id,
-                },
-            },
-            select: {
-                id: true,
-                mediaId: true,
-                status: true,
-                media: {
-                    select: {
-                        id: true,
-                        title: true,
-                        year: true,
-                        provider: true,
-                        providerId: true,
-                        externalIds: {
-                            select: {
-                                provider: true,
-                                externalId: true,
-                            },
-                        },
-                    },
-                },
-            },
-        })
-
-        const logByExtId = new Map<string, { id: string; mediaId: string; status: string | null }>()
-        const logBySourceId = new Map<string, { id: string; mediaId: string; status: string | null }>()
-        const logByNullSource = new Map<string, { id: string; mediaId: string; status: string | null }>()
-        const logByTitleYear = new Map<string, { id: string; mediaId: string; status: string | null }>()
-
-        for (const ul of allUserLogs) {
-            const m = ul.media
-            if (m.externalIds) {
-                for (const ext of m.externalIds) {
-                    logByExtId.set(`${ext.provider.toLowerCase()}:${ext.externalId}`, ul)
-                }
-            }
-            if (m.provider && m.providerId) {
-                logBySourceId.set(`${m.provider.toLowerCase()}:${m.providerId}`, ul)
-            }
-            if (m.provider && !m.providerId && m.title) {
-                const k = `null-source:${m.provider.toLowerCase()}:${m.title.toLowerCase()}:${m.year ?? ""}`
-                logByNullSource.set(k, ul)
-            }
-            if (m.title) {
-                logByTitleYear.set(letterboxdFilmKey(m.title, m.year), ul)
-            }
+        results.ambiguous = ambiguousCount
+        if (ambiguousCount > 0) {
+            const examples = ambiguousExamples.slice(0, 20)
+            const moreSuffix = ambiguousExamples.length > 20 ? ` (+${ambiguousExamples.length - 20} more)` : ""
+            const ambiguousNotes = [
+                `${ambiguousCount} ${ambiguousCount === 1 ? "film" : "films"} had multiple TMDB matches — verify them and use "Change match…" in the log dialog if needed.`,
+                `Ambiguous: ${examples.join(", ")}${moreSuffix}`,
+            ]
+            results.notes = results.notes ? [...results.notes, ...ambiguousNotes] : ambiguousNotes
         }
 
-        const logByFilmKey = new Map<string, { id: string; mediaId: string; status: string | null }>()
-
+        // Build log mapping by letterboxdFilmKey from resolved batch rows
+        const logByFilmKey = new Map<string, { id: string; mediaId: string }>()
         for (let i = 0; i < mergedFilms.length; i++) {
-            const f = mergedFilms[i]
-            const item = validItems[i]
-            const key = letterboxdFilmKey(f.name, f.year)
-
-            let matchedLog: { id: string; mediaId: string; status: string | null } | null = null
-
-            if (item.externalIds) {
-                for (const ext of item.externalIds) {
-                    const l = logByExtId.get(`${ext.provider.toLowerCase()}:${ext.id}`)
-                    if (l) {
-                        matchedLog = l
-                        break
-                    }
-                }
-            }
-            const prov = item.mediaData.provider ?? item.mediaData.source
-            const provId = item.mediaData.providerId ?? item.mediaData.sourceId
-            if (!matchedLog && prov && provId) {
-                matchedLog = logBySourceId.get(`${prov.toLowerCase()}:${provId}`) ?? null
-            }
-            if (!matchedLog && !provId && prov && item.mediaData.title) {
-                const nullKey = `null-source:${prov.toLowerCase()}:${item.mediaData.title.toLowerCase()}:${item.mediaData.year ?? ""}`
-                matchedLog = logByNullSource.get(nullKey) ?? null
-            }
-            if (!matchedLog && item.mediaData.title) {
-                matchedLog = logByTitleYear.get(letterboxdFilmKey(item.mediaData.title, item.mediaData.year)) ?? null
-            }
-            if (!matchedLog) {
-                matchedLog = logByTitleYear.get(key) ?? null
-            }
-
-            if (matchedLog) {
-                logByFilmKey.set(key, matchedLog)
+            const resolved = resolvedByRow.get(validItems[i].rowNum)
+            if (resolved) {
+                logByFilmKey.set(letterboxdFilmKey(mergedFilms[i].name, mergedFilms[i].year), {
+                    id: resolved.logId,
+                    mediaId: resolved.mediaId,
+                })
             }
         }
 
@@ -1164,7 +1084,7 @@ export class LetterboxdImportService {
         for (const f of onlyInListsFilms) {
             const filmKey = letterboxdFilmKey(f.name, f.year)
             const userLog = logByFilmKey.get(filmKey)
-            if (userLog && userLog.status === "wishlist" && !existingLogMediaIds.has(userLog.mediaId)) {
+            if (userLog && f.status === "wishlist" && !existingLogMediaIds.has(userLog.mediaId)) {
                 wishlistAddedCount++
             }
         }

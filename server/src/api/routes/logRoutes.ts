@@ -7,6 +7,7 @@ import {
   createLogEntry,
   updateLogEntry,
   deleteLogEntry,
+  reassignLogMedia,
 } from "@/api/controllers/logControllers.js"
 
 const router = express.Router()
@@ -22,6 +23,9 @@ router.put("/:id", updateExistingLog)
 
 // Delete log
 router.delete("/:id", deleteExistingLog)
+
+// Reassign a log to another media item (e.g. fixing a mismatched import)
+router.post("/:id/reassign", reassignLogMedia)
 
 // Entries of a log (one dated read, watch, listen or play)
 router.post("/:id/entries", createLogEntry)

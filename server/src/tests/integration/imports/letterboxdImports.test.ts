@@ -13,6 +13,7 @@ import {
     letterboxdImportService,
     LetterboxdImportService,
     type LetterboxdResolver,
+    type LetterboxdResolvedMatch,
     letterboxdFilmKey,
 } from "@/services/imports/letterboxdImportService.js"
 import { SearchResult } from "@/schemas/search/searchSchemas.js"
@@ -714,6 +715,12 @@ describe("Media Import Routes (Letterboxd)", () => {
     })
 
     it("aggregates note when list films cannot be resolved to logs", async () => {
+        const watchedRows = [
+            "Date,Name,Year,Letterboxd URI",
+            "2024-01-01,Inception,2010,https://boxd.it/1sXg",
+            ...Array.from({ length: 199 }, (_, i) => `2024-01-01,Unmatched Film ${i + 1},2020,https://boxd.it/fill-${i + 1}`),
+        ].join("\n")
+
         const topSciFiCsv = [
             "Date,Name,Tags,URL,Description",
             "2024-05-01,Top Sci-Fi,,https://boxd.it/list1,Top Sci-Fi movies",
@@ -724,6 +731,7 @@ describe("Media Import Routes (Letterboxd)", () => {
         ].join("\n")
 
         const zipBytes = zipSync({
+            "watched.csv": strToU8(watchedRows),
             "lists/top-sci-fi.csv": strToU8(topSciFiCsv),
         })
 
@@ -736,14 +744,15 @@ describe("Media Import Routes (Letterboxd)", () => {
             )
         })
 
-        const realFindMany = appPrisma.userLogs.findMany.bind(appPrisma)
-        const spyFindMany = jest.spyOn(appPrisma.userLogs, "findMany").mockImplementation((async (args) => {
-            const res = await realFindMany(args)
-            if (args?.select?.media?.select?.externalIds) {
-                return (res as Array<{ media?: { title?: string } }>).filter((ul) => ul.media?.title !== "Interstellar")
+        const realTx = appPrisma.$transaction.bind(appPrisma)
+        let txCall = 0
+        const spyTx = jest.spyOn(appPrisma, "$transaction").mockImplementation((async (...args: unknown[]) => {
+            txCall++
+            if (txCall === 2) {
+                throw new Error("Simulated chunk 2 failure")
             }
-            return res
-        }) as unknown as typeof realFindMany)
+            return (realTx as (...a: unknown[]) => Promise<unknown>)(...args)
+        }) as unknown as typeof realTx)
 
         try {
             const res = await importAndWait(token, Buffer.from(zipBytes))
@@ -758,7 +767,7 @@ describe("Media Import Routes (Letterboxd)", () => {
             expect(coll!.items).toHaveLength(1)
             expect(coll!.items[0].log.media.title).toBe("Inception")
         } finally {
-            spyFindMany.mockRestore()
+            spyTx.mockRestore()
         }
     })
 
@@ -821,5 +830,44 @@ describe("Media Import Routes (Letterboxd)", () => {
         // and a second re-import after the upgrade changes nothing
         const settled = await importAndWait(token, Buffer.from(zipBytes))
         expect(settled.job.result).toMatchObject({ imported: 0, updated: 0, skipped: 1, entriesAdded: 0 })
+    })
+
+    it("reports ambiguous TMDB matches in the import summary", async () => {
+        const zipBytes = zipSync({
+            "watched.csv": strToU8("Date,Name,Year,Letterboxd URI\n2024-02-14,Ambiguous Film,2024,https://boxd.it/amb\n"),
+        })
+
+        const ambiguousResolver: LetterboxdResolver = async (films) => {
+            const map = new Map<string, LetterboxdResolvedMatch | null>()
+            for (const f of films) {
+                map.set(letterboxdFilmKey(f.name, f.year), {
+                    mediaType: "movie",
+                    title: "Ambiguous Film",
+                    creator: null,
+                    year: "2024",
+                    description: null,
+                    source: "tmdb",
+                    sourceId: "movie-ambiguous",
+                    imageUrl: null,
+                    details: null,
+                    ambiguous: true,
+                })
+            }
+            return map
+        }
+
+        jest.spyOn(letterboxdImportService, "importFromLetterboxd").mockImplementation(async (u, files, opts) => {
+            return LetterboxdImportService.prototype.importFromLetterboxd.call(
+                letterboxdImportService, u, files, { ...opts, resolver: ambiguousResolver }
+            )
+        })
+
+        const { job } = await importAndWait(token, Buffer.from(zipBytes))
+        expect(job.result.ambiguous).toBe(1)
+        expect(job.result.notes).toEqual(expect.arrayContaining([
+            expect.stringContaining("1 film had multiple TMDB matches"),
+            expect.stringContaining("Ambiguous Film (2024)"),
+        ]))
+        expect(job.result.notes.join(" ")).toContain('"Change match…"')
     })
 })

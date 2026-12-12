@@ -38,18 +38,16 @@ import { ViewControls } from "@/components/media-view/ViewControls"
 import { useStoredView } from "@/hooks/useStoredView"
 import { LogRow } from "@/components/logs/LogRow"
 import { LogTile } from "@/components/logs/LogTile"
-import { LogJournalDialog, type JournalSave } from "@/components/logs/LogJournalDialog"
+import { LogJournalDialog } from "@/components/logs/LogJournalDialog"
 import { ConfirmDeleteDialog } from "@/components/dialogs/ConfirmDeleteDialog"
-import { editLog, deleteLog, deleteWarningLog } from "@/api/logs"
-import { mediaChildrenBaseKey } from "@/queryOptions/fetchMediaChildrenQueryOptions"
+import { deleteWarningLog } from "@/api/logs"
+import { useDeleteLogMutation, useEditLogMutation, useLiveLog } from "@/hooks/useLogMutations"
 import type {
   CollectionItem,
   CreateCollectionInput,
   DialogName,
   Log,
 } from "@/types/mainTypes"
-import { fetchTagsQueryOptions } from "@/queryOptions/fetchTagsQueryOptions"
-import { lettersBaseKey } from "@/queryOptions/letterQueryOptions"
 import { fetchLogsQueryOptions } from "@/queryOptions/fetchLogsQueryOptions"
 import { fetchCollectionsQueryOptions, fetchCollectionQueryOptions } from "@/queryOptions/collectionQueryOptions"
 
@@ -173,29 +171,17 @@ export default function CollectionsSection() {
     },
   })
 
-  const editLogMutation = useMutation({
-    mutationFn: ({ log, save }: { log: Log; save: JournalSave }) => editLog({ id: log.id, ...save.log }, save.entries),
+  const editLogMutation = useEditLogMutation({ onSuccess: () => setOpenLogDialog(null) })
+
+  const deleteLogMutation = useDeleteLogMutation({
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: fetchCollectionQueryOptions(selectedId).queryKey })
-      queryClient.invalidateQueries({ queryKey: fetchCollectionsQueryOptions().queryKey })
-      queryClient.invalidateQueries({ queryKey: fetchLogsQueryOptions().queryKey })
-      queryClient.invalidateQueries({ queryKey: mediaChildrenBaseKey })
-      queryClient.invalidateQueries({ queryKey: fetchTagsQueryOptions().queryKey })
       setOpenLogDialog(null)
+      setTargetLog(null)
     },
   })
 
-  const deleteLogMutation = useMutation({
-    mutationFn: deleteLog,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: fetchCollectionQueryOptions(selectedId).queryKey })
-      queryClient.invalidateQueries({ queryKey: fetchCollectionsQueryOptions().queryKey })
-      queryClient.invalidateQueries({ queryKey: fetchLogsQueryOptions().queryKey })
-      queryClient.invalidateQueries({ queryKey: lettersBaseKey })
-      queryClient.invalidateQueries({ queryKey: fetchTagsQueryOptions().queryKey })
-      setOpenLogDialog(null)
-    },
-  })
+  // Before any early return, so the Rules of Hooks hold in both views.
+  const liveTargetLog = useLiveLog(targetLog, activeCollection?.items.map((i) => i.log))
 
   const handleEditClick = (log: Log) => {
     setTargetLog(log)
@@ -310,7 +296,6 @@ export default function CollectionsSection() {
     const countLabel = `${items.length} ${items.length === 1 ? "item" : "items"}${
       activeCollection.ranked ? " · Ranked" : ""
     }`
-
     return (
       <PageShell
         back={
@@ -505,13 +490,13 @@ export default function CollectionsSection() {
           </AlertDialogContent>
         </AlertDialog>
 
-        {targetLog && (
+        {liveTargetLog && (
           <LogJournalDialog
             open={openLogDialog === "logForm"}
             onOpenChange={(isOpen) => setOpenLogDialog(isOpen ? "logForm" : null)}
-            media={targetLog.media}
-            log={targetLog}
-            onSave={(save) => editLogMutation.mutateAsync({ log: targetLog, save })}
+            media={liveTargetLog.media}
+            log={liveTargetLog}
+            onSave={(save) => editLogMutation.mutateAsync({ log: liveTargetLog, save })}
           />
         )}
 

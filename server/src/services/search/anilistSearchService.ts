@@ -3,7 +3,6 @@ import {
 } from "@/schemas/search/animeSchemas.js"
 import { searchResultsSchema, SearchResult } from "@/schemas/search/searchSchemas.js"
 import { validateSchema } from "@/utilities.js"
-import { ISearchService } from "./searchServiceInterface.js"
 import { AppError } from "@/api/domain/error.js"
 import { unexpectedShape } from "./providerErrors.js"
 import { anilistLimiter } from "./rateLimiter.js"
@@ -445,7 +444,7 @@ export function mapAniListMedia(mode: AniListMode, item: AniListMedia): SearchRe
 }
 
 
-export class AniListSearchService implements ISearchService {
+export class AniListSearchService {
     async getUserApiKey(): Promise<string | undefined> {
         return undefined
     }

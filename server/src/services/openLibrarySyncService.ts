@@ -2,11 +2,78 @@ import prisma from "@/prismaClient.js"
 import { DbClient } from "@/db.js"
 import { Prisma } from "@/generated/prisma/client.js"
 import { OpenLibraryBook } from "@/schemas/search/bookSchemas.js"
+import { SearchResult } from "@/schemas/search/searchSchemas.js"
 import { openLibraryService } from "@/services/search/openLibrarySearchService.js"
-import { setMediaGenres, setMediaCreators, isJunkGenre } from "./genreService.js"
-import { attachExternalIdsToMedia, findOtherMediaWithProviderId } from "@/repositories/mediaRepository.js"
+import { isJunkGenre } from "./genreService.js"
+import { findOtherMediaWithProviderId } from "@/repositories/mediaRepository.js"
 import { mergeMediaInto, inTransaction } from "@/services/mediaMergeService.js"
-import { validateDetails } from "@/schemas/detailsSchemas.js"
+import { applySearchResultToMedia, StoredMedia } from "./applySearchResult.js"
+
+export interface PromoteGoodreadsMedia extends StoredMedia {
+    providerId: string | null
+}
+
+export type PromoteGoodreadsOutcome =
+    | { outcome: "merged"; mergedInto: string }
+    | { outcome: "promoted" }
+    | { outcome: "merge_failed" }
+
+export async function promoteGoodreadsToOpenLibrary(
+    media: PromoteGoodreadsMedia,
+    doc: OpenLibraryBook,
+    opts: { db?: DbClient; now?: Date; onMergeError?: "throw" | "skip" } = {}
+): Promise<PromoteGoodreadsOutcome> {
+    const db = opts.db ?? prisma
+    const now = opts.now ?? new Date()
+
+    // Another edition of this book already holds the work: the two become one item
+    const otherId = await findOtherMediaWithProviderId("openlibrary", doc.key, media.id, db)
+    if (otherId) {
+        try {
+            await inTransaction(db, (tx) => mergeMediaInto(media.id, otherId, tx))
+            return { outcome: "merged", mergedInto: otherId }
+        } catch (error: unknown) {
+            if (opts.onMergeError === "skip") {
+                // Can't merge (e.g. the other row isn't system-owned): leave this row as it is
+                console.warn("Open Library sync could not merge an edition:", error)
+                return { outcome: "merge_failed" }
+            }
+            throw error
+        }
+    }
+
+    const result: SearchResult = {
+        mediaType: "book",
+        source: "openlibrary",
+        sourceId: doc.key,
+        title: media.title,
+        originalTitle: media.originalTitle ?? null,
+        description: media.description,
+        creator: media.creator,
+        year: doc.first_publish_year != null ? String(doc.first_publish_year) : (media.year != null ? String(media.year) : null),
+        imageUrl: doc.cover_i ? `https://covers.openlibrary.org/b/id/${doc.cover_i}-M.jpg` : media.imageUrl,
+        genres: (doc.subject ?? []).filter(s => !isJunkGenre(s, "book")).slice(0, 3),
+        creators: doc.author_name?.length ? doc.author_name.map(name => ({ name, role: "author" })) : undefined,
+        details: {
+            ...(doc.number_of_pages_median != null ? { pageCount: doc.number_of_pages_median } : {}),
+            ...(doc.publisher?.[0] != null ? { publisher: doc.publisher[0] } : {}),
+        },
+    }
+
+    await applySearchResultToMedia(media, result, {
+        mediaTypeName: "book",
+        keepDetails: ["pageCount", "publisher"],
+        data: { provider: "openlibrary", providerId: doc.key },
+        externalIds: [
+            ...(media.providerId ? [{ provider: "goodreads", externalId: media.providerId }] : []),
+            ...(doc.key ? [{ provider: "openlibrary", externalId: doc.key }] : []),
+        ],
+        now,
+        db,
+    })
+
+    return { outcome: "promoted" }
+}
 
 export interface OpenLibrarySyncResult {
     processed: number
@@ -53,13 +120,15 @@ export async function syncOpenLibraryBooks(
         const candidates = await db.$queryRaw<Array<{
             id: string
             title: string
+            originalTitle: string | null
+            description: string | null
             creator: string | null
             year: number | null
             imageUrl: string | null
             providerId: string | null
             details: unknown
         }>>(Prisma.sql`
-            SELECT id, title, creator, year, "imageUrl", "providerId", details
+            SELECT id, title, "originalTitle", description, creator, year, "imageUrl", "providerId", details
             FROM "Media"
             WHERE provider = 'goodreads'
               AND "syncCheckedAt" IS NULL
@@ -88,20 +157,10 @@ export async function syncOpenLibraryBooks(
             }
         }
 
-        const candidateDetailsMap = new Map<string, Record<string, unknown>>()
         const rowIsbnMap = new Map<string, string>()
         const isbnsToQuery: string[] = []
 
         for (const c of candidates) {
-            const rawDetails = c.details
-            let det: Record<string, unknown> = {}
-            if (rawDetails && typeof rawDetails === "object" && !Array.isArray(rawDetails)) {
-                det = rawDetails as Record<string, unknown>
-            } else if (typeof rawDetails === "string") {
-                try { det = JSON.parse(rawDetails) } catch { det = {} }
-            }
-            candidateDetailsMap.set(c.id, det)
-
             const isbn = extIdByMedia.get(c.id) ?? null
             if (isbn) {
                 rowIsbnMap.set(c.id, isbn)
@@ -141,7 +200,6 @@ export async function syncOpenLibraryBooks(
         for (const item of candidates) {
             if (failedMediaIds.has(item.id)) continue
 
-            const existingDetails = candidateDetailsMap.get(item.id) ?? {}
             const isbn = rowIsbnMap.get(item.id)
             let matchedDoc: OpenLibraryBook | null = isbn ? (docByIsbn.get(isbn) ?? null) : null
 
@@ -168,72 +226,17 @@ export async function syncOpenLibraryBooks(
 
             const now = new Date()
 
-            // Another edition of this book already holds the work: the two become one item
+            let promotedOrMerged = false
             if (matchedDoc) {
-                const otherId = await findOtherMediaWithProviderId("openlibrary", matchedDoc.key, item.id, db)
-                if (otherId) {
-                    try {
-                        await inTransaction(db, (tx) => mergeMediaInto(item.id, otherId, tx))
-                        totalUpdated++
-                        totalProcessed++
-                        continue
-                    } catch (error: unknown) {
-                        // Can't merge (e.g. the other row isn't system-owned): leave this row as it is
-                        console.warn("Open Library sync could not merge an edition:", error)
-                        matchedDoc = null
-                    }
+                const res = await promoteGoodreadsToOpenLibrary(item, matchedDoc, { db, now, onMergeError: "skip" })
+                if (res.outcome === "merged" || res.outcome === "promoted") {
+                    totalUpdated++
+                    promotedOrMerged = true
                 }
             }
 
-            if (matchedDoc) {
-                const coverUrl = matchedDoc.cover_i
-                    ? `https://covers.openlibrary.org/b/id/${matchedDoc.cover_i}-M.jpg`
-                    : item.imageUrl
-
-                const pageCount = matchedDoc.number_of_pages_median ?? (typeof existingDetails.pageCount === "number" ? existingDetails.pageCount : undefined)
-                const publisher = matchedDoc.publisher?.[0] ?? (typeof existingDetails.publisher === "string" ? existingDetails.publisher : undefined)
-                const year = matchedDoc.first_publish_year ?? item.year ?? null // we store what Open Library says
-
-                const updatedDetails = {
-                    ...(pageCount != null ? { pageCount } : {}),
-                    ...(publisher != null ? { publisher } : {}),
-                }
-                const validated = validateDetails(updatedDetails, { subtype: null, mediaTypeName: "book", hasProvider: true })
-
-                await db.media.update({
-                    where: { id: item.id },
-                    data: {
-                        imageUrl: coverUrl,
-                        year,
-                        details: (validated ?? Prisma.JsonNull) as Prisma.InputJsonValue,
-                        provider: "openlibrary",
-                        providerId: matchedDoc.key,
-                        syncedAt: now,
-                        syncCheckedAt: now,
-                    },
-                })
-
-                if (item.providerId) {
-                    await attachExternalIdsToMedia(item.id, [{ provider: "goodreads", externalId: item.providerId }], db)
-                }
-
-                const categories = (matchedDoc.subject ?? []).filter(s => !isJunkGenre(s, "book")).slice(0, 3)
-                if (categories.length > 0) {
-                    await setMediaGenres(item.id, categories, "book", db)
-                }
-
-                if (matchedDoc.author_name?.length) {
-                    const creators = matchedDoc.author_name.map(name => ({ name, role: "author" }))
-                    await setMediaCreators(item.id, creators, "book", item.creator, db)
-                }
-
-                if (matchedDoc.key) {
-                    await attachExternalIdsToMedia(item.id, [{ provider: "openlibrary", externalId: matchedDoc.key }], db)
-                }
-
-                totalUpdated++
-            } else {
-                // Open Library has no match: stamp syncCheckedAt so row isn't retried every start
+            if (!promotedOrMerged) {
+                // Open Library has no match (or merge failed): stamp syncCheckedAt so row isn't retried every start
                 await db.media.update({
                     where: { id: item.id },
                     data: { syncCheckedAt: now },

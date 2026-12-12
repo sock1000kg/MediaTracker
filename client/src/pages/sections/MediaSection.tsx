@@ -20,7 +20,7 @@ import { step } from "@/lib/logView"
 import { readStoredString, writeStoredString } from "@/lib/utils"
 
 import { createMedia, deleteMedia, deleteWarningMedia, editMedia } from "@/api/media"
-import { createLog, editLog } from "@/api/logs"
+import { useCreateLogMutation, useEditLogMutation, useLiveLog } from "@/hooks/useLogMutations"
 import { fetchLogsQueryOptions } from "@/queryOptions/fetchLogsQueryOptions"
 import { fetchMediasQueryOptions } from "@/queryOptions/fetchMediasQueryOptions"
 import { fetchMediaTypesQueryOptions } from "@/queryOptions/fetchMediaTypesQueryOptions"
@@ -29,11 +29,10 @@ import { unionCI } from "@/lib/filterValues"
 import { MediaForm } from "@/forms/MediaForm"
 import { ConfirmDeleteDialog } from "../../components/dialogs/ConfirmDeleteDialog"
 import EntityDialog from "../../components/dialogs/EntityDialog"
-import { LogJournalDialog, type JournalSave } from "@/components/logs/LogJournalDialog"
+import { LogJournalDialog } from "@/components/logs/LogJournalDialog"
 import { AVAILABLE_SORT_FIELDS_MEDIAS, type SortCriterion, type SortField } from "@/types/sort"
 import { useDataFilter } from "@/hooks/useDataFilter"
 import { DataControls } from "@/components/ui/DataControls"
-import { fetchTagsQueryOptions } from "@/queryOptions/fetchTagsQueryOptions"
 import { lettersBaseKey } from "@/queryOptions/letterQueryOptions"
 
 //Helper function for the filters hook
@@ -204,22 +203,8 @@ export default function MediasSection() {
     }
   })
   // LOG
-  const createLogMutation = useMutation({
-    mutationFn: ({ media, save }: { media: Media; save: JournalSave }) =>
-      createLog({ ...save.log, media }, save.entry ?? null),
-    onSuccess: () => {
-      queryClient.refetchQueries({ queryKey: fetchLogsQueryOptions().queryKey })
-      queryClient.invalidateQueries({ queryKey: fetchTagsQueryOptions().queryKey })
-    },
-  })
-  
-  const editLogMutation = useMutation({
-    mutationFn: ({ log, save }: { log: Log; save: JournalSave }) => editLog({ id: log.id, ...save.log }, save.entries),
-    onSuccess: () => {
-      queryClient.refetchQueries({ queryKey: fetchLogsQueryOptions().queryKey })
-      queryClient.invalidateQueries({ queryKey: fetchTagsQueryOptions().queryKey })
-    },
-  })
+  const createLogMutation = useCreateLogMutation()
+  const editLogMutation = useEditLogMutation()
   
   //HANDLERS
   // Edit type
@@ -246,6 +231,8 @@ export default function MediasSection() {
     setTargetLog(existingLog ?? null)
     setOpenDialog("logForm")
   }
+
+  const liveTargetLog = useLiveLog(targetLog, logs)
 
   //FORMS
   // Media Form
@@ -383,10 +370,10 @@ export default function MediasSection() {
           open={openDialog === "logForm"}
           onOpenChange={(isOpen) => setOpenDialog(isOpen ? "logForm" : null)}
           media={targetMediaForLog}
-          log={targetLog}
+          log={liveTargetLog}
           onSave={(save) =>
-            targetLog
-              ? editLogMutation.mutateAsync({ log: targetLog, save })
+            liveTargetLog
+              ? editLogMutation.mutateAsync({ log: liveTargetLog, save })
               : createLogMutation.mutateAsync({ media: targetMediaForLog, save })}
         />
       )}

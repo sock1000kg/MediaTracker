@@ -1,7 +1,12 @@
 import { z } from 'zod'
 import { uuidSchema } from '@/schemas/common.js'
 import { NextFunction, Request, Response } from 'express'
-import { searchService } from "@/services/search/searchService.js"
+import { openLibraryService } from "@/services/search/openLibrarySearchService.js"
+import { musicBrainzSearchService } from "@/services/search/musicBrainzSearchService.js"
+import { anilistSearchService } from "@/services/search/anilistSearchService.js"
+import { tmdbSearchService } from "@/services/search/tmdbSearchService.js"
+import { rawgSearchService } from "@/services/search/rawgSearchService.js"
+import { bggSearchService } from "@/services/search/bggSearchService.js"
 import { sanitizeQuery } from '@/utilities.js'
 import { LIMITS } from '@/config/limits.js'
 import { animeSearchQuerySchema, mangaSearchQuerySchema } from '@/schemas/search/animeSchemas.js'
@@ -34,7 +39,7 @@ export const searchBooks = async (req: Request, res: Response, next: NextFunctio
     const { q, page, ...filters } = parsedQuery.data
 
     try {
-        const results = await searchService.searchBooks(userId, q, page, filters)
+        const results = await openLibraryService.searchBooksOpenLib(userId, q, page, filters)
         res.status(200).json(results)
     } catch (error) {
         next(error)
@@ -59,7 +64,7 @@ export const searchAlbums = async (req: Request, res: Response, next: NextFuncti
     const page = parseInt(req.query.page as string) || 1
 
     try {
-        const results = await searchService.searchAlbums(userId, q, page)
+        const results = await musicBrainzSearchService.searchAlbums(q, page)
         res.status(200).json(results)
     } catch (error) {
         next(error)
@@ -89,7 +94,7 @@ export const getAlbumTracks = async (req: Request, res: Response, next: NextFunc
     }
 
     try {
-        const results = await searchService.getAlbumTracks(userId, artist, album, mbid, releaseGroupId)
+        const results = await musicBrainzSearchService.fetchAlbumTracks(artist, album, mbid, releaseGroupId, userId)
         res.status(200).json(results)
     } catch (error) {
         next(error)
@@ -114,7 +119,7 @@ export const searchTracks = async (req: Request, res: Response, next: NextFuncti
     const page = parseInt(req.query.page as string) || 1
 
     try {
-        const results = await searchService.searchTracks(userId, q, page)
+        const results = await musicBrainzSearchService.searchTracks(q, page)
         res.status(200).json(results)
     } catch (error) {
         next(error)
@@ -137,8 +142,8 @@ const animeMangaSearch = (mode: "anime" | "manga") => async (req: Request, res: 
 
     try {
         const results = mode === "anime"
-            ? await searchService.searchAnime(userId, q, page, filters)
-            : await searchService.searchManga(userId, q, page, filters)
+            ? await anilistSearchService.search("anime", q, page, filters)
+            : await anilistSearchService.search("manga", q, page, filters)
         res.status(200).json(results)
     } catch (error) {
         next(error)
@@ -162,7 +167,7 @@ export const searchMovies = async (req: Request, res: Response, next: NextFuncti
     const { q, page, ...filters } = parsedQuery.data
 
     try {
-        const results = await searchService.searchMovies(userId, q, page, filters)
+        const results = await tmdbSearchService.searchMoviesTmdb(userId, q, page, filters)
         res.status(200).json(results)
     } catch (error) {
         next(error)
@@ -183,7 +188,7 @@ export const searchGames = async (req: Request, res: Response, next: NextFunctio
     const { q, page, ...filters } = parsedQuery.data
 
     try {
-        const results = await searchService.searchGames(userId, q, page, filters)
+        const results = await rawgSearchService.searchGamesRawg(userId, q, page, filters)
         res.status(200).json(results)
     } catch (error) {
         next(error)
@@ -204,7 +209,7 @@ export const searchTv = async (req: Request, res: Response, next: NextFunction) 
     const { q, page, ...filters } = parsedQuery.data
 
     try {
-        const results = await searchService.searchTv(userId, q, page, filters)
+        const results = await tmdbSearchService.searchTvTmdb(userId, q, page, filters)
         res.status(200).json(results)
     } catch (error) {
         next(error)
@@ -223,7 +228,7 @@ export const getTvSeasons = async (req: Request, res: Response, next: NextFuncti
     }
 
     try {
-        const results = await searchService.getTvSeasons(userId, tmdbId)
+        const results = await tmdbSearchService.fetchTvSeasons(userId, tmdbId)
         res.status(200).json(results)
     } catch (error) {
         next(error)
@@ -244,7 +249,7 @@ export const searchBoardGames = async (req: Request, res: Response, next: NextFu
     const { q, page } = parsedQuery.data
 
     try {
-        const results = await searchService.searchBoardGames(userId, q, page)
+        const results = await bggSearchService.searchBoardGames(userId, q, page)
         res.status(200).json(results)
     } catch (error) {
         next(error)
