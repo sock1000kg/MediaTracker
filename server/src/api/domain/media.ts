@@ -114,11 +114,6 @@ export async function findOrCreateCatalogMedia(
             if (!systemUser) {
                 throw new AppError("System user missing", 500)
             }
-            let effectiveParentDetails = (parent.details ?? null) as Prisma.JsonValue
-            if (effectiveParentDetails && typeof effectiveParentDetails === "object" && !Array.isArray(effectiveParentDetails)) {
-                const { url: _unusedUrl, ...restDetails } = effectiveParentDetails as Record<string, unknown>
-                effectiveParentDetails = restDetails as Prisma.JsonValue
-            }
             parentMedia = await createMediaRecord(
                 {
                     title: parent.title,
@@ -128,7 +123,7 @@ export async function findOrCreateCatalogMedia(
                     provider: parent.source,
                     providerId: parent.sourceId,
                     description: parent.description ?? null,
-                    details: effectiveParentDetails,
+                    details: (parent.details ?? null) as Prisma.JsonValue,
                     imageUrl: parent.imageUrl ?? null,
                     userId: systemUser.id,
                     extraGenres: parent.genres,
@@ -271,12 +266,6 @@ export async function findOrCreateCatalogMedia(
             throw new AppError("System user missing", 500)
         }
 
-        let effectiveDetails = (mediaData.details ?? null) as Prisma.JsonValue
-        if (effectiveDetails && typeof effectiveDetails === "object" && !Array.isArray(effectiveDetails)) {
-            const { url: _unusedUrl, ...restDetails } = effectiveDetails as Record<string, unknown>
-            effectiveDetails = restDetails as Prisma.JsonValue
-        }
-
         media = await createMediaRecord(
             {
                 title: mediaData.title,
@@ -286,7 +275,7 @@ export async function findOrCreateCatalogMedia(
                 provider: mediaData.source,
                 providerId: mediaData.sourceId,
                 description: mediaData.description ?? null,
-                details: effectiveDetails,
+                details: (mediaData.details ?? null) as Prisma.JsonValue,
                 imageUrl: mediaData.imageUrl ?? null,
                 userId: systemUser.id,
                 parentId: parentMedia?.id ?? null,
