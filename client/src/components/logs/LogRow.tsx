@@ -1,12 +1,11 @@
 import { useId, useState } from "react"
-import { ChevronRight } from "lucide-react"
 import type { Log } from "@/types/mainTypes"
 import { formatLogDetails } from "@/lib/logDetails"
 import { displayRating, coverAspect, logDateLine } from "@/lib/logView"
 import { Cover } from "@/components/media-view/Cover"
 import { RowShell } from "@/components/media-view/RowShell"
 import { ClampText } from "@/components/media-view/ClampText"
-import { Button } from "@/components/ui/button"
+import { ExpandableChildren } from "@/components/media-view/ExpandableChildren"
 import { useExpandedChildren } from "@/hooks/useExpandedChildren"
 import { LogActions } from "./LogActions"
 import { LetterChip } from "@/components/letters/LetterChip"
@@ -113,58 +112,30 @@ export function LogRow({ log, onEdit, onDelete, onTagClick, leading, extraAction
       </p>
 
       {canExpand ? (
-        <button
-          type="button"
-          aria-expanded={expanded}
-          aria-controls={childrenId}
-          onClick={() => setExpanded(!expanded)}
-          className="mt-1 -ml-1 inline-flex items-center gap-1 rounded px-1 py-0.5 text-xs font-medium text-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <ChevronRight className={`size-3.5 shrink-0 motion-safe:transition-transform ${expanded ? "rotate-90" : ""}`} aria-hidden="true" />
-          {expanded ? "Hide" : "Show"} {isTvShow ? "seasons" : "tracks"}
-          {shortSummary && <span className="font-normal text-muted-foreground">· {shortSummary}</span>}
-        </button>
+        <ExpandableChildren
+          variant="row"
+          expanded={expanded}
+          onToggle={() => setExpanded(!expanded)}
+          controlsId={childrenId}
+          tileLabel={summaryLine ?? (isMusic ? "Tracks" : "Seasons")}
+          rowNoun={isTvShow ? "seasons" : "tracks"}
+          rowSummary={shortSummary}
+          showPosition={!isTvShow}
+          isLoading={childrenLoading}
+          errorMessage={errorNote}
+          emptyMessage={emptyMessage}
+          items={children.map((child) => ({
+            id: child.id,
+            title: child.title,
+            position: child.position,
+            rating: child.log?.rating,
+            isLogged: Boolean(child.log),
+            actionLabel: "Edit",
+            onAction: () => handleEditItem(child, onEdit),
+          }))}
+        />
       ) : (
         summaryLine && <p className="mt-1 text-xs text-muted-foreground">{summaryLine}</p>
-      )}
-
-      {expanded && canExpand && (
-        <div id={childrenId} className="mt-2 border-t border-border pt-2 flex flex-col gap-1">
-          {childrenLoading && <p className="text-xs text-muted-foreground animate-pulse">Loading...</p>}
-          {errorNote && <p className="text-xs text-muted-foreground">{errorNote}</p>}
-          {!childrenLoading && emptyMessage && (
-            <p className="text-xs text-muted-foreground">{emptyMessage}</p>
-          )}
-          {!childrenLoading && children.length > 0 && (
-            <ul className="flex flex-col divide-y divide-border/40">
-              {children.map((child) => {
-                const childRating = displayRating(child.log?.rating)
-                const pos = !isTvShow && child.position != null ? `${child.position}. ` : ""
-                return (
-                  <li key={child.id} className="flex items-center justify-between py-1 text-xs">
-                    <span className="font-medium truncate mr-2">
-                      {pos}{child.title}
-                    </span>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className="tabular-nums text-muted-foreground" aria-label={childRating.label}>
-                        {childRating.text}
-                        {childRating.text !== "–" && <span className="text-[10px]">/100</span>}
-                      </span>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="h-6 px-2 text-xs"
-                        onClick={() => handleEditItem(child, onEdit)}
-                      >
-                        Edit
-                      </Button>
-                    </div>
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-        </div>
       )}
 
       <ClampText text={log.notes ?? ""} italic />

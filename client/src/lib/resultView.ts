@@ -5,7 +5,7 @@ import { movieMetaParts } from "@/lib/movieFormat"
 import { gameMetaParts } from "@/lib/gameFormat"
 import { boardGameMetaParts } from "@/lib/boardGameFormat"
 import { formatTvSeasonUrl, formatTvShowUrl, tvMetaParts } from "@/lib/tvFormat"
-import { buildMusicBrainzRecordingUrl, buildMusicBrainzReleaseGroupUrl } from "@/lib/musicFormat"
+import { buildMusicBrainzRecordingUrl, buildMusicBrainzReleaseGroupUrl, releaseTypeLabel } from "@/lib/musicFormat"
 import { capitalise, coverTokenFromKey, type CoverAspect } from "@/lib/mediaView"
 
 export type ResultKind = "book" | "music" | "anime" | "manga" | "movie" | "game" | "tv" | "boardgame"
@@ -22,7 +22,10 @@ export function resultDetailParts(kind: ResultKind, result: SearchResult): strin
       return parts
     }
     case "music": {
-      const k = (result as MusicResult).subtype
+      const m = result as MusicResult
+      const releaseType = releaseTypeLabel(m.details)
+      if (releaseType) return [releaseType]
+      const k = m.subtype
       return k === "album" || k === "track" ? [capitalise(k)] : []
     }
     case "anime":

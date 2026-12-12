@@ -1,6 +1,7 @@
 import { Cover } from "@/components/media-view/Cover"
 import { RowShell } from "@/components/media-view/RowShell"
 import { ClampText } from "@/components/media-view/ClampText"
+import { ExpandableChildren, type ExpandableChildrenProps } from "@/components/media-view/ExpandableChildren"
 import { Button } from "@/components/ui/button"
 import {
   loggedLabel, resultAspect, resultCategories, resultCoverKey, resultDetailParts, resultKindLabel,
@@ -15,9 +16,11 @@ interface ResultRowProps {
   /** How many entries the user's log has; shows "Logged (3)" from two up. */
   entryCount?: number
   onLog: () => void
+  logAriaLabel?: string
+  expand?: Omit<ExpandableChildrenProps, "variant">
 }
 
-export function ResultRow({ result, kind, isLogged, entryCount = 0, onLog }: ResultRowProps) {
+export function ResultRow({ result, kind, isLogged, entryCount = 0, onLog, logAriaLabel, expand }: ResultRowProps) {
   const original = resultOriginalTitle(result)
   const byline = [result.creator, result.year].filter(Boolean).join(" · ")
   const parts = resultDetailParts(kind, result)
@@ -34,7 +37,7 @@ export function ResultRow({ result, kind, isLogged, entryCount = 0, onLog }: Res
         <div className="ml-auto flex flex-col items-end gap-2">
           {isLogged && <p className="text-xs text-muted-foreground">{loggedLabel(entryCount)}</p>}
           <div className="flex flex-wrap justify-end gap-2">
-            <Button size="sm" variant="amber" onClick={onLog}>{isLogged ? "Edit log" : "+ Log"}</Button>
+            <Button size="sm" variant="amber" aria-label={logAriaLabel} onClick={onLog}>{isLogged ? "Edit log" : "+ Log"}</Button>
           </div>
         </div>
       }
@@ -50,6 +53,8 @@ export function ResultRow({ result, kind, isLogged, entryCount = 0, onLog }: Res
         <span className="font-semibold uppercase tracking-wide text-link">{resultKindLabel(kind)}</span>
         {parts.length > 0 && <> · {parts.join(" · ")}</>}
       </p>
+
+      {expand && <ExpandableChildren variant="row" {...expand} />}
 
       <ClampText text={kind === "boardgame" ? formatBggDescription(result.description) : (result.description ?? "")} />
 
