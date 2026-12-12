@@ -90,9 +90,7 @@ export function useReassignLogMutation(
       invalidateLogCaches(queryClient)
       opts?.onSuccess?.(updated)
     },
-    onError: (err: unknown) => {
-      opts?.onError?.(err)
-    },
+    onError: opts?.onError,
   })
 }
 
@@ -100,11 +98,7 @@ export function useReassignLogMutation(
 export function useLiveLog(log: Log | null | undefined, fallbackList?: Log[]): Log | null {
   const { data: logs } = useQuery({ ...fetchLogsQueryOptions(), enabled: false })
   if (!log) return null
-  const cached = logs?.find((l) => l.id === log.id)
-  if (cached) return cached
-  const fallback = fallbackList?.find((l) => l.id === log.id)
-  if (fallback) return fallback
-  return log
+  return logs?.find((l) => l.id === log.id) ?? fallbackList?.find((l) => l.id === log.id) ?? log
 }
 
 export function toggleCollectionId(ids: string[], collectionId: string, isMember: boolean): string[] {

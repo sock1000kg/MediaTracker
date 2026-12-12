@@ -185,8 +185,8 @@ export function mergeAlbumTracks({
   for (let i = 0; i < tracks.length; i++) {
     const t = tracks[i]
     const tDetails = (t.details ?? {}) as Record<string, unknown>
-    const trackPos = (typeof tDetails.trackNumber === "number" ? (tDetails.trackNumber as number) : (t as { position?: number }).position) ?? i + 1
-    const trackMbRecId = (typeof tDetails.mbRecordingId === "string" && (tDetails.mbRecordingId as string).trim())
+    const trackPos = (typeof tDetails.trackNumber === "number" ? tDetails.trackNumber : (t as { position?: number }).position) ?? i + 1
+    const trackMbRecId = (typeof tDetails.mbRecordingId === "string" && tDetails.mbRecordingId.trim())
       || (t.source === "musicbrainz" && t.sourceId && !t.sourceId.startsWith("http") && !t.sourceId.includes(":") ? t.sourceId : undefined)
 
     // 1. match by mbRecordingId
