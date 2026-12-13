@@ -26,6 +26,14 @@ interface BlueDudeProps {
   slowBlinkKey?: number
 }
 
+/** Snaps a CSS pixel size so each 16x16 sprite cell maps to an integer number of physical pixels at `dpr`. */
+function snappedPixelSize(size: number, dpr: number): number {
+  if (!Number.isFinite(dpr) || dpr <= 0) return size
+  const physScale = Math.max(1, Math.round((size * dpr) / 16))
+  return (physScale * 16) / dpr
+}
+
+/** Inline 16x16 pixel-art mascot SVG with random blinking, slow-blink triggers, and DPR-snapped crisp edges. */
 export default function BlueDude({
   size,
   mood = "idle",
@@ -36,7 +44,18 @@ export default function BlueDude({
 }: BlueDudeProps) {
   const reduced = useReducedMotion()
   const [blinking, setBlinking] = useState(false)
+  const [dpr, setDpr] = useState(() => (typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1))
   const asleep = mood === "asleep"
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return
+    const mq = window.matchMedia(`(resolution: ${dpr}dppx)`)
+    const update = () => setDpr(window.devicePixelRatio || 1)
+    mq.addEventListener("change", update)
+    return () => mq.removeEventListener("change", update)
+  }, [dpr])
+
+  const renderSize = snappedPixelSize(size, dpr)
 
   const body = useMemo(() => gridToRuns(baseGrid()), [])
   const eyes = eyeRects(mood, glance)
@@ -91,10 +110,10 @@ export default function BlueDude({
   return (
     <svg
       viewBox="0 0 16 16"
-      width={size}
-      height={size}
+      width={renderSize}
+      height={renderSize}
       shapeRendering="crispEdges"
-      className={cn("dark:drop-shadow-[0_0_0.5px_var(--foreground)]", className)}
+      className={cn("block dark:drop-shadow-[0_0_0.5px_var(--foreground)]", className)}
       {...a11y}
     >
       {body.map((r) => (

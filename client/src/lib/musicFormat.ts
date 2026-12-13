@@ -26,3 +26,10 @@ export function releaseTypeLabel(details: unknown): string | null {
   const tags = Array.isArray(d.formatTags) ? d.formatTags.filter((t): t is string => typeof t === "string" && t.trim() !== "") : []
   return [d.format, ...tags].join(" · ")
 }
+
+/** Track number from details.trackNumber, else track.position, else fallback. */
+export function trackPositionOf(track: { details?: unknown; position?: number | null }, fallback: number): number {
+  const d = (track.details && typeof track.details === "object" ? track.details : {}) as { trackNumber?: unknown }
+  if (typeof d.trackNumber === "number") return d.trackNumber
+  return typeof track.position === "number" ? track.position : fallback
+}

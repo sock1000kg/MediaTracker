@@ -52,7 +52,6 @@ html {
   --color-dude: var(--dude);
   --color-dude-shade: var(--dude-shade);
   --color-wax: var(--wax);
-  --color-wax-dark: var(--wax-dark);
   --font-sans: "Figtree", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Fraunces", ui-serif, Georgia, serif;
   --font-hand: "Caveat", cursive;
@@ -97,10 +96,8 @@ html {
   --pile-unrated: #b3aa9d;
   --dude: #29c7df;
   --dude-shade: #327d8d;
-  --wax: #a8391f;
-  --wax-dark: #6e2412;
+  --wax: #be3d22;
   --gold: #a87a12;
-  --gold-dark: #5e4208;
   --chart-1: #a8481f;
   --chart-2: #23707f;
   --chart-3: #b8862b;
@@ -165,9 +162,7 @@ html {
   --dude: #29c7df;
   --dude-shade: #327d8d;
   --wax: #d0603f;
-  --wax-dark: #8a3320;
   --gold: #e3b04b;
-  --gold-dark: #8a5f14;
   --chart-1: #e08a5a;
   --chart-2: #5fc9d9;
   --chart-3: #b8862b;
@@ -191,7 +186,7 @@ html {
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
   }
   body {
     @apply bg-background text-foreground;
@@ -200,9 +195,6 @@ html {
       var(--grain);
     background-blend-mode: normal, multiply;
     background-attachment: fixed;
-  }
-  :focus {
-    --tw-ring-color: color-mix(in oklab, var(--ring) 50%, transparent);
   }
   .dark img {
     opacity: 0.92;
@@ -372,6 +364,8 @@ button.user-tag:hover {
 
 @media (prefers-reduced-motion: reduce) {
   .animate-pulse,
+  [class*="animate-in"],
+  [class*="animate-out"],
   .bubble,
   .dude-hop,
   .hand-bob-left,
@@ -456,5 +450,77 @@ button.user-tag:hover {
   .journal-dialog[data-slot="dialog-content"][data-state="open"],
   .journal-dialog[data-slot="dialog-content"][data-state="closed"] {
     animation: none !important;
+  }
+}
+
+/* Smooth expand animation for tracklists & seasons */
+.expand-panel {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition:
+    grid-template-rows 200ms cubic-bezier(0.23, 1, 0.32, 1),
+    opacity 150ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.expand-panel > div {
+  overflow: hidden;
+}
+@starting-style {
+  .expand-panel {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+
+/* Spatial entrance for error toasts */
+.toast-enter {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transition:
+    transform 240ms cubic-bezier(0.23, 1, 0.32, 1),
+    opacity 180ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+@starting-style {
+  .toast-enter {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+}
+
+/* Paper-unfold reveal for opened letters */
+.letter-body-reveal {
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    transform 320ms cubic-bezier(0.23, 1, 0.32, 1) 80ms,
+    opacity 240ms cubic-bezier(0.23, 1, 0.32, 1) 80ms;
+}
+@starting-style {
+  .letter-body-reveal {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .expand-panel {
+    transition: opacity 120ms ease-out !important;
+  }
+  .toast-enter {
+    transition: opacity 120ms ease-out !important;
+  }
+  .letter-body-reveal {
+    transition: opacity 150ms ease-out !important;
+  }
+  @starting-style {
+    .expand-panel {
+      grid-template-rows: 1fr;
+    }
+    .toast-enter {
+      transform: none;
+    }
+    .letter-body-reveal {
+      transform: none;
+    }
   }
 }

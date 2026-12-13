@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { newestEntry, sortEntriesNewestFirst, formatSuggestions, logDateOf, isOpenEntry } from "./logEntries"
+import { newestEntry, sortEntriesNewestFirst, formatSuggestions, logDateOf, isOpenEntry, entryDateErrors, entryDateError } from "./logEntries"
 
 const e = (id: string, startedAt: string | null, finishedAt: string | null, edition?: { format?: string }) => ({ id, startedAt, finishedAt, edition })
 
@@ -35,5 +35,20 @@ describe("format suggestions per type", () => {
     expect(formatSuggestions({ mediaType: { name: "game" }, details: { platforms: ["PC", "Switch"] } })).toEqual(["PC", "Switch"])
     expect(formatSuggestions({ mediaType: { name: "game" }, details: null })).toEqual([])
     expect(formatSuggestions({ mediaType: { name: "boardgame" } })).toEqual([])
+  })
+})
+
+describe("entryDateErrors and entryDateError", () => {
+  it("flags future dates and finished-before-started", () => {
+    expect(entryDateErrors({ startedAt: "2099-01-01", finishedAt: "2099-01-02" })).toEqual({
+      started: "Start date can't be in the future",
+      finished: "Finished date can't be in the future",
+    })
+    expect(entryDateErrors({ startedAt: "2024-05-10", finishedAt: "2024-05-01" })).toEqual({
+      started: null,
+      finished: "Finished date can't be before the start date",
+    })
+    expect(entryDateError({ startedAt: "2024-05-10", finishedAt: "2024-05-01" })).toBe("Finished date can't be before the start date")
+    expect(entryDateError({ startedAt: "2024-05-01", finishedAt: "2024-05-10" })).toBeNull()
   })
 })

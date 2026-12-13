@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { MoreHorizontal, Loader2 } from "lucide-react"
 import type { Log } from "@/types/mainTypes"
@@ -25,17 +25,12 @@ export function LogActions({ log, onEdit, onDelete, extraMenuItems }: LogActions
   const [errorToast, setErrorToast] = useState<string | null>(null)
   const queryClient = useQueryClient()
 
-  useEffect(() => {
-    if (!errorToast) return
-    const t = setTimeout(() => setErrorToast(null), 4000)
-    return () => clearTimeout(t)
-  }, [errorToast])
-
   const links = providerLinks(log.media)
   const isCustom = !log.media.provider
 
   const handleRefresh = async () => {
     if (isRefreshing) return
+    setErrorToast(null)
     setIsRefreshing(true)
     try {
       await refreshMedia(log.media.id)
@@ -89,22 +84,24 @@ export function LogActions({ log, onEdit, onDelete, extraMenuItems }: LogActions
         </DropdownMenuContent>
       </DropdownMenu>
 
-      {errorToast && (
-        <div
-          role="alert"
-          className="fixed bottom-4 right-4 z-50 rounded-lg border border-destructive/20 bg-card px-4 py-2.5 text-sm text-destructive shadow-lg flex items-center gap-2"
-        >
-          <span>{errorToast}</span>
-          <button
-            type="button"
-            aria-label="Dismiss"
-            onClick={() => setErrorToast(null)}
-            className="text-xs text-muted-foreground hover:text-foreground"
+      <div aria-live="assertive" aria-atomic="true" className="fixed bottom-4 right-4 z-50 pointer-events-none">
+        {errorToast && (
+          <div
+            role="alert"
+            className="toast-enter pointer-events-auto rounded-lg border border-destructive/20 bg-card px-4 py-2.5 text-sm text-destructive shadow-lg flex items-center gap-2"
           >
-            ✕
-          </button>
-        </div>
-      )}
+            <span>{errorToast}</span>
+            <button
+              type="button"
+              onClick={() => setErrorToast(null)}
+              aria-label="Dismiss error"
+              className="ml-1 inline-flex size-6 items-center justify-center rounded-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              ✕
+            </button>
+          </div>
+        )}
+      </div>
 
       {writingLetter && <WriteLetterDialog log={log} onClose={() => setWritingLetter(false)} />}
 

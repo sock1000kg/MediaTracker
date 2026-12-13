@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi, beforeEach } from "vitest"
-import { screen, waitFor } from "@testing-library/react"
+import { screen, waitFor, act } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { renderWithProviders } from "@/test/render"
 import { LogActions } from "./LogActions"
@@ -134,6 +134,35 @@ describe("LogActions component (T2)", () => {
       const alert = screen.getByRole("alert")
       expect(alert).toHaveTextContent("This item was refreshed recently. Please wait 10 minutes.")
     })
+  })
+
+  it("keeps the error toast visible until the user dismisses it", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      vi.mocked(mediaApi.refreshMedia).mockRejectedValue(new Error("Refresh failed"))
+
+      renderWithProviders(
+        <LogActions log={providerLog} onEdit={onEdit} onDelete={onDelete} />
+      )
+
+      await user.click(screen.getByRole("button", { name: `Actions for ${providerLog.media.title}` }))
+      await user.click(screen.getByText("Refresh from provider"))
+
+      await waitFor(() => {
+        expect(screen.getByRole("alert")).toHaveTextContent("Refresh failed")
+      })
+
+      act(() => {
+        vi.advanceTimersByTime(5000)
+      })
+      expect(screen.getByRole("alert")).toHaveTextContent("Refresh failed")
+
+      await user.click(screen.getByRole("button", { name: "Dismiss error" }))
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it("T2: Goodreads book's menu shows 'View on Goodreads', and 'View on Open Library' once synced", async () => {

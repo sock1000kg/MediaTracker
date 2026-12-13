@@ -1,9 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import {
+  buildLibraryScripts,
+  buildTabScripts,
   dudeReducer,
   dudeSay,
   initialDudeState,
   DUDE_SAY_EVENT,
+  type DudeScript,
   type DudeState,
 } from "./dude"
 
@@ -92,6 +95,62 @@ describe("dude logic & events", () => {
       const next = dudeReducer(asleepState, { type: "wake" })
       expect(next.asleep).toBe(false)
       expect(next.clicks).toBe(0)
+    })
+  })
+
+  describe("multi-line scripts", () => {
+    it("plays out a multi-line script sequentially across consecutive pokes before picking a new script", () => {
+      const pool: DudeScript[] = [
+        ["line 1", "line 2", "line 3"],
+        ["other 1", "other 2"],
+      ]
+
+      let state = dudeReducer(initialDudeState, { type: "poke", pool, rand: 0 })
+      expect(state.bubble?.text).toBe("line 1")
+
+      state = dudeReducer(state, { type: "poke", pool, rand: 0.9 })
+      expect(state.bubble?.text).toBe("line 2")
+
+      state = dudeReducer(state, { type: "poke", pool, rand: 0.9 })
+      expect(state.bubble?.text).toBe("line 3")
+
+      // Next poke picks a new script (and avoids repeating the just-finished one)
+      state = dudeReducer(state, { type: "poke", pool, rand: 0 })
+      expect(state.bubble?.text).toBe("other 1")
+
+      state = dudeReducer(state, { type: "poke", pool, rand: 0 })
+      expect(state.bubble?.text).toBe("other 2")
+    })
+
+    it("builds personalized scripts from high-rated, low-rated, in-progress, wishlist, and total logs", () => {
+      const logs = [
+        { status: "completed", rating: 95, media: { title: "Spirited Away" } },
+        { status: "completed", rating: 30, media: { title: "A Very Long Title That Should Be Truncated Cleanly" } },
+        { status: "in progress", rating: null, media: { title: "Dune" } },
+        { status: "wishlist", rating: null, media: { title: "Book 1" } },
+        { status: "wishlist", rating: null, media: { title: "Book 2" } },
+        { status: "wishlist", rating: null, media: { title: "Book 3" } },
+      ]
+
+      const scripts = buildLibraryScripts(logs)
+      const flat = scripts.map((s) => s.join(" | "))
+
+      expect(flat.some((s) => s.includes("Spirited Away") && s.includes("95/100"))).toBe(true)
+      expect(flat.some((s) => s.includes("…") && s.includes("30"))).toBe(true)
+      expect(flat.some((s) => s.includes("Dune"))).toBe(true)
+      expect(flat.some((s) => s.includes("3") && s.includes("wishlist"))).toBe(true)
+      expect(flat.some((s) => s.includes("6 logs"))).toBe(true)
+    })
+
+    it("builds tab-specific scripts for settings, stats, and search tabs", () => {
+      for (const tab of ["settings", "stats", "collections", "mediaTypes", "bookSearch", "movieSearch"]) {
+        const scripts = buildTabScripts(tab)
+        expect(scripts.length).toBeGreaterThan(0)
+        expect(scripts[0].length).toBeGreaterThanOrEqual(2)
+      }
+      expect(buildTabScripts("bookSearch")).toEqual(buildTabScripts("movieSearch"))
+      expect(buildTabScripts("logs")).toEqual([])
+      expect(buildTabScripts(undefined)).toEqual([])
     })
   })
 })

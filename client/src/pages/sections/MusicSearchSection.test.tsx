@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { MUSIC_SEARCH_PLACEHOLDER } from "@/lib/searchQuery"
 import { describe, expect, it, vi, beforeEach } from "vitest"
-import { screen, waitFor } from "@testing-library/react"
+import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { renderWithProviders } from "@/test/render"
 import MusicSearchSection from "./MusicSearchSection"
 import * as searchApi from "@/api/search"
+import * as logsApi from "@/api/logs"
 import * as mediaApi from "@/api/media"
 import type { MusicResult, MusicTrackResult } from "@/types/search"
 
@@ -27,6 +28,7 @@ vi.mock("@/api/user", () => ({
 describe("MusicSearchSection component", () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    localStorage.clear()
   })
 
   const lovelessRgId = "11111111-1111-1111-1111-111111111111"
@@ -85,7 +87,7 @@ describe("MusicSearchSection component", () => {
     expect(screen.getByRole("link", { name: "Covers from the Cover Art Archive" })).toHaveAttribute("href", "https://coverartarchive.org")
   })
 
-  it("expands tracks disclosure once with aria-expanded toggle", async () => {
+  it("expands tracks once with aria-expanded toggle and shows + Log / Edit buttons", async () => {
     const user = userEvent.setup()
 
     vi.mocked(searchApi.searchAlbums).mockResolvedValue({
@@ -94,7 +96,14 @@ describe("MusicSearchSection component", () => {
     })
     vi.mocked(searchApi.getAlbumTracks).mockResolvedValue({
       album: mockAlbum,
-      tracks: mockTracks,
+      tracks: [
+        mockTracks[0],
+        {
+          ...mockTracks[1],
+          inLibrary: true,
+          myLog: { id: "log-track-2", rating: 92, status: "completed", entryCount: 1 },
+        },
+      ],
       provider: "musicbrainz",
     })
 
@@ -105,7 +114,8 @@ describe("MusicSearchSection component", () => {
 
     await waitFor(() => {
       expect(screen.getByText("Loveless")).toBeInTheDocument()
-      expect(screen.getByText("my bloody valentine · 1991 · EP")).toBeInTheDocument()
+      expect(screen.getByText("my bloody valentine · 1991")).toBeInTheDocument()
+      expect(screen.getByText(/EP/)).toBeInTheDocument()
     })
 
     const tracksBtn = screen.getByRole("button", { name: /tracks/i })
@@ -117,9 +127,14 @@ describe("MusicSearchSection component", () => {
     expect(tracksBtn).toHaveAttribute("aria-expanded", "true")
 
     await waitFor(() => {
-      expect(screen.getByText("Only Shallow")).toBeInTheDocument()
-      expect(screen.getByText("Loomer")).toBeInTheDocument()
+      expect(screen.getByText("1. Only Shallow")).toBeInTheDocument()
+      expect(screen.getByText("2. Loomer")).toBeInTheDocument()
     })
+
+    const trackRow1 = screen.getByText("1. Only Shallow").closest("li")!
+    const trackRow2 = screen.getByText("2. Loomer").closest("li")!
+    expect(within(trackRow1).getByRole("button", { name: "+ Log" })).toBeInTheDocument()
+    expect(within(trackRow2).getByRole("button", { name: "Edit" })).toBeInTheDocument()
 
     expect(searchApi.getAlbumTracks).toHaveBeenCalledTimes(1)
     expect(searchApi.getAlbumTracks).toHaveBeenCalledWith({
@@ -134,7 +149,7 @@ describe("MusicSearchSection component", () => {
     expect(searchApi.getAlbumTracks).toHaveBeenCalledTimes(1)
   })
 
-  it("inline rates a track, calling createMediaAndLog with parent album and showing value", async () => {
+  it("opens journal dialog for a track with parent album and does not refetch getAlbumTracks on save", async () => {
     const user = userEvent.setup()
 
     vi.mocked(searchApi.searchAlbums).mockResolvedValue({
@@ -154,25 +169,23 @@ describe("MusicSearchSection component", () => {
 
     renderWithProviders(<MusicSearchSection />)
 
-    const input = screen.getByPlaceholderText(MUSIC_SEARCH_PLACEHOLDER)
-    await user.type(input, "Loveless{enter}")
-
+    await user.type(screen.getByPlaceholderText(MUSIC_SEARCH_PLACEHOLDER), "Loveless{enter}")
     await waitFor(() => {
       expect(screen.getByText("Loveless")).toBeInTheDocument()
     })
 
-    const tracksBtn = screen.getByRole("button", { name: /tracks/i })
-    await user.click(tracksBtn)
-
+    await user.click(screen.getByRole("button", { name: /tracks/i }))
     await waitFor(() => {
-      expect(screen.getByText("Only Shallow")).toBeInTheDocument()
+      expect(screen.getByText("1. Only Shallow")).toBeInTheDocument()
     })
+    expect(searchApi.getAlbumTracks).toHaveBeenCalledTimes(1)
 
-    const rateInput = screen.getByLabelText("Rate Only Shallow")
-    expect(rateInput).toHaveValue(null)
+    const trackRow = screen.getByText("1. Only Shallow").closest("li")!
+    await user.click(within(trackRow).getByRole("button", { name: "+ Log" }))
 
-    // Type 100 and blur / press enter
-    await user.type(rateInput, "100{enter}")
+    const dialog = await screen.findByRole("dialog")
+    expect(within(dialog).getByText(/Only Shallow/)).toBeInTheDocument()
+    await user.click(within(dialog).getByRole("button", { name: "Save" }))
 
     await waitFor(() => {
       expect(mediaApi.createMediaAndLog).toHaveBeenCalledWith(
@@ -181,21 +194,20 @@ describe("MusicSearchSection component", () => {
           sourceId: "track-1",
           mediaType: "music",
         }),
-        expect.objectContaining({
-          rating: 100,
-          status: "completed",
-        }),
+        expect.anything(),
         expect.objectContaining({
           title: "Loveless",
           sourceId: lovelessRgId,
-        })
+        }),
+        null
       )
     })
 
-    expect(rateInput).toHaveValue(100)
+    // Logging a track must NOT invalidate or refetch MusicBrainz tracklists
+    expect(searchApi.getAlbumTracks).toHaveBeenCalledTimes(1)
   })
 
-  it("rolls back rating and shows toast on failed save", async () => {
+  it("renders expanded tracks cleanly in grid mode for both unlogged and logged albums", async () => {
     const user = userEvent.setup()
 
     vi.mocked(searchApi.searchAlbums).mockResolvedValue({
@@ -207,32 +219,73 @@ describe("MusicSearchSection component", () => {
       tracks: mockTracks,
       provider: "musicbrainz",
     })
-    vi.mocked(mediaApi.createMediaAndLog).mockRejectedValue(new Error("Network error"))
 
     renderWithProviders(<MusicSearchSection />)
 
-    const input = screen.getByPlaceholderText(MUSIC_SEARCH_PLACEHOLDER)
-    await user.type(input, "Loveless{enter}")
-
+    await user.type(screen.getByPlaceholderText(MUSIC_SEARCH_PLACEHOLDER), "Loveless{enter}")
     await waitFor(() => {
       expect(screen.getByText("Loveless")).toBeInTheDocument()
     })
+
+    await user.click(screen.getByRole("button", { name: /grid/i }))
 
     const tracksBtn = screen.getByRole("button", { name: /tracks/i })
     await user.click(tracksBtn)
 
     await waitFor(() => {
-      expect(screen.getByText("Only Shallow")).toBeInTheDocument()
+      expect(screen.getByText("1. Only Shallow")).toBeInTheDocument()
+      expect(screen.getByText("2. Loomer")).toBeInTheDocument()
     })
 
-    const rateInput = screen.getByLabelText("Rate Only Shallow")
-    await user.type(rateInput, "90{enter}")
+    // Unlogged album shows "+ Log" action button outside the Tracks button
+    expect(screen.getAllByRole("button", { name: "+ Log" }).length).toBeGreaterThanOrEqual(1)
 
-    // Rating should roll back and toast alert should be shown
+    // Logged album shows "Logged" badge and "Edit log" button while keeping expanded tracks visible
+    vi.mocked(logsApi.fetchLogs).mockResolvedValue([
+      {
+        id: "log-album-1",
+        rating: 95,
+        status: "completed",
+        notes: "",
+        logged_at: "2024-01-01T00:00:00.000Z",
+        entries: [],
+        entryCount: 1,
+        tags: [],
+        media: {
+          id: "media-album-1",
+          userId: "user-1",
+          title: "Loveless",
+          creator: "my bloody valentine",
+          year: 1991,
+          provider: "musicbrainz",
+          providerId: lovelessRgId,
+          imageUrl: "https://cover.jpg",
+          description: null,
+          created_at: "2024-01-01T00:00:00.000Z",
+          parentId: null,
+          position: null,
+          mediaType: {
+            id: "mt-music",
+            userId: "user-1",
+            name: "music",
+            created_at: "2024-01-01T00:00:00.000Z",
+          },
+          subtype: "album",
+          details: {},
+        },
+      },
+    ])
+
+    // Trigger log on album and verify getAlbumTracks is still not refetched
+    await user.click(screen.getAllByRole("button", { name: "+ Log" }).at(-1)!)
+    const dialog = await screen.findByRole("dialog")
+    await user.click(within(dialog).getByRole("button", { name: "Save" }))
+
     await waitFor(() => {
-      expect(screen.getByRole("alert")).toHaveTextContent("Network error")
+      expect(screen.getByText("Logged")).toBeInTheDocument()
+      expect(screen.getByRole("button", { name: "Edit log" })).toBeInTheDocument()
     })
-
-    expect(rateInput).toHaveValue(null)
+    expect(screen.getByText("1. Only Shallow")).toBeInTheDocument()
+    expect(searchApi.getAlbumTracks).toHaveBeenCalledTimes(1)
   })
 })

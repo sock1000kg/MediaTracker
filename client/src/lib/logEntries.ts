@@ -94,15 +94,27 @@ export function getTodayString(): string {
   return `${y}-${m}-${day}`
 }
 
-/** The first date problem of an entry, for blocking a save. */
-export function entryDateError(value: { startedAt?: string | null; finishedAt?: string | null }): string | null {
+/** Date validation errors for both fields of an entry. */
+export function entryDateErrors(value: { startedAt?: string | null; finishedAt?: string | null }): {
+  started: string | null
+  finished: string | null
+} {
   const today = getTodayString()
   const s = value.startedAt?.slice(0, 10) ?? ""
   const f = value.finishedAt?.slice(0, 10) ?? ""
-  if (s && s > today) return "Start date cannot be in the future"
-  if (f && f > today) return "Finished date cannot be in the future"
-  if (s && f && f < s) return "Finished date can't be before the start date"
-  return null
+  const started = s && s > today ? "Start date can't be in the future" : null
+  const finished = f && f > today
+    ? "Finished date can't be in the future"
+    : s && f && f < s
+      ? "Finished date can't be before the start date"
+      : null
+  return { started, finished }
+}
+
+/** The first date problem of an entry, for blocking a save. */
+export function entryDateError(value: { startedAt?: string | null; finishedAt?: string | null }): string | null {
+  const { started, finished } = entryDateErrors(value)
+  return started ?? finished
 }
 
 /** The date a log sorts and groups by: its newest entry's date, else when it was logged. */

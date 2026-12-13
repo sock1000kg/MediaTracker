@@ -2238,10 +2238,6 @@
           {
             "provider": "tmdb",
             "externalId": "tv:60625:s1"
-          },
-          {
-            "provider": "tmdb",
-            "externalId": "60625"
           }
         ]
       },
@@ -2322,10 +2318,6 @@
           {
             "provider": "tmdb",
             "externalId": "tv:60625:s3"
-          },
-          {
-            "provider": "tmdb",
-            "externalId": "60625"
           }
         ]
       },

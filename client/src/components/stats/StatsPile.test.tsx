@@ -313,13 +313,15 @@ describe("WaxSeal tones", () => {
     const cirSealed = cSealed.querySelector("circle")!
     expect(pSealed.getAttribute("fill")).toBe("var(--wax)")
     expect(pSealed.getAttribute("stroke")).toBeNull()
-    expect(cirSealed.getAttribute("stroke")).toBe("var(--wax-dark)")
+    expect(cirSealed.getAttribute("stroke")).toBe("#fff8f0")
+    expect(cirSealed.getAttribute("stroke-opacity")).toBe("0.45")
 
     const { container: cReady } = renderWithProviders(<WaxSeal tone="ready" />)
     const pReady = cReady.querySelector("path")!
     const cirReady = cReady.querySelector("circle")!
     expect(pReady.getAttribute("fill")).toBe("var(--gold)")
-    expect(cirReady.getAttribute("stroke")).toBe("var(--gold-dark)")
+    expect(cirReady.getAttribute("stroke")).toBe("#fff8f0")
+    expect(cirReady.getAttribute("stroke-opacity")).toBe("0.45")
 
     const { container: cOpened } = renderWithProviders(<WaxSeal tone="opened" />)
     const pOpened = cOpened.querySelector("path")!

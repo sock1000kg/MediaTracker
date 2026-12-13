@@ -272,6 +272,7 @@ export class MusicBrainzSearchService {
         let albumResult: SearchResult | null = null
         let tracks: SearchResult[] = []
         let provider: "musicbrainz" | null = null
+        let upstreamFailed = false
 
         // 0. If releaseGroupId is directly provided, resolve from MusicBrainz first
         if (releaseGroupId) {
@@ -310,6 +311,7 @@ export class MusicBrainzSearchService {
                     }
                 }
             } catch (rgError) {
+                upstreamFailed = true
                 console.warn("MusicBrainz release-group lookup failed:", rgError)
             }
         }
@@ -370,8 +372,13 @@ export class MusicBrainzSearchService {
                     }
                 }
             } catch (mbError) {
+                upstreamFailed = true
                 console.warn("MusicBrainz fallback failed:", mbError)
             }
+        }
+
+        if (tracks.length === 0 && upstreamFailed) {
+            throw new AppError("MusicBrainz is unavailable", 503)
         }
 
         // Fallback albumResult if still null

@@ -116,13 +116,19 @@ export default function Homepage() {
 
   const logo = (
     <div className="flex items-center gap-2">
-      <SidebarDude glance={glance} size={32} />
+      <SidebarDude glance={glance} size={32} activeTab={activeTab} />
       <span className="font-display text-base font-semibold">MediaTracker</span>
     </div>
   )
 
   return (
-    <div className={`flex h-screen ${isDesktop ? "flex-row" : "flex-col"}`}>
+    <div className={`flex h-dvh ${isDesktop ? "flex-row" : "flex-col"}`}>
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-card focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-foreground focus:shadow-md focus:ring-2 focus:ring-ring"
+      >
+        Skip to content
+      </a>
       {isDesktop ? (
         /* Left sidebar (≥ 1024px) */
         <aside className="flex w-52 shrink-0 flex-col gap-3 border-r border-border bg-sidebar p-3">
@@ -149,7 +155,7 @@ export default function Homepage() {
       )}
 
       {/* Display user's contents */}
-      <main className="min-w-0 flex-1 overflow-hidden">
+      <main id="main-content" className="min-w-0 flex-1 overflow-hidden">
         {activeTab === "logs" && <LogsSection/>}
         {activeTab === "medias" && <MediasSection />}
         {activeTab === "collections" && <CollectionsSection />}

@@ -1,10 +1,9 @@
 import { useState } from "react"
-import { ChevronDown, ChevronUp } from "lucide-react"
 import type { Log } from "@/types/mainTypes"
 import { coverAspect, displayRating, formatLogDate, statusLabel } from "@/lib/logView"
 import { Cover } from "@/components/media-view/Cover"
 import { TileShell } from "@/components/media-view/TileShell"
-import { Button } from "@/components/ui/button"
+import { ExpandableChildren } from "@/components/media-view/ExpandableChildren"
 import { useExpandedChildren } from "@/hooks/useExpandedChildren"
 import { newestEntry, entryDate } from "@/lib/logEntries"
 import { LogActions } from "./LogActions"
@@ -81,51 +80,26 @@ export function LogTile({ log, onEdit, onDelete, onTagClick, badge, extraActions
       {byline && <p className="truncate text-xs text-muted-foreground">{byline}</p>}
 
       {canExpand && (
-        <div className="mt-1">
-          <Button
-            size="sm"
-            variant="outline"
-            aria-expanded={expanded}
-            onClick={() => setExpanded(!expanded)}
-            className="w-full text-xs h-6 px-1 flex items-center justify-between"
-          >
-            <span className="truncate">{summaryLine ?? (isMusic ? "Tracks" : "Seasons")}</span>
-            {expanded ? <ChevronUp className="size-3 shrink-0" /> : <ChevronDown className="size-3 shrink-0" />}
-          </Button>
-          {expanded && (
-            <div className="mt-2 border-t border-border pt-1 flex flex-col gap-1">
-              {childrenLoading && <p className="text-[11px] text-muted-foreground animate-pulse">Loading...</p>}
-              {errorNote && <p className="text-[11px] text-muted-foreground">{errorNote}</p>}
-              {!childrenLoading && emptyMessage && (
-                <p className="text-[11px] text-muted-foreground">{emptyMessage}</p>
-              )}
-              {!childrenLoading && children.length > 0 && (
-                <ul className="flex flex-col divide-y divide-border/30">
-                  {children.map((child) => {
-                    const childRating = displayRating(child.log?.rating)
-                    const pos = !isTvShow && child.position != null ? `${child.position}. ` : ""
-                    return (
-                      <li key={child.id} className="flex items-center justify-between py-1 text-[11px]">
-                        <span className="truncate mr-1 font-medium">{pos}{child.title}</span>
-                        <div className="flex items-center gap-1 shrink-0">
-                          <span className="tabular-nums text-muted-foreground">{childRating.text}</span>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="h-5 px-1 text-[10px]"
-                            onClick={() => handleEditItem(child, onEdit)}
-                          >
-                            Edit
-                          </Button>
-                        </div>
-                      </li>
-                    )
-                  })}
-                </ul>
-              )}
-            </div>
-          )}
-        </div>
+        <ExpandableChildren
+          variant="tile"
+          expanded={expanded}
+          onToggle={() => setExpanded(!expanded)}
+          tileLabel={summaryLine ?? (isMusic ? "Tracks" : "Seasons")}
+          rowNoun={isTvShow ? "seasons" : "tracks"}
+          showPosition={!isTvShow}
+          isLoading={childrenLoading}
+          errorMessage={errorNote}
+          emptyMessage={emptyMessage}
+          items={children.map((child) => ({
+            id: child.id,
+            title: child.title,
+            position: child.position,
+            rating: child.log?.rating,
+            isLogged: Boolean(child.log),
+            actionLabel: "Edit",
+            onAction: () => handleEditItem(child, onEdit),
+          }))}
+        />
       )}
 
       {(userTags.length > 0 || categories.length > 0) && (

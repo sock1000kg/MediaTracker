@@ -25,7 +25,7 @@ interface CoverProps {
 export function Cover({ id, title, imageUrl, aspect, size }: CoverProps) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null)
   const dims = size === "row" ? cn("flex-none", ROW_SIZE[aspect]) : cn("w-full", TILE_ASPECT[aspect])
-  const base = cn("rounded-md ring-1 ring-border", dims)
+  const base = cn("rounded-md outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10", dims)
 
   if (imageUrl && failedUrl !== imageUrl) {
     return (

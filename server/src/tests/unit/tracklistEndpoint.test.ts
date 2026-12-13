@@ -199,4 +199,17 @@ describe('Tracklist Resolution and Fetching', () => {
         expect(musicBrainzClient.getRelease).toHaveBeenCalledWith('rel-early')
         expect(chosen?.id).toBe('rel-early')
     })
+
+    it('throws 503 AppError when MusicBrainz fails upstream and no tracks were retrieved', async () => {
+        jest.spyOn(musicBrainzClient, 'getReleaseByReleaseGroup').mockRejectedValue(new Error('503 Service Unavailable'))
+        jest.spyOn(musicBrainzClient, 'getRelease').mockRejectedValue(new Error('503 Service Unavailable'))
+        jest.spyOn(musicBrainzClient, 'searchRelease').mockRejectedValue(new Error('503 Service Unavailable'))
+
+        await expect(
+            musicBrainzSearchService.fetchAlbumTracks('my bloody valentine', 'Loveless', 'mbid-1', 'rg-1')
+        ).rejects.toMatchObject({
+            status: 503,
+            message: 'MusicBrainz is unavailable',
+        })
+    })
 })

@@ -5,7 +5,7 @@ import { movieMetaParts } from "@/lib/movieFormat"
 import { gameMetaParts } from "@/lib/gameFormat"
 import { boardGameMetaParts } from "@/lib/boardGameFormat"
 import { formatTvSeasonUrl, formatTvShowUrl, tvMetaParts } from "@/lib/tvFormat"
-import { buildMusicBrainzRecordingUrl, buildMusicBrainzReleaseGroupUrl } from "@/lib/musicFormat"
+import { buildMusicBrainzRecordingUrl, buildMusicBrainzReleaseGroupUrl, releaseTypeLabel } from "@/lib/musicFormat"
 import { capitalise, coverTokenFromKey, type CoverAspect } from "@/lib/mediaView"
 
 export type ResultKind = "book" | "music" | "anime" | "manga" | "movie" | "game" | "tv" | "boardgame"
@@ -22,7 +22,10 @@ export function resultDetailParts(kind: ResultKind, result: SearchResult): strin
       return parts
     }
     case "music": {
-      const k = (result as MusicResult).subtype
+      const m = result as MusicResult
+      const releaseType = releaseTypeLabel(m.details)
+      if (releaseType) return [releaseType]
+      const k = m.subtype
       return k === "album" || k === "track" ? [capitalise(k)] : []
     }
     case "anime":
@@ -99,11 +102,25 @@ export function resultOriginalTitle(r: SearchResult): string | null {
   return o ? o : null
 }
 
+export function tmdbIdOf(r: SearchResult): number | null {
+  const ext = r.externalIds?.find((e) => e.provider === "tmdb")?.id
+  if (ext) {
+    const n = Number(ext)
+    if (Number.isFinite(n)) return n
+  }
+  const details = (r.details ?? {}) as Record<string, unknown>
+  if (typeof details.tmdbId === "number" && Number.isFinite(details.tmdbId)) return details.tmdbId
+  if (r.sourceId?.startsWith("tv:")) {
+    const m = r.sourceId.match(/^tv:(\d+)/)
+    if (m) return Number(m[1])
+  }
+  return null
+}
+
 export function resultUrl(r: SearchResult): string | null {
   const details = (r.details ?? {}) as Record<string, unknown>
   if (typeof details.url === "string") return details.url
-  const tmdbExt = r.externalIds?.find(e => e.provider === "tmdb")?.id
-  const tmdbId = tmdbExt ? Number(tmdbExt) : (typeof details.tmdbId === "number" ? details.tmdbId : null)
+  const tmdbId = tmdbIdOf(r)
   if (r.subtype === "season" && tmdbId != null) {
     const sNum = (r as { position?: number }).position ?? (typeof details.seasonNumber === "number" ? details.seasonNumber : null)
     if (sNum != null) return formatTvSeasonUrl(tmdbId, sNum)

@@ -48,13 +48,26 @@ function extractChildPosition(position: number | null | undefined, details: unkn
   return null
 }
 
+function parseTmdbNumber(raw: string | null | undefined): number | null {
+  if (!raw) return null
+  const m = raw.match(/^(?:tv:)?(\d+)$/) ?? raw.match(/^tv:(\d+):s\d+$/)
+  if (!m) return null
+  const n = Number(m[1])
+  return Number.isFinite(n) && n > 0 ? n : null
+}
+
+/** Extracts the numeric TMDB show ID from details, externalIds, or providerId (0 if unavailable). */
 export function resolveTmdbId(media: Media, details: Record<string, unknown>): number {
-  const effectiveId = media.providerId
-  const tmdbExt = media.externalIds?.find((e) => e.provider === "tmdb")?.externalId
-  const tmdbId = typeof details.tmdbId === "number"
-    ? details.tmdbId
-    : (tmdbExt ? Number(tmdbExt) : (effectiveId?.startsWith("tv:") ? Number(effectiveId.replace("tv:", "")) : 0))
-  return Number.isFinite(tmdbId) ? tmdbId : 0
+  if (typeof details.tmdbId === "number" && Number.isFinite(details.tmdbId) && details.tmdbId > 0) {
+    return details.tmdbId
+  }
+  for (const ext of media.externalIds ?? []) {
+    if (ext.provider === "tmdb") {
+      const parsed = parseTmdbNumber(ext.externalId)
+      if (parsed !== null) return parsed
+    }
+  }
+  return parseTmdbNumber(media.providerId) ?? 0
 }
 
 export function resolveMusicBrainzIds(

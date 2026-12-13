@@ -1,8 +1,9 @@
-import { useState } from "react"
+import { useId, useState } from "react"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { createTag, renameTag, deleteTag } from "@/api/tags"
 import type { Tag } from "@/types/mainTypes"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import {
   Dialog,
   DialogContent,
@@ -20,6 +21,7 @@ import { fetchLogsQueryOptions } from "@/queryOptions/fetchLogsQueryOptions"
 export function TagsManagementForm() {
   const queryClient = useQueryClient()
   const limits = useLimits()
+  const createInputId = useId()
 
   const { data: tags = [], isLoading } = useQuery({
     ...fetchTagsQueryOptions(),
@@ -117,12 +119,16 @@ export function TagsManagementForm() {
   }
 
   return (
-    <div className="space-y-6 max-w-2xl">
+    <div className="space-y-6">
       {/* Create tag */}
-      <section className="rounded-xl border border-border bg-card p-4">
-        <h2 className="text-base font-semibold text-foreground mb-3">Create a new tag</h2>
+      <section className="rounded-xl border border-border bg-card p-5 shadow-paper">
+        <h2 className="font-display text-lg font-semibold text-foreground mb-3">Create a new tag</h2>
         <form onSubmit={handleCreateSubmit} className="flex flex-col sm:flex-row gap-2">
-          <input
+          <label htmlFor={createInputId} className="sr-only">
+            New tag name
+          </label>
+          <Input
+            id={createInputId}
             type="text"
             value={newTagName}
             onChange={(e) => {
@@ -130,7 +136,7 @@ export function TagsManagementForm() {
               setCreateError(null)
             }}
             placeholder="New tag name (e.g. sci-fi, favorite)"
-            className="flex-1 rounded-md border border-input bg-card px-3 py-2 text-sm focus:ring-2 focus:outline-none"
+            className="flex-1"
           />
           <Button
             type="submit"
@@ -148,9 +154,9 @@ export function TagsManagementForm() {
       </section>
 
       {/* Tags list */}
-      <section className="rounded-xl border border-border bg-card p-4 space-y-4">
+      <section className="rounded-xl border border-border bg-card p-5 shadow-paper space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-base font-semibold text-foreground">
+          <h2 className="font-display text-lg font-semibold text-foreground tabular-nums">
             Your tags ({tags.length})
           </h2>
         </div>
@@ -175,8 +181,9 @@ export function TagsManagementForm() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     {isEditing ? (
                       <div className="flex-1 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                        <input
+                        <Input
                           type="text"
+                          aria-label={`Rename tag #${tag.name}`}
                           value={editingName}
                           onChange={(e) => {
                             setEditingName(e.target.value)
@@ -192,7 +199,7 @@ export function TagsManagementForm() {
                             }
                           }}
                           autoFocus
-                          className="flex-1 rounded-md border border-input bg-card px-2.5 py-1 text-sm focus:ring-2 focus:outline-none"
+                          className="flex-1 h-8 px-2.5"
                         />
                         <div className="flex items-center gap-1.5">
                           <Button
@@ -219,7 +226,7 @@ export function TagsManagementForm() {
                           <span className="user-tag text-xs pointer-events-none">
                             #{tag.name}
                           </span>
-                          <span className="text-xs text-muted-foreground">
+                          <span className="text-xs text-muted-foreground tabular-nums">
                             {tag.count} {tag.count === 1 ? "log" : "logs"}
                           </span>
                         </div>
@@ -235,9 +242,9 @@ export function TagsManagementForm() {
                           </Button>
                           <Button
                             type="button"
-                            variant="destructive"
+                            variant="ghost"
                             size="sm"
-                            className="h-8 px-2.5 text-xs rounded-md"
+                            className="h-8 px-2.5 text-xs rounded-md text-destructive hover:text-destructive hover:bg-destructive/10"
                             onClick={() => setTagToDelete(tag)}
                           >
                             Delete
