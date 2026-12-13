@@ -233,7 +233,7 @@ function JournalBook({ open, onOpenChange, media, log, initialEntry, onSave }: L
       role="tabpanel"
       aria-labelledby="journal-tab-log"
       className={cn(
-        "col-start-1 row-start-2 md:col-start-1 md:row-start-1 min-h-0 min-w-0 overflow-y-auto bg-card p-6 sm:p-8 space-y-6",
+        "col-start-1 row-start-2 md:col-start-1 md:row-start-1 min-h-0 min-w-0 overflow-y-auto overscroll-contain bg-card p-6 sm:p-8 space-y-6",
         tab !== "log" && "max-md:hidden"
       )}
     >
@@ -313,10 +313,10 @@ function JournalBook({ open, onOpenChange, media, log, initialEntry, onSave }: L
           onChange={(e) => setNotes(e.target.value)}
           maxLength={limits.notes.maxLength}
           rows={5}
-          className="mt-1 block w-full min-w-0 border-0 border-none bg-transparent font-display text-base leading-[1.7] min-h-32 flex-1 resize-none overflow-y-auto [field-sizing:content] [overflow-wrap:anywhere] outline-none placeholder:text-muted-foreground/60"
+          className="mt-1 block w-full min-w-0 border-0 border-none bg-transparent font-display text-base leading-[1.7] min-h-32 flex-1 resize-none overflow-y-auto [field-sizing:content] [overflow-wrap:anywhere] rounded-xs outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring placeholder:text-muted-foreground/60"
           placeholder="Write your thoughts..."
         />
-        <div className="mt-1 text-right text-xs text-muted-foreground">{noteCount}/{limits.notes.maxLength}</div>
+        <div className="mt-1 text-right text-xs tabular-nums text-muted-foreground">{noteCount}/{limits.notes.maxLength}</div>
       </div>
 
       {/* Collections (B5): link-style text button in text-primary */}
@@ -356,7 +356,7 @@ function JournalBook({ open, onOpenChange, media, log, initialEntry, onSave }: L
       role="tabpanel"
       aria-labelledby="journal-tab-entries"
       className={cn(
-        "col-start-1 row-start-2 md:col-start-2 md:row-start-1 min-h-0 min-w-0 overflow-y-auto bg-background journal-right-page relative flex flex-col",
+        "col-start-1 row-start-2 md:col-start-2 md:row-start-1 min-h-0 min-w-0 overflow-y-auto overscroll-contain scroll-pt-16 bg-background journal-right-page relative flex flex-col",
         tab !== "entries" && "max-md:hidden"
       )}
     >

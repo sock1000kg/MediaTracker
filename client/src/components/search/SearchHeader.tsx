@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import { useId, type ReactNode } from "react"
 import { Search } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -26,6 +26,7 @@ interface SearchHeaderProps {
 
 /** Title, provider attribution and the search row every search page shares. */
 export function SearchHeader({ title, attribution, value, onChange, onSearch, busy, children, below, placeholder = SEARCH_PLACEHOLDER }: SearchHeaderProps) {
+  const inputId = useId()
   const limits = useLimits()
   // `before` puts the provider's logo ahead of its credit text (TMDB); otherwise it follows it (BGG)
   const logo = attribution.logo
@@ -52,7 +53,9 @@ export function SearchHeader({ title, attribution, value, onChange, onSearch, bu
       </div>
 
       <div className="flex flex-wrap gap-2 items-center">
+        <label htmlFor={inputId} className="sr-only">Search {title.toLowerCase()}</label>
         <Input
+          id={inputId}
           placeholder={placeholder}
           value={value}
           maxLength={limits.search.queryMaxLength}

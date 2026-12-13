@@ -52,6 +52,14 @@ export function ResultRow({ result, kind, isLogged, entryCount = 0, onLog, logAr
       <p className="mt-1 text-xs text-muted-foreground tabular-nums">
         <span className="font-semibold uppercase tracking-wide text-link">{resultKindLabel(kind)}</span>
         {parts.length > 0 && <> · {parts.join(" · ")}</>}
+        {url && (
+          <>
+            {" · "}
+            <a href={url} target="_blank" rel="noopener noreferrer" className="text-link underline-offset-4 hover:underline">
+              {resultProviderLabel(kind, result.source)}
+            </a>
+          </>
+        )}
       </p>
 
       {expand && <ExpandableChildren variant="row" {...expand} />}
@@ -62,12 +70,6 @@ export function ResultRow({ result, kind, isLogged, entryCount = 0, onLog, logAr
         <div className="mt-2 flex flex-wrap gap-1">
           {categories.map((cat) => <span key={cat} className="tag">{cat}</span>)}
         </div>
-      )}
-
-      {url && (
-        <a href={url} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-xs text-link underline-offset-4 hover:underline">
-          {resultProviderLabel(kind, result.source)}
-        </a>
       )}
     </RowShell>
   )

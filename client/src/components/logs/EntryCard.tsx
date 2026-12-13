@@ -2,7 +2,7 @@ import { useId } from "react"
 import type { EntryInput } from "@/types/mainTypes"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-import { COMMON_LANGUAGES, entryDateError, formatSuggestions, getTodayString } from "@/lib/logEntries"
+import { COMMON_LANGUAGES, entryDateError, entryDateErrors, formatSuggestions, getTodayString } from "@/lib/logEntries"
 import { entryDatesText } from "@/lib/logView"
 import { isChanged, isLongNote, type EntryCard as Card } from "@/lib/journalDraft"
 import { useLimits } from "@/hooks/useLimits"
@@ -83,10 +83,7 @@ export function EntryCard({
     const setEdition = (patch: NonNullable<EntryInput["edition"]>) => set({ edition: { ...(draft.edition ?? {}), ...patch } })
     const suggestions = formatSuggestions(media)
     const progressInputs = progressFields(media)
-    const startedError = started && started > today ? "Start date cannot be in the future" : null
-    const finishedError = finished && finished > today
-      ? "Finished date cannot be in the future"
-      : started && finished && finished < started ? "Finished date can't be before the start date" : null
+    const { started: startedError, finished: finishedError } = entryDateErrors(draft)
 
     return (
       <li className="min-w-0 space-y-4 py-2" aria-label={`Editing entry ${heading ?? dates}`}>
@@ -118,7 +115,7 @@ export function EntryCard({
               max={today}
               onChange={(e) => set({ startedAt: e.target.value || null })}
               aria-describedby={startedError ? `${id}-started-error` : undefined}
-              className="journal-field mt-1 block w-full min-w-0 py-1.5 text-sm outline-none"
+              className="journal-field mt-1 block w-full min-w-0 py-1.5 text-base md:text-sm outline-none"
             />
             {startedError && <p id={`${id}-started-error`} className="mt-1 text-xs text-destructive">{startedError}</p>}
           </div>
@@ -140,7 +137,7 @@ export function EntryCard({
               max={today}
               onChange={(e) => set({ finishedAt: e.target.value || null })}
               aria-describedby={finishedError ? `${id}-finished-error` : undefined}
-              className="journal-field mt-1 block w-full min-w-0 py-1.5 text-sm outline-none"
+              className="journal-field mt-1 block w-full min-w-0 py-1.5 text-base md:text-sm outline-none"
             />
             {finishedError && <p id={`${id}-finished-error`} className="mt-1 text-xs text-destructive">{finishedError}</p>}
           </div>
@@ -157,7 +154,7 @@ export function EntryCard({
                   min={0}
                   value={draft[p.key] ?? ""}
                   onChange={(e) => set({ [p.key]: e.target.value === "" ? null : Math.max(0, Math.floor(Number(e.target.value))) })}
-                  className="journal-field mt-1 block w-full min-w-0 py-1.5 text-sm outline-none"
+                  className="journal-field mt-1 block w-full min-w-0 py-1.5 text-base md:text-sm outline-none"
                 />
               </div>
             ))}
@@ -174,7 +171,7 @@ export function EntryCard({
               value={draft.edition?.format ?? ""}
               onChange={(e) => setEdition({ format: e.target.value })}
               maxLength={60}
-              className="journal-field mt-1 block w-full min-w-0 py-1.5 text-sm outline-none"
+              className="journal-field mt-1 block w-full min-w-0 py-1.5 text-base md:text-sm outline-none"
             />
             {suggestions.length > 0 && (
               <datalist id={`${id}-formats`}>
@@ -191,7 +188,7 @@ export function EntryCard({
               value={draft.edition?.language ?? ""}
               onChange={(e) => setEdition({ language: e.target.value })}
               maxLength={35}
-              className="journal-field mt-1 block w-full min-w-0 py-1.5 text-sm outline-none"
+              className="journal-field mt-1 block w-full min-w-0 py-1.5 text-base md:text-sm outline-none"
             />
             <datalist id={`${id}-languages`}>
               {COMMON_LANGUAGES.map((l) => <option key={l} value={l} />)}
@@ -207,10 +204,10 @@ export function EntryCard({
             onChange={(e) => set({ note: e.target.value })}
             maxLength={limits.logs.entryNoteMaxLength}
             rows={4}
-            className="mt-1 block w-full min-w-0 border-0 border-none bg-transparent font-display text-base leading-[1.7] max-h-72 min-h-24 resize-none overflow-y-auto [field-sizing:content] [overflow-wrap:anywhere] outline-none placeholder:text-muted-foreground/60"
-            placeholder="Thoughts on this time only (the review stays on the left page)"
+            className="mt-1 block w-full min-w-0 border-0 border-none bg-transparent font-display text-base leading-[1.7] max-h-72 min-h-24 resize-none overflow-y-auto [field-sizing:content] [overflow-wrap:anywhere] rounded-xs outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring placeholder:text-muted-foreground/60"
+            placeholder="Thoughts on this time only (your main review stays on the Log tab)"
           />
-          <div className="mt-1 text-right text-xs text-muted-foreground">
+          <div className="mt-1 text-right text-xs tabular-nums text-muted-foreground">
             {(draft.note?.length ?? 0)}/{limits.logs.entryNoteMaxLength}
           </div>
         </div>

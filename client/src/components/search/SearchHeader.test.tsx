@@ -9,6 +9,11 @@ import { SEARCH_PLACEHOLDER } from "@/lib/searchQuery"
 const base = { title: "Movie search", attribution: { href: "https://example.com", text: "Data" }, value: "", onChange: () => {} }
 
 describe("SearchHeader", () => {
+  it("exposes the search input via a programmatic accessible label", () => {
+    renderWithProviders(<SearchHeader {...base} onSearch={() => {}} busy={false} />)
+    expect(screen.getByRole("textbox", { name: /search movie search/i })).toBeInTheDocument()
+  })
+
   it("uses the shared placeholder and runs the search on Enter and on click", async () => {
     const onSearch = vi.fn()
     renderWithProviders(<SearchHeader {...base} onSearch={onSearch} busy={false} />)

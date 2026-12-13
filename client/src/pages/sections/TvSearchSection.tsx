@@ -2,8 +2,7 @@ import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { searchTv } from "@/api/search"
 import type { ExpandableChildrenProps } from "@/components/media-view/ExpandableChildren"
-import { ResultTile } from "@/components/search/ResultTile"
-import { ResultRow } from "@/components/search/ResultRow"
+import { ResultCard, ResultList } from "@/components/search/ResultList"
 import { SearchPageShell } from "@/components/search/SearchPageShell"
 import { SearchHeader } from "@/components/search/SearchHeader"
 import { SearchResults } from "@/components/search/SearchResults"
@@ -13,6 +12,7 @@ import { useProviderSearch } from "@/hooks/useProviderSearch"
 import { useSearchLogging } from "@/hooks/useSearchLogging"
 import { useStoredView } from "@/hooks/useStoredView"
 import { findLogForResult, isResultLogged } from "@/lib/utils"
+import { tmdbIdOf } from "@/lib/resultView"
 import { SEARCH_QUERY_OPTIONS, parseYear } from "@/lib/searchQuery"
 import { CLIENT_PROVIDERS } from "@/lib/providers"
 import type { Log } from "@/types/mainTypes"
@@ -31,12 +31,7 @@ interface TvShowItemProps {
 function TvShowItem({ show, view, logs, entryCount = 0, onLog }: TvShowItemProps) {
   const [expanded, setExpanded] = useState(false)
   const isShowLogged = isResultLogged(logs, show)
-  const tmdbExt = show.externalIds?.find((e) => e.provider === "tmdb")?.id
-  const tmdbId = tmdbExt
-    ? Number(tmdbExt)
-    : ((show.details as Record<string, unknown> | undefined)?.tmdbId as number | undefined) ??
-      Number(show.sourceId.replace(/^tv:/, ""))
-  const seasonsId = `tv-seasons-${tmdbId}`
+  const tmdbId = tmdbIdOf(show)
 
   const {
     data: seasonsData,
@@ -44,9 +39,9 @@ function TvShowItem({ show, view, logs, entryCount = 0, onLog }: TvShowItemProps
     error: seasonsError,
     refetch: refetchSeasons,
   } = useQuery({
-    ...fetchTvSeasonsQueryOptions(tmdbId),
+    ...fetchTvSeasonsQueryOptions(tmdbId ?? 0),
     ...SEARCH_QUERY_OPTIONS,
-    enabled: expanded && !Number.isNaN(tmdbId),
+    enabled: expanded && tmdbId != null,
   })
 
   const seasons = seasonsData?.seasons ?? []
@@ -54,7 +49,6 @@ function TvShowItem({ show, view, logs, entryCount = 0, onLog }: TvShowItemProps
   const expand: Omit<ExpandableChildrenProps, "variant"> = {
     expanded,
     onToggle: () => setExpanded((prev) => !prev),
-    controlsId: seasonsId,
     tileLabel: "Seasons",
     rowNoun: "seasons",
     showPosition: false,
@@ -78,22 +72,9 @@ function TvShowItem({ show, view, logs, entryCount = 0, onLog }: TvShowItemProps
     }),
   }
 
-  if (view === "grid") {
-    return (
-      <ResultTile
-        result={show}
-        kind="tv"
-        isLogged={isShowLogged}
-        entryCount={entryCount}
-        onLog={() => onLog(show)}
-        logAriaLabel={isShowLogged ? undefined : "Log show"}
-        expand={expand}
-      />
-    )
-  }
-
   return (
-    <ResultRow
+    <ResultCard
+      view={view}
       result={show}
       kind="tv"
       isLogged={isShowLogged}
@@ -130,17 +111,6 @@ export function TvSearchSection() {
 
   const handleLog = (item: TvResult | TvSeasonResult, parent?: TvResult) => openLog(item, { parent })
 
-  const showItems = search.visibleResults.map((show) => (
-    <TvShowItem
-      key={show.sourceId}
-      show={show}
-      view={view}
-      logs={search.logs}
-      entryCount={entryCountFor(show)}
-      onLog={handleLog}
-    />
-  ))
-
   return (
     <SearchPageShell page="tv">
       <SearchHeader
@@ -155,13 +125,20 @@ export function TvSearchSection() {
       </SearchHeader>
 
       <SearchResults query={query} search={search} hideLogged={hideLogged} onToggleHideLogged={toggleHideLogged} view={view} onView={setView}>
-        {view === "grid" ? (
-          <ul className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] sm:grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-x-5 gap-y-7">
-            {showItems}
-          </ul>
-        ) : (
-          <ul className="flex flex-col gap-3">{showItems}</ul>
-        )}
+        <ResultList
+          results={search.visibleResults}
+          view={view}
+          renderItem={(show, v) => (
+            <TvShowItem
+              key={show.sourceId}
+              show={show}
+              view={v}
+              logs={search.logs}
+              entryCount={entryCountFor(show)}
+              onLog={handleLog}
+            />
+          )}
+        />
       </SearchResults>
 
       {dialog}

@@ -48,18 +48,6 @@ export function MusicSearchSection() {
     openLog(track, { parent: album, existing })
   }
 
-  const albumItems = search.visibleResults.map((album) => (
-    <AlbumItem
-      key={album.sourceId}
-      album={album}
-      view={view}
-      logs={search.logs}
-      entryCount={entryCountFor(album)}
-      onLog={(item) => openLog(item)}
-      onMore={handleTrackMore}
-    />
-  ))
-
   return (
     <SearchPageShell page="music">
       <SearchHeader
@@ -76,13 +64,21 @@ export function MusicSearchSection() {
 
       <SearchResults query={query} search={search} hideLogged={hideLogged} onToggleHideLogged={toggleHideLogged} view={view} onView={setView}>
         {searchMode === "albums" ? (
-          view === "grid" ? (
-            <ul className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] sm:grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-x-5 gap-y-7">
-              {albumItems}
-            </ul>
-          ) : (
-            <ul className="flex flex-col gap-3">{albumItems}</ul>
-          )
+          <ResultList
+            results={search.visibleResults}
+            view={view}
+            renderItem={(album, v) => (
+              <AlbumItem
+                key={album.sourceId}
+                album={album}
+                view={v}
+                logs={search.logs}
+                entryCount={entryCountFor(album)}
+                onLog={(item) => openLog(item)}
+                onMore={handleTrackMore}
+              />
+            )}
+          />
         ) : (
           <ResultList
             results={search.visibleResults}

@@ -102,11 +102,28 @@ export function resultOriginalTitle(r: SearchResult): string | null {
   return o ? o : null
 }
 
+export function tmdbIdOf(r: SearchResult): number | null {
+  const ext = r.externalIds?.find((e) => e.provider === "tmdb")?.id
+  if (ext) {
+    const n = Number(ext)
+    if (Number.isFinite(n)) return n
+  }
+  const details = (r.details ?? {}) as Record<string, unknown>
+  if (typeof details.tmdbId === "number" && Number.isFinite(details.tmdbId)) return details.tmdbId
+  if (r.sourceId?.startsWith("tv:")) {
+    const raw = r.sourceId.replace(/^tv:/, "")
+    if (raw) {
+      const n = Number(raw)
+      if (Number.isFinite(n)) return n
+    }
+  }
+  return null
+}
+
 export function resultUrl(r: SearchResult): string | null {
   const details = (r.details ?? {}) as Record<string, unknown>
   if (typeof details.url === "string") return details.url
-  const tmdbExt = r.externalIds?.find(e => e.provider === "tmdb")?.id
-  const tmdbId = tmdbExt ? Number(tmdbExt) : (typeof details.tmdbId === "number" ? details.tmdbId : null)
+  const tmdbId = tmdbIdOf(r)
   if (r.subtype === "season" && tmdbId != null) {
     const sNum = (r as { position?: number }).position ?? (typeof details.seasonNumber === "number" ? details.seasonNumber : null)
     if (sNum != null) return formatTvSeasonUrl(tmdbId, sNum)

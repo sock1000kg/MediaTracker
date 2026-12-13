@@ -191,7 +191,7 @@ html {
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
   }
   body {
     @apply bg-background text-foreground;
@@ -200,9 +200,6 @@ html {
       var(--grain);
     background-blend-mode: normal, multiply;
     background-attachment: fixed;
-  }
-  :focus {
-    --tw-ring-color: color-mix(in oklab, var(--ring) 50%, transparent);
   }
   .dark img {
     opacity: 0.92;
@@ -372,6 +369,8 @@ button.user-tag:hover {
 
 @media (prefers-reduced-motion: reduce) {
   .animate-pulse,
+  [class*="animate-in"],
+  [class*="animate-out"],
   .bubble,
   .dude-hop,
   .hand-bob-left,

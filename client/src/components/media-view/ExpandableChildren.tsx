@@ -24,7 +24,6 @@ export interface ExpandableChildrenProps {
   variant: "tile" | "row"
   expanded: boolean
   onToggle: () => void
-  controlsId?: string
   /** Tile toggle label (e.g. "Tracks", "Seasons", or summary line). */
   tileLabel: string
   /** Row toggle noun ("tracks" or "seasons") and optional short summary. */
@@ -42,7 +41,6 @@ export function ExpandableChildren({
   variant,
   expanded,
   onToggle,
-  controlsId,
   tileLabel,
   rowNoun,
   rowSummary,
@@ -53,8 +51,7 @@ export function ExpandableChildren({
   emptyMessage,
   items,
 }: ExpandableChildrenProps) {
-  const generatedId = useId()
-  const panelId = controlsId ?? generatedId
+  const panelId = useId()
   const isTile = variant === "tile"
   const textSize = isTile ? "text-[11px]" : "text-xs"
 
@@ -92,7 +89,7 @@ export function ExpandableChildren({
                   <Button
                     size="sm"
                     variant="ghost"
-                    className={isTile ? "h-5 px-1 text-[10px]" : "h-6 px-2 text-xs"}
+                    className={isTile ? "h-6 px-1.5 text-xs" : "h-6 px-2 text-xs"}
                     aria-label={item.actionAriaLabel}
                     onClick={item.onAction}
                   >
@@ -127,7 +124,7 @@ export function ExpandableChildren({
   }
 
   return (
-    <>
+    <div>
       <button
         type="button"
         aria-expanded={expanded}
@@ -143,6 +140,6 @@ export function ExpandableChildren({
         {rowSummary && <span className="font-normal text-muted-foreground">· {rowSummary}</span>}
       </button>
       {panel}
-    </>
+    </div>
   )
 }

@@ -96,4 +96,12 @@ describe("details accessors", () => {
   it("cover token derives from source:sourceId", () => {
     expect(resultCoverToken(book)).toBe(coverTokenFromKey("openlibrary:b1"))
   })
+  it("tmdbIdOf extracts from externalIds, details, or tv: sourceId", async () => {
+    const { tmdbIdOf } = await import("./resultView")
+    expect(tmdbIdOf({ externalIds: [{ provider: "tmdb", id: "42" }], sourceId: "x" } as any)).toBe(42)
+    expect(tmdbIdOf({ details: { tmdbId: 99 }, sourceId: "x" } as any)).toBe(99)
+    expect(tmdbIdOf({ sourceId: "tv:1399" } as any)).toBe(1399)
+    expect(tmdbIdOf({ sourceId: "tv:abc" } as any)).toBeNull()
+    expect(tmdbIdOf({ sourceId: "other" } as any)).toBeNull()
+  })
 })

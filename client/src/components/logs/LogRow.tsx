@@ -1,4 +1,4 @@
-import { useId, useState } from "react"
+import { useState } from "react"
 import type { Log } from "@/types/mainTypes"
 import { formatLogDetails } from "@/lib/logDetails"
 import { displayRating, coverAspect, logDateLine } from "@/lib/logView"
@@ -24,7 +24,6 @@ interface LogRowProps {
 
 export function LogRow({ log, onEdit, onDelete, onTagClick, leading, extraActions, extraMenuItems, childrenLogs }: LogRowProps) {
   const [expanded, setExpanded] = useState(false)
-  const childrenId = useId()
   const { media } = log
   const userTags = log.tags ?? []
   const categories = media.genres ?? (Array.isArray(media.details?.categories) ? (media.details.categories as string[]) : [])
@@ -116,7 +115,6 @@ export function LogRow({ log, onEdit, onDelete, onTagClick, leading, extraAction
           variant="row"
           expanded={expanded}
           onToggle={() => setExpanded(!expanded)}
-          controlsId={childrenId}
           tileLabel={summaryLine ?? (isMusic ? "Tracks" : "Seasons")}
           rowNoun={isTvShow ? "seasons" : "tracks"}
           rowSummary={shortSummary}
