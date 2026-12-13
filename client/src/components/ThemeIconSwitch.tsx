@@ -1,5 +1,5 @@
 import { useEffect, useSyncExternalStore } from "react"
-import { Monitor, Moon, Sun, type LucideIcon } from "lucide-react"
+import { Monitor, Moon, Sun } from "lucide-react"
 import {
   commitThemePref,
   getThemePref,
@@ -8,17 +8,12 @@ import {
   type ThemePref,
 } from "@/lib/theme"
 import { cn } from "@/lib/utils"
+import { SegmentedControl, type SegmentedOption } from "@/components/ui/segmented-control"
 
-interface ThemeOption {
-  pref: ThemePref
-  label: string
-  icon: LucideIcon
-}
-
-const OPTIONS: readonly ThemeOption[] = [
-  { pref: "light", label: "Light theme", icon: Sun },
-  { pref: "dark", label: "Dark theme", icon: Moon },
-  { pref: "system", label: "Follow the system theme", icon: Monitor },
+const OPTIONS: readonly SegmentedOption<ThemePref>[] = [
+  { value: "light", ariaLabel: "Light theme", label: <Sun className="size-4" aria-hidden="true" /> },
+  { value: "dark", ariaLabel: "Dark theme", label: <Moon className="size-4" aria-hidden="true" /> },
+  { value: "system", ariaLabel: "Follow the system theme", label: <Monitor className="size-4" aria-hidden="true" /> },
 ]
 
 interface ThemeIconSwitchProps {
@@ -33,34 +28,14 @@ export default function ThemeIconSwitch({ className }: ThemeIconSwitchProps) {
   }, [])
 
   return (
-    <div
-      role="group"
-      aria-label="Theme options"
-      className={cn(
-        "inline-flex items-center rounded-full border border-border bg-card p-0.5 shadow-paper",
-        className,
-      )}
-    >
-      {OPTIONS.map(({ pref, label, icon: Icon }) => {
-        const isPressed = currentPref === pref
-        return (
-          <button
-            key={pref}
-            type="button"
-            aria-label={label}
-            aria-pressed={isPressed}
-            onClick={() => commitThemePref(pref)}
-            className={cn(
-              "flex size-8 items-center justify-center rounded-full transition-colors",
-              isPressed
-                ? "bg-secondary text-foreground shadow-xs"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            <Icon className="size-4" aria-hidden="true" />
-          </button>
-        )
-      })}
-    </div>
+    <SegmentedControl
+      options={OPTIONS}
+      value={currentPref}
+      onChange={commitThemePref}
+      ariaLabel="Theme options"
+      tone="secondary"
+      size="icon"
+      className={cn("p-0.5 bg-card shadow-paper", className)}
+    />
   )
 }

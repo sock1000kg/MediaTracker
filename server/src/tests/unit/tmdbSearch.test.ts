@@ -312,3 +312,40 @@ describe('enrichTmdbOnLog TV', () => {
         await expect(enrichTmdbOnLog('mock-user-1', tvData())).resolves.toBeNull()
     })
 })
+
+describe('TMDB TV season externalIds scoping', () => {
+    afterEach(() => { jest.restoreAllMocks() })
+
+    const rawShow = {
+        id: 60625,
+        name: 'Rick and Morty',
+        first_air_date: '2013-12-02',
+        seasons: [
+            { season_number: 1, name: 'Season 1', episode_count: 11, air_date: '2013-12-02' },
+            { season_number: 3, name: 'Season 3', episode_count: 10, air_date: '2017-04-01' },
+        ],
+    }
+
+    it('getSeason scopes externalIds to tv:<showId>:s<seasonNumber> instead of bare show ID', async () => {
+        const svc = new TmdbSearchService()
+        jest.spyOn(svc, 'fetchWithAuth').mockResolvedValue(rawShow)
+
+        const season = await svc.getSeason(60625, 1, { apiKey: V3 })
+        expect(season.sourceId).toBe('tv:60625:s1')
+        expect(season.externalIds).toEqual([{ provider: 'tmdb', id: 'tv:60625:s1' }])
+    })
+
+    it('fetchTvSeasons scopes each season externalIds to tv:<showId>:s<seasonNumber> while keeping bare show ID on show', async () => {
+        const svc = new TmdbSearchService()
+        jest.spyOn(svc, 'getUserApiKey').mockResolvedValue(V3)
+        jest.spyOn(svc as unknown as { fetchJson: (u: URL, k: string) => Promise<unknown> }, 'fetchJson').mockResolvedValue(rawShow)
+        jest.spyOn(prisma.mediaExternalId, 'findMany').mockResolvedValue([] as never)
+
+        const { show, seasons } = await svc.fetchTvSeasons('mock-user-1', 60625)
+        expect(show.externalIds).toEqual([{ provider: 'tmdb', id: '60625' }])
+        expect(seasons.map(s => s.externalIds)).toEqual([
+            [{ provider: 'tmdb', id: 'tv:60625:s1' }],
+            [{ provider: 'tmdb', id: 'tv:60625:s3' }],
+        ])
+    })
+})

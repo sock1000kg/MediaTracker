@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Button } from "@/components/ui/button"
+import { SegmentedControl } from "@/components/ui/segmented-control"
 import { TagInput } from "@/components/tags/TagInput"
 import { Cover } from "@/components/media-view/Cover"
 import { AddToCollectionDialog } from "@/components/collections/AddToCollectionDialog"
@@ -463,25 +464,17 @@ function JournalBook({ open, onOpenChange, media, log, initialEntry, onSave }: L
           {/* Phones only (< md): close button at top right above/beside pill tabs */}
           {isPhone && (
             <div className="col-start-1 row-start-1 flex items-center justify-between px-4 pt-3 pb-2 md:hidden">
-              <div role="tablist" aria-label="Log pages" className="inline-flex rounded-full bg-secondary/80 p-1">
-                {(["log", "entries"] as const).map((t) => (
-                  <button
-                    key={t}
-                    id={`journal-tab-${t}`}
-                    type="button"
-                    role="tab"
-                    aria-selected={tab === t}
-                    aria-controls={`journal-panel-${t}`}
-                    onClick={() => setTab(t)}
-                    className={cn(
-                      "rounded-full px-4 py-1 text-xs font-medium transition-colors",
-                      tab === t ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    {t === "log" ? "Log" : `Entries (${live.length})`}
-                  </button>
-                ))}
-              </div>
+              <SegmentedControl
+                role="tablist"
+                ariaLabel="Log pages"
+                tone="card"
+                value={tab}
+                onChange={setTab}
+                options={[
+                  { value: "log", label: "Log", id: "journal-tab-log", ariaControls: "journal-panel-log" },
+                  { value: "entries", label: `Entries (${live.length})`, id: "journal-tab-entries", ariaControls: "journal-panel-entries" },
+                ]}
+              />
               <Button type="button" size="icon" variant="ghost" aria-label="Close" onClick={requestClose} className="rounded-full">
                 <X className="size-4" />
               </Button>

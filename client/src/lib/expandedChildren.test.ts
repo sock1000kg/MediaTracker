@@ -7,6 +7,7 @@ import {
   mergeAlbumTracks,
   mergeTvSeasons,
   resolveMusicBrainzIds,
+  resolveTmdbId,
   type DbChild,
 } from "./expandedChildren"
 
@@ -30,6 +31,38 @@ const makeLog = (id: string, media: Media): Log => ({
   entryCount: 0,
   tags: [],
   media,
+})
+
+describe("resolveTmdbId", () => {
+  it("resolves 60625 when externalIds has a tv:-prefixed TMDB externalId", () => {
+    const media = makeMedia({
+      provider: "tmdb",
+      providerId: "tv:60625",
+      externalIds: [{ provider: "tmdb", externalId: "tv:60625" }],
+    })
+
+    expect(resolveTmdbId(media, {})).toBe(60625)
+  })
+
+  it("resolves 60625 when externalIds has a bare numeric TMDB externalId", () => {
+    const media = makeMedia({
+      provider: "tmdb",
+      providerId: "tv:60625",
+      externalIds: [{ provider: "tmdb", externalId: "60625" }],
+    })
+
+    expect(resolveTmdbId(media, {})).toBe(60625)
+  })
+
+  it("falls back to media.providerId when externalIds is empty", () => {
+    const media = makeMedia({
+      provider: "tmdb",
+      providerId: "tv:60625",
+      externalIds: [],
+    })
+
+    expect(resolveTmdbId(media, {})).toBe(60625)
+  })
 })
 
 describe("resolveMusicBrainzIds", () => {

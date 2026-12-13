@@ -61,4 +61,57 @@ describe("findLogForResult and isResultLogged", () => {
     expect(isResultLogged(logs, { source: "anilist", sourceId: "anime-999", details: null })).toBe(false)
     expect(isResultLogged(logs, { source: "anilist", sourceId: "anime-999", details: { idMal: null } })).toBe(false)
   })
+
+  it("does not match a season log (even with bare show externalId) to a show result", () => {
+    const legacySeasonLogs = [
+      {
+        id: 10,
+        media: {
+          provider: "tmdb",
+          providerId: "tv:60625:s3",
+          subtype: "season",
+          externalIds: [{ provider: "tmdb", externalId: "60625" }],
+        },
+      },
+    ]
+
+    const showResult = {
+      source: "tmdb",
+      sourceId: "tv:60625",
+      subtype: "show",
+      externalIds: [{ provider: "tmdb", id: "60625" }],
+    }
+
+    expect(findLogForResult(legacySeasonLogs, showResult)).toBeUndefined()
+  })
+
+  it("does not match Season 3's log to Season 2 when seasons use scoped tv:<id>:s<n> externalIds", () => {
+    const seasonLogs = [
+      {
+        id: 11,
+        media: {
+          provider: "tmdb",
+          providerId: "tv:60625:s3",
+          subtype: "season",
+          externalIds: [{ provider: "tmdb", externalId: "tv:60625:s3" }],
+        },
+      },
+    ]
+
+    const season2 = {
+      source: "tmdb",
+      sourceId: "tv:60625:s2",
+      subtype: "season",
+      externalIds: [{ provider: "tmdb", id: "tv:60625:s2" }],
+    }
+    const season3 = {
+      source: "tmdb",
+      sourceId: "tv:60625:s3",
+      subtype: "season",
+      externalIds: [{ provider: "tmdb", id: "tv:60625:s3" }],
+    }
+
+    expect(findLogForResult(seasonLogs, season2)).toBeUndefined()
+    expect(findLogForResult(seasonLogs, season3)).toBe(seasonLogs[0])
+  })
 })

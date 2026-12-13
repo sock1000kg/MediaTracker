@@ -415,7 +415,7 @@ export class TmdbSearchService {
             details: {
                 episodeCount: seasonItem.episode_count ?? undefined,
             },
-            externalIds: [{ provider: "tmdb", id: String(id) }],
+            externalIds: [{ provider: "tmdb", id: `tv:${id}:s${n}` }],
         }
     }
 
@@ -567,7 +567,7 @@ export class TmdbSearchService {
                 details: {
                     episodeCount: s.episode_count ?? undefined,
                 },
-                externalIds: [{ provider: "tmdb", id: String(d.id) }],
+                externalIds: [{ provider: "tmdb", id: `tv:${d.id}:s${s.season_number}` }],
             }
         })
 

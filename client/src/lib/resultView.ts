@@ -111,11 +111,8 @@ export function tmdbIdOf(r: SearchResult): number | null {
   const details = (r.details ?? {}) as Record<string, unknown>
   if (typeof details.tmdbId === "number" && Number.isFinite(details.tmdbId)) return details.tmdbId
   if (r.sourceId?.startsWith("tv:")) {
-    const raw = r.sourceId.replace(/^tv:/, "")
-    if (raw) {
-      const n = Number(raw)
-      if (Number.isFinite(n)) return n
-    }
+    const m = r.sourceId.match(/^tv:(\d+)/)
+    if (m) return Number(m[1])
   }
   return null
 }

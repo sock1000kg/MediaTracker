@@ -43,6 +43,7 @@ type LoggedLike = {
   media: {
     provider?: string | null
     providerId?: string | null
+    subtype?: string | null
     externalIds?: Array<{ provider: string; externalId: string }> | null
   }
 }
@@ -64,6 +65,7 @@ export function findLogForResult<L extends LoggedLike>(
 ): L | undefined {
   return logs.find(l => {
     if (!l.media) return false
+    if (l.media.subtype && item.subtype && l.media.subtype !== item.subtype) return false
 
     // 1. Match through externalIds if present
     if (l.media.externalIds && l.media.externalIds.length > 0) {

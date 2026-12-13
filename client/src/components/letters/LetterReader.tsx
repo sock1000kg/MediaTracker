@@ -11,7 +11,7 @@ export function LetterReader({ letter, onClose }: { letter: Letter; onClose: () 
           <DialogTitle className="font-display [overflow-wrap:anywhere]">{letter.media.title}</DialogTitle>
           <DialogDescription>Written {formatLogDate(letter.created_at)}</DialogDescription>
         </DialogHeader>
-        <p className="whitespace-pre-wrap font-display text-base leading-[1.7] [overflow-wrap:anywhere]">{letter.body}</p>
+        <p className="letter-body-reveal whitespace-pre-wrap font-display text-base leading-[1.7] [overflow-wrap:anywhere]">{letter.body}</p>
       </DialogContent>
     </Dialog>
   )

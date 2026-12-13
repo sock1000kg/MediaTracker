@@ -101,6 +101,8 @@ describe("details accessors", () => {
     expect(tmdbIdOf({ externalIds: [{ provider: "tmdb", id: "42" }], sourceId: "x" } as any)).toBe(42)
     expect(tmdbIdOf({ details: { tmdbId: 99 }, sourceId: "x" } as any)).toBe(99)
     expect(tmdbIdOf({ sourceId: "tv:1399" } as any)).toBe(1399)
+    expect(tmdbIdOf({ sourceId: "tv:60625:s1", externalIds: [{ provider: "tmdb", id: "tv:60625:s1" }] } as any)).toBe(60625)
+    expect(resultUrl({ subtype: "season", position: 1, sourceId: "tv:60625:s1", externalIds: [{ provider: "tmdb", id: "tv:60625:s1" }] } as any)).toBe("https://www.themoviedb.org/tv/60625/season/1")
     expect(tmdbIdOf({ sourceId: "tv:abc" } as any)).toBeNull()
     expect(tmdbIdOf({ sourceId: "other" } as any)).toBeNull()
   })

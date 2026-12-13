@@ -7,6 +7,7 @@ import { useLogsBackdrop } from "@/hooks/useLogsBackdrop"
 import { writeLogsBackdrop } from "@/lib/logsBackdrop"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
+import { SegmentedControl } from "@/components/ui/segmented-control"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -347,31 +348,13 @@ function PreferencesSection() {
       <div className="divide-y divide-border">
         <div className="pb-4 space-y-2">
           <span id="pref-theme-label" className="block text-sm font-semibold text-foreground">Theme</span>
-          <div
-            role="group"
-            aria-labelledby="pref-theme-label"
-            className="inline-flex flex-wrap rounded-full border border-border bg-background p-1 gap-1"
-          >
-            {THEME_LABELS.map((t) => {
-              const active = theme === t.value
-              return (
-                <button
-                  key={t.value}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setTheme(t.value)}
-                  className={cn(
-                    "rounded-full px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    active
-                      ? "bg-primary text-primary-foreground shadow-xs"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  {t.label}
-                </button>
-              )
-            })}
-          </div>
+          <SegmentedControl
+            options={THEME_LABELS}
+            value={theme}
+            onChange={setTheme}
+            ariaLabelledBy="pref-theme-label"
+            tone="primary"
+          />
         </div>
 
         <div className="py-4 flex items-start justify-between gap-4">

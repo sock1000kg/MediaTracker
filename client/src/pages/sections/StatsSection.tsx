@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query"
 import EmptyState from "@/components/EmptyState"
 import { PageShell } from "@/components/layout/PageShell"
 import { Label } from "@/components/ui/label"
+import { SegmentedControl } from "@/components/ui/segmented-control"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { DataTable, StatsFigure } from "@/components/stats/StatsFigure"
 import { Histogram, Legend, RankedList, TimeChart, TypeBars } from "@/components/stats/charts"
@@ -17,7 +18,7 @@ import {
 } from "@/lib/stats"
 import { computeTypeStatsFor } from "@/lib/typeStats"
 import { EMPTY_LINES, pickLoadingLine, pickStatsLine } from "@/lib/whimsy"
-import { cn, writeStoredString } from "@/lib/utils"
+import { writeStoredString } from "@/lib/utils"
 import { dudeSay } from "@/lib/dude"
 
 const RANGE_KEY = "stats.range"
@@ -180,34 +181,10 @@ export default function StatsSection() {
   const hasLogs = logs.length > 0
 
   // Tabs for type selection
-  const tabRefs = useRef<(HTMLButtonElement | null)[]>([])
   const tabs = useMemo(() => [
     { value: "all", label: "All types" },
     ...types.map((t) => ({ value: t.type, label: typeLabel(t.type) })),
   ], [types])
-
-  const handleTabKeyDown = (e: React.KeyboardEvent, index: number) => {
-    let next = -1
-    if (e.key === "ArrowRight" || e.key === "ArrowDown") {
-      e.preventDefault()
-      next = (index + 1) % tabs.length
-    } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
-      e.preventDefault()
-      next = (index - 1 + tabs.length) % tabs.length
-    } else if (e.key === "Home") {
-      e.preventDefault()
-      next = 0
-    } else if (e.key === "End") {
-      e.preventDefault()
-      next = tabs.length - 1
-    }
-
-    if (next !== -1) {
-      const targetTab = tabs[next]
-      setType(targetTab.value)
-      tabRefs.current[next]?.focus()
-    }
-  }
 
   const sectionSuffix = selectedType === "all" ? "" : ` · ${typeLabel(selectedType)}`
 
@@ -248,35 +225,14 @@ export default function StatsSection() {
 
             {/* Type tabs */}
             {tabs.length > 1 && (
-              <div
+              <SegmentedControl
                 role="tablist"
-                aria-label="Filter stats by type"
-                className="inline-flex flex-wrap gap-1 rounded-lg border border-border p-0.5 text-xs w-fit"
-              >
-                {tabs.map((tab, idx) => {
-                  const isSelected = (selectedType === "all" && tab.value === "all") ||
-                    (selectedType.toLowerCase() === tab.value.toLowerCase())
-                  return (
-                    <button
-                      key={tab.value}
-                      ref={(el) => { tabRefs.current[idx] = el }}
-                      role="tab"
-                      aria-selected={isSelected}
-                      tabIndex={isSelected ? 0 : -1}
-                      onClick={() => setType(tab.value)}
-                      onKeyDown={(e) => handleTabKeyDown(e, idx)}
-                      className={cn(
-                        "rounded-md px-3 py-1 font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors cursor-pointer",
-                        isSelected
-                          ? "bg-primary text-primary-foreground"
-                          : "text-muted-foreground hover:text-foreground",
-                      )}
-                    >
-                      {tab.label}
-                    </button>
-                  )
-                })}
-              </div>
+                ariaLabel="Filter stats by type"
+                tone="primary"
+                value={selectedType}
+                onChange={setType}
+                options={tabs}
+              />
             )}
           </div>
         ) : undefined
@@ -323,19 +279,16 @@ export default function StatsSection() {
                 title={`Logged over time${sectionSuffix}`}
                 summary={timeSummary}
                 controls={range.mode === "all" ? (
-                  <div role="group" aria-label="Group the chart" className="inline-flex rounded-lg border border-border p-0.5 text-xs">
-                    {(["month", "year"] as const).map((g) => (
-                      <button
-                        key={g}
-                        type="button"
-                        aria-pressed={granularity === g}
-                        onClick={() => setGranularity(g)}
-                        className={`rounded-md px-3 py-1 font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring ${granularity === g ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
-                      >
-                        By {g}
-                      </button>
-                    ))}
-                  </div>
+                  <SegmentedControl
+                    options={[
+                      { value: "month", label: "By month" },
+                      { value: "year", label: "By year" },
+                    ]}
+                    value={granularity}
+                    onChange={setGranularity}
+                    ariaLabel="Group the chart"
+                    tone="card"
+                  />
                 ) : undefined}
                 chart={<TimeChart months={months} colorOf={colorOf} order={typeOrder} unit={unit} />}
                 footer={<Legend entries={legend} />}
