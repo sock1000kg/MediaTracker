@@ -100,7 +100,6 @@ function ImportCard({
                 return
             }
             setServerMessage(error.message || "Import failed")
-            setTimeout(() => setServerMessage(null), 3000)
         }
     })
 
@@ -120,11 +119,12 @@ function ImportCard({
         if (!selectedFile || busy) return
         // Picking a new file starts a new import: drop the previous job's summary
         setJobId(null)
+        setServerMessage(null)
         await startMutation.mutateAsync(selectedFile).catch(() => undefined)
     }
 
     return (
-        <div className="bg-card rounded-lg p-4 border border-border">
+        <div className="rounded-xl border border-border bg-card p-4 shadow-paper">
             {/* One row: name and formats on the left, file picker and upload on the right */}
             <form onSubmit={handleSubmit} className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
@@ -150,7 +150,7 @@ function ImportCard({
                         variant="amber"
                         disabled={!selectedFile || busy}
                     >
-                        {busy ? "Importing..." : "Upload"}
+                        {busy ? "Importing…" : "Upload"}
                     </Button>
                 </div>
             </form>
@@ -189,14 +189,14 @@ function ImportCard({
 
             {/* General Error Message */}
             {serverMessage && (
-                <p className="mt-3 text-sm text-destructive">
+                <p role="alert" className="mt-3 text-sm text-destructive">
                     {serverMessage}
                 </p>
             )}
 
             {/* Job failed */}
             {job?.status === "failed" && (
-                <p className="mt-3 text-sm text-destructive">
+                <p role="alert" className="mt-3 text-sm text-destructive">
                     {job.error || "Import failed"}
                 </p>
             )}
@@ -214,19 +214,19 @@ function ImportCard({
                     <h4 className="font-semibold text-foreground mb-2">Import Summary</h4>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 mb-4 text-center">
                         <div className="p-2 bg-tag rounded text-tag-foreground">
-                            <span className="block text-xl font-bold">{importResult.imported}</span>
+                            <span className="block text-xl font-bold tabular-nums">{importResult.imported}</span>
                             Imported
                         </div>
                         <div className="p-2 bg-card border border-link/40 rounded text-link">
-                            <span className="block text-xl font-bold">{importResult.skipped}</span>
+                            <span className="block text-xl font-bold tabular-nums">{importResult.skipped}</span>
                             Skipped
                         </div>
                         <div className="p-2 bg-accent rounded text-accent-foreground">
-                            <span className="block text-xl font-bold">{importResult.updated}</span>
+                            <span className="block text-xl font-bold tabular-nums">{importResult.updated}</span>
                             Updated
                         </div>
                         <div className={`p-2 rounded ${importResult.failures.length > 0 ? 'bg-destructive/10 text-destructive' : 'bg-muted text-muted-foreground'}`}>
-                            <span className="block text-xl font-bold">{importResult.failures.length}</span>
+                            <span className="block text-xl font-bold tabular-nums">{importResult.failures.length}</span>
                             Failed
                         </div>
                     </div>
@@ -265,11 +265,11 @@ function ImportCard({
                                     <tbody>
                                         {importResult.failures.map((fail, idx) => (
                                             <tr key={idx} className="border-b last:border-0 hover:bg-destructive/10">
-                                                <td className="py-1 text-muted-foreground">{fail.row === -1 ? "-" : fail.row}</td>
-                                                <td className="py-1 font-medium truncate max-w-[150px]" title={fail.title}>
+                                                <td className="py-1 text-muted-foreground tabular-nums align-top">{fail.row === -1 ? "-" : fail.row}</td>
+                                                <td className="py-1 font-medium align-top break-words">
                                                     {fail.title}
                                                 </td>
-                                                <td className="py-1 text-destructive truncate max-w-[200px]" title={fail.reason}>
+                                                <td className="py-1 text-destructive align-top break-words">
                                                     {fail.reason}
                                                 </td>
                                             </tr>
@@ -303,7 +303,7 @@ export function ImportsForm({ onNavigateToApiKeys }: ImportsFormProps = {}) {
             <button
                 type="button"
                 onClick={onNavigateToApiKeys}
-                className="text-primary underline hover:text-primary/80 focus:outline-none"
+                className="text-primary underline hover:text-primary/80 rounded-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
                 Settings → API Keys
             </button>
@@ -312,16 +312,18 @@ export function ImportsForm({ onNavigateToApiKeys }: ImportsFormProps = {}) {
     ) : null
 
     return (
-        <div className="px-4">
+        <div className="space-y-4">
             {/* Info Text */}
-            <p className="text-muted-foreground text-sm">
-                Import your library from an export.
-            </p>
-            <p className="text-muted-foreground text-xs mb-6">
-                The imported medias will not be in the &apos;Your Medias&apos; tab
-            </p>
+            <div>
+                <p className="text-muted-foreground text-sm">
+                    Import your library from an export.
+                </p>
+                <p className="text-muted-foreground text-xs">
+                    Imported items won&apos;t appear in the Medias tab.
+                </p>
+            </div>
 
-            <div className="flex flex-col gap-3">
+            <div className="space-y-4">
                 <ImportCard
                     title="Goodreads"
                     formats=".csv"

@@ -3,6 +3,7 @@ import { EMPTY_LINES, pickLoadingLine } from "@/lib/whimsy"
 import { useState } from "react"
 
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 
 import { deleteMediaType, editMediaType, createMediaType, deleteWarningMediaType } from "@/api/mediaType"
 
@@ -77,13 +78,13 @@ export default function MediaTypesSection() {
     <div className="space-y-4">
       <label className="block">
         <span className="text-sm">Name</span>
-        <input
+        <Input
           type="text"
           value={formData.name ?? ""}
           onChange={(e) =>
             setFormData((prev) => ({ ...prev, name: e.target.value }))
           }
-          className="mt-1 block w-full rounded-md border border-input bg-card px-3 py-2 text-sm focus:ring-2 focus:outline-none "
+          className="mt-1"
           placeholder="Media type name (e.g. Book, Movie, Game)"
         />
       </label>
@@ -113,26 +114,28 @@ export default function MediaTypesSection() {
       )}
 
       {/* Media Type list */}
-      <div className="flex-1 overflow-y-auto min-h-0 scrollbar-hide">
+      <div className="flex-1 overflow-y-auto min-h-0">
         {!(mediaTypes.length > 0) && !isPending && <EmptyState line={EMPTY_LINES.noTypes}><p>You have no media types. Create one!</p></EmptyState>}
         {!isPending && (
-          <ul className="space-y-2">
+          <ul className="px-4 sm:px-6 pb-6 space-y-2">
             {mediaTypes
               .slice() //copy so we dont mess with cache
               .sort((a,b) => a.name.localeCompare(b.name)) // alphabetical sort
               .map((mediaType) => (
-              <li key={mediaType.id} className="p-3 rounded-xl border border-border bg-card shadow-paper transition-colors hover:border-border-strong m-4">
+              <li key={mediaType.id} className="p-3 rounded-xl border border-border bg-card shadow-paper transition-colors hover:border-border-strong">
                 <div className="flex justify-between items-center">
                   {/* Left side info */}
-                  <div className="flex-col items-center gap-1">
+                  <div className="flex items-center gap-2">
                     <p className="font-bold text-foreground">{capitalise(mediaType.name)}</p>
-                    {(mediaType.userId == null || mediaType.userId === "0") && <p className="text-xs">(system)</p>}
+                    {(mediaType.userId == null || mediaType.userId === "0") && (
+                      <span className="tag">System</span>
+                    )}
                   </div>
 
                   {/* Right side info */}
                   <div className="flex items-center gap-4">
                     {/* Creation date display */}
-                    <span className="text-xs rounded-2xl px-2 py-0.5 bg-tag text-tag-foreground tabular-nums">
+                    <span className="text-xs text-muted-foreground tabular-nums">
                       {new Date(mediaType.created_at).toLocaleDateString("en-US", {
                         year: "numeric",
                         month: "short",
@@ -143,7 +146,7 @@ export default function MediaTypesSection() {
                     {/* Edit button */}
                     <Button
                       size="sm" 
-                      variant="amber"
+                      variant="ghost"
                       onClick={() => handleEditClick(mediaType)}
                     >
                       Edit
@@ -152,7 +155,8 @@ export default function MediaTypesSection() {
                     {/* Delete Button */}
                     <Button 
                       size="sm" 
-                      variant="destructive"
+                      variant="ghost"
+                      className="text-destructive hover:text-destructive hover:bg-destructive/10"
                       onClick={() => handleDeleteClick(mediaType)}
                     >
                       Delete
@@ -170,7 +174,7 @@ export default function MediaTypesSection() {
             open={openDialog === "deleteConfirm"} 
             onOpenChange={(isOpen) => setOpenDialog(isOpen ? "deleteConfirm" : null)}
             target={target}
-            description={`Are you sure you want to delete '${target}'?`}
+            description={`Are you sure you want to delete '${target?.name ?? "this media type"}'?`}
             onWarning={deleteWarningMediaType}
             onDelete={deleteMutation.mutateAsync}
           />

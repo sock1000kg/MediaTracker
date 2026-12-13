@@ -5,10 +5,10 @@ import { useIsMutating, useMutation, useMutationState, useQuery, useQueryClient 
 import BlueDude from "@/components/BlueDude"
 import { useLogsBackdrop } from "@/hooks/useLogsBackdrop"
 import { writeLogsBackdrop } from "@/lib/logsBackdrop"
+import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Separator } from "@/components/ui/separator"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import {
   AlertDialog,
@@ -23,14 +23,12 @@ import {
 import { changePassword, deleteAccount, exportData, updateProfile, type ExportFormat } from "@/api/user"
 import { fetchMeQueryOptions } from "@/queryOptions/fetchMeQueryOptions"
 import { PREFS_MUTATION_KEY, usePreferences } from "@/hooks/usePreferences"
-import { effectiveHideLogged } from "@/lib/preferences"
-import { readStoredBool, writeStoredBool } from "@/lib/utils"
 import { useThemePref } from "@/hooks/useThemePref"
 import { pickLoadingLine } from "@/lib/whimsy"
 import { passwordProblems } from "@/lib/passwordRules"
 import type { ThemePref } from "@/lib/theme"
 import { AVAILABLE_SORT_FIELDS_LOGS, AVAILABLE_SORT_FIELDS_MEDIAS, type SortDirection, type SortField } from "@/types/sort"
-import type { SortPref, StartTab, UserProfile } from "@/types/user"
+import type { SortPref, UserProfile } from "@/types/user"
 
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong")
 
@@ -40,21 +38,6 @@ const THEME_LABELS: { value: ThemePref; label: string }[] = [
   { value: "light", label: "Daylight" },
   { value: "dark", label: "Lamplight" },
   { value: "system", label: "Follow the window" },
-]
-
-const TAB_LABELS: { value: StartTab; label: string }[] = [
-  { value: "logs", label: "Logs" },
-  { value: "medias", label: "Medias" },
-  { value: "collections", label: "Collections" },
-  { value: "mediaTypes", label: "Media Types" },
-  { value: "stats", label: "Stats" },
-  { value: "bookSearch", label: "Book search" },
-  { value: "musicSearch", label: "Music search" },
-  { value: "animeSearch", label: "Anime & manga search" },
-  { value: "movieSearch", label: "Movie search" },
-  { value: "tvSearch", label: "TV search" },
-  { value: "gameSearch", label: "Game search" },
-  { value: "settings", label: "Settings" },
 ]
 
 const DEMO_NOTICE =
@@ -70,9 +53,9 @@ function DemoOffSection({ title }: { title: string }) {
   )
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({ title, className, children }: { title: string; className?: string; children: React.ReactNode }) {
   return (
-    <section className="space-y-3">
+    <section className={cn("rounded-xl border border-border bg-card p-5 shadow-paper space-y-4", className)}>
       <h2 className="font-display text-lg font-semibold">{title}</h2>
       {children}
     </section>
@@ -91,7 +74,7 @@ function FieldError({ id, message }: { id: string; message?: string | null }) {
 /** A polite live region that stays mounted so announcements are picked up. */
 function Status({ message, className = "text-link" }: { message: string | null; className?: string }) {
   return (
-    <p role="status" aria-live="polite" className={`min-h-5 text-sm ${className}`}>
+    <p role="status" aria-live="polite" className={cn(message ? "min-h-5 text-sm" : "sr-only", className)}>
       {message}
     </p>
   )
@@ -141,26 +124,26 @@ function ProfileSection({ me }: { me: UserProfile }) {
 
   return (
     <Section title="Profile">
-      <form onSubmit={submit} className="space-y-3 max-w-sm">
+      <form onSubmit={submit} className="space-y-4">
         <div className="space-y-1">
-          <Label htmlFor="profile-username">Username</Label>
-          <p id="profile-username" className="text-sm text-muted-foreground">{me.username}</p>
+          <Label htmlFor="profile-username" className="text-xs font-medium text-muted-foreground">Username</Label>
+          <p id="profile-username" className="text-sm font-medium text-foreground">{me.username}</p>
         </div>
-        <div className="space-y-1">
+        <div className="space-y-2">
           <Label htmlFor="profile-display-name">Display name</Label>
-          <Input
-            id="profile-display-name"
-            value={displayName}
-            aria-invalid={!!error}
-            aria-describedby={error ? "profile-display-name-error" : undefined}
-            onChange={(e) => setDisplayName(e.target.value)}
-          />
+          <div className="flex items-center gap-2">
+            <Input
+              id="profile-display-name"
+              value={displayName}
+              aria-invalid={!!error}
+              aria-describedby={error ? "profile-display-name-error" : undefined}
+              onChange={(e) => setDisplayName(e.target.value)}
+            />
+            <Button type="submit" variant="amber" disabled={mutation.isPending}>
+              {mutation.isPending ? "Saving…" : "Save"}
+            </Button>
+          </div>
           <FieldError id="profile-display-name-error" message={error} />
-        </div>
-        <div className="flex items-center gap-3">
-          <Button type="submit" variant="amber" size="sm" disabled={mutation.isPending}>
-            {mutation.isPending ? "Saving..." : "Save"}
-          </Button>
           <Status message={saved} />
         </div>
       </form>
@@ -217,8 +200,8 @@ function PasswordSection() {
 
   return (
     <Section title="Password">
-      <form onSubmit={submit} className="space-y-3 max-w-sm">
-        <div className="space-y-1">
+      <form onSubmit={submit} className="space-y-4">
+        <div className="space-y-2">
           <Label htmlFor="pw-current">Current password</Label>
           <Input
             id="pw-current"
@@ -231,7 +214,7 @@ function PasswordSection() {
           />
           <FieldError id="pw-current-error" message={currentError} />
         </div>
-        <div className="space-y-1">
+        <div className="space-y-2">
           <Label htmlFor="pw-new">New password</Label>
           <Input
             id="pw-new"
@@ -247,7 +230,7 @@ function PasswordSection() {
           </p>
           <FieldError id="pw-new-error" message={nextError} />
         </div>
-        <div className="space-y-1">
+        <div className="space-y-2">
           <Label htmlFor="pw-confirm">Confirm new password</Label>
           <Input
             id="pw-confirm"
@@ -268,7 +251,7 @@ function PasswordSection() {
             size="sm"
             disabled={mutation.isPending || !current || !next || !confirm}
           >
-            {mutation.isPending ? "Changing..." : "Change password"}
+            {mutation.isPending ? "Changing…" : "Change password"}
           </Button>
           <Status message={done} />
         </div>
@@ -295,8 +278,8 @@ function SortRow({
   const direction: SortDirection = value?.direction ?? "asc"
   return (
     <div className="flex flex-wrap items-end gap-3">
-      <div className="space-y-1">
-        <Label htmlFor={`${idPrefix}-field`}>{label}</Label>
+      <div className="space-y-1.5">
+        <Label htmlFor={`${idPrefix}-field`} className="text-xs font-medium text-muted-foreground">{label}</Label>
         <Select
           value={value?.field ?? NONE}
           onValueChange={(v) => onChange(v === NONE ? [] : [{ field: v as SortField, direction }])}
@@ -312,8 +295,8 @@ function SortRow({
           </SelectContent>
         </Select>
       </div>
-      <div className="space-y-1">
-        <Label htmlFor={`${idPrefix}-dir`}>Direction</Label>
+      <div className="space-y-1.5">
+        <Label htmlFor={`${idPrefix}-dir`} className="text-xs font-medium text-muted-foreground">Direction</Label>
         <Select
           value={direction}
           disabled={!value}
@@ -344,20 +327,6 @@ function PreferencesSection() {
     null
   )
   const saveError = latest?.status === "error"
-  const [localHide, setLocalHide] = useState({
-    books: readStoredBool("hideLogged.books"),
-    music: readStoredBool("hideLogged.music"),
-    anime: readStoredBool("hideLogged.anime"),
-    movies: readStoredBool("hideLogged.movies"),
-    tv: readStoredBool("hideLogged.tv"),
-    games: readStoredBool("hideLogged.games"),
-  })
-  const hideValue = (k: "books" | "music" | "anime" | "movies" | "tv" | "games") => effectiveHideLogged(prefs.hideLogged?.[k], localHide[k])
-  const setHide = (k: "books" | "music" | "anime" | "movies" | "tv" | "games", next: boolean) => {
-    writeStoredBool(`hideLogged.${k}`, next)
-    setLocalHide((p) => ({ ...p, [k]: next }))
-    updatePrefs({ hideLogged: { [k]: next } })
-  }
   const logsBackdrop = useLogsBackdrop()
   const { pref: theme, setPref: setTheme } = useThemePref()
   const [saved, flashSaved] = useFlash(2000)
@@ -375,128 +344,88 @@ function PreferencesSection() {
 
   return (
     <Section title="Preferences">
-      <div className="space-y-4">
-        <div className="space-y-1">
-          <Label htmlFor="pref-theme">Theme</Label>
-          <Select value={theme} onValueChange={(v) => setTheme(v as ThemePref)}>
-            <SelectTrigger id="pref-theme" className="w-56"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              {THEME_LABELS.map((t) => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="space-y-1">
-          <Label htmlFor="pref-tab">Start on</Label>
-          <Select
-            value={prefs.defaultTab ?? NONE}
-            onValueChange={(v) => updatePrefs({ defaultTab: v === NONE ? null : (v as StartTab) })}
+      <div className="divide-y divide-border">
+        <div className="pb-4 space-y-2">
+          <span id="pref-theme-label" className="block text-sm font-semibold text-foreground">Theme</span>
+          <div
+            role="group"
+            aria-labelledby="pref-theme-label"
+            className="inline-flex flex-wrap rounded-full border border-border bg-background p-1 gap-1"
           >
-            <SelectTrigger id="pref-tab" className="w-56"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value={NONE}>No preference</SelectItem>
-              {TAB_LABELS.map((t) => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}
-            </SelectContent>
-          </Select>
+            {THEME_LABELS.map((t) => {
+              const active = theme === t.value
+              return (
+                <button
+                  key={t.value}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setTheme(t.value)}
+                  className={cn(
+                    "rounded-full px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    active
+                      ? "bg-primary text-primary-foreground shadow-xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  {t.label}
+                </button>
+              )
+            })}
+          </div>
         </div>
 
-        <div className="space-y-1">
-          <Label htmlFor="pref-logs-backdrop">Page backdrops (the giant blue dude)</Label>
-          <Select value={logsBackdrop ? "on" : "off"} onValueChange={(v) => writeLogsBackdrop(v === "on")}>
-            <SelectTrigger id="pref-logs-backdrop" className="w-56"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="on">On</SelectItem>
-              <SelectItem value="off">Off</SelectItem>
-            </SelectContent>
-          </Select>
-          <p className="text-xs text-muted-foreground">A giant, faint picture behind your logs and search pages. Saved on this device only.</p>
+        <div className="py-4 flex items-start justify-between gap-4">
+          <div className="space-y-1">
+            <Label htmlFor="pref-logs-backdrop" className="text-sm font-semibold text-foreground">
+              Page backdrops (the giant blue dude)
+            </Label>
+            <p className="text-xs text-muted-foreground">
+              A giant, faint picture behind your logs and search pages. Saved on this device only.
+            </p>
+          </div>
+          <button
+            id="pref-logs-backdrop"
+            type="button"
+            role="switch"
+            aria-checked={logsBackdrop}
+            onClick={() => writeLogsBackdrop(!logsBackdrop)}
+            className={cn(
+              "relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border border-border-strong transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
+              logsBackdrop ? "bg-primary border-primary" : "bg-muted"
+            )}
+          >
+            <span
+              aria-hidden="true"
+              className={cn(
+                "pointer-events-none block size-4 rounded-full bg-card shadow-xs transition-transform",
+                logsBackdrop ? "translate-x-5" : "translate-x-0.5"
+              )}
+            />
+          </button>
         </div>
 
-        <fieldset className="space-y-2">
-          <legend className="text-sm font-medium">Hide logged results</legend>
-          <div className="flex items-center gap-2">
-            <input
-              id="pref-hide-books"
-              type="checkbox"
-              className="size-4 accent-primary"
-              checked={hideValue("books")}
-              onChange={(e) => setHide("books", e.target.checked)}
+        <div className="pt-4">
+          <fieldset className="space-y-3">
+            <legend className="text-sm font-semibold text-foreground">Default sort</legend>
+            <SortRow
+              label="Logs"
+              idPrefix="pref-sort-logs"
+              fields={AVAILABLE_SORT_FIELDS_LOGS}
+              value={prefs.defaultSort?.logs?.[0]}
+              onChange={(next) => updatePrefs({ defaultSort: { logs: next } })}
             />
-            <Label htmlFor="pref-hide-books">Books</Label>
-          </div>
-          <div className="flex items-center gap-2">
-            <input
-              id="pref-hide-music"
-              type="checkbox"
-              className="size-4 accent-primary"
-              checked={hideValue("music")}
-              onChange={(e) => setHide("music", e.target.checked)}
+            <SortRow
+              label="Medias"
+              idPrefix="pref-sort-medias"
+              fields={AVAILABLE_SORT_FIELDS_MEDIAS}
+              value={prefs.defaultSort?.medias?.[0]}
+              onChange={(next) => updatePrefs({ defaultSort: { medias: next } })}
             />
-            <Label htmlFor="pref-hide-music">Music</Label>
-          </div>
-          <div className="flex items-center gap-2">
-            <input
-              id="pref-hide-anime"
-              type="checkbox"
-              className="size-4 accent-primary"
-              checked={hideValue("anime")}
-              onChange={(e) => setHide("anime", e.target.checked)}
-            />
-            <Label htmlFor="pref-hide-anime">Anime &amp; manga</Label>
-          </div>
-          <div className="flex items-center gap-2">
-            <input
-              id="pref-hide-movies"
-              type="checkbox"
-              className="size-4 accent-primary"
-              checked={hideValue("movies")}
-              onChange={(e) => setHide("movies", e.target.checked)}
-            />
-            <Label htmlFor="pref-hide-movies">Movies</Label>
-          </div>
-          <div className="flex items-center gap-2">
-            <input
-              id="pref-hide-tv"
-              type="checkbox"
-              className="size-4 accent-primary"
-              checked={hideValue("tv")}
-              onChange={(e) => setHide("tv", e.target.checked)}
-            />
-            <Label htmlFor="pref-hide-tv">TV</Label>
-          </div>
-          <div className="flex items-center gap-2">
-            <input
-              id="pref-hide-games"
-              type="checkbox"
-              className="size-4 accent-primary"
-              checked={hideValue("games")}
-              onChange={(e) => setHide("games", e.target.checked)}
-            />
-            <Label htmlFor="pref-hide-games">Games</Label>
-          </div>
-        </fieldset>
-
-        <fieldset className="space-y-3">
-          <legend className="text-sm font-medium">Default sort</legend>
-          <SortRow
-            label="Logs"
-            idPrefix="pref-sort-logs"
-            fields={AVAILABLE_SORT_FIELDS_LOGS}
-            value={prefs.defaultSort?.logs?.[0]}
-            onChange={(next) => updatePrefs({ defaultSort: { logs: next } })}
-          />
-          <SortRow
-            label="Medias"
-            idPrefix="pref-sort-medias"
-            fields={AVAILABLE_SORT_FIELDS_MEDIAS}
-            value={prefs.defaultSort?.medias?.[0]}
-            onChange={(next) => updatePrefs({ defaultSort: { medias: next } })}
-          />
-          <p className="text-xs text-muted-foreground">"None" keeps the built-in order (newest first).</p>
-        </fieldset>
-
-        <Status message={saveError ? "Couldn't save that change" : saved} className={saveError ? "text-destructive" : "text-link"} />
+            <p className="text-xs text-muted-foreground">"None" keeps the built-in order (newest first).</p>
+          </fieldset>
+        </div>
       </div>
+      <Status message={saveError ? "Couldn't save that change" : saved} className={saveError ? "text-destructive" : "text-link"} />
     </Section>
   )
 }
@@ -523,10 +452,10 @@ function ExportSection() {
     <Section title="Your data">
       <div className="flex gap-3">
         <Button variant="outline" size="sm" disabled={busy !== null} onClick={() => run("json")}>
-          {busy === "json" ? "Downloading..." : "Export as JSON"}
+          {busy === "json" ? "Downloading…" : "Export as JSON"}
         </Button>
         <Button variant="outline" size="sm" disabled={busy !== null} onClick={() => run("csv")}>
-          {busy === "csv" ? "Downloading..." : "Export as CSV"}
+          {busy === "csv" ? "Downloading…" : "Export as CSV"}
         </Button>
       </div>
       <p className="text-xs text-muted-foreground">Your logs, media and media types. API keys aren't included.</p>
@@ -572,8 +501,7 @@ function DeleteSection({ username }: { username: string }) {
   }
 
   return (
-    <section className="space-y-3">
-      <h2 className="font-display text-lg font-semibold">Delete account</h2>
+    <Section title="Delete account" className="border-destructive/30">
       <p className="text-sm text-muted-foreground">
         Permanently deletes your account and everything in it: logs, media, media types and API keys. This can't be undone.
       </p>
@@ -629,12 +557,12 @@ function DeleteSection({ username }: { username: string }) {
               disabled={busy || !password || confirmUsername !== username}
               onClick={confirm}
             >
-              {busy ? "..." : "Delete account"}
+              {busy ? "Deleting…" : "Delete account"}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </section>
+    </Section>
   )
 }
 
@@ -660,16 +588,21 @@ export function UserSettingsForm() {
   const isDemo = me.username === "demo"
 
   return (
-    <div className="px-4 space-y-8 pb-8">
+    <div className="space-y-4 pb-8">
       {isDemo && (
         <div role="note" className="bg-tag text-tag-foreground rounded-md p-3 text-sm">{DEMO_NOTICE}</div>
       )}
-      {isDemo ? <DemoOffSection title="Profile" /> : <ProfileSection me={me} />}
-      {isDemo ? <DemoOffSection title="Password" /> : <PasswordSection />}
-      <PreferencesSection />
-      <ExportSection />
-      <Separator />
-      {isDemo ? <DemoOffSection title="Delete account" /> : <DeleteSection username={me.username} />}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+        <div className="space-y-4">
+          {isDemo ? <DemoOffSection title="Profile" /> : <ProfileSection me={me} />}
+          {isDemo ? <DemoOffSection title="Password" /> : <PasswordSection />}
+        </div>
+        <div className="space-y-4">
+          <PreferencesSection />
+          <ExportSection />
+          {isDemo ? <DemoOffSection title="Delete account" /> : <DeleteSection username={me.username} />}
+        </div>
+      </div>
     </div>
   )
 }
