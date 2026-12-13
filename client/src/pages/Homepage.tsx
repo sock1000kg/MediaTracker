@@ -116,7 +116,7 @@ export default function Homepage() {
 
   const logo = (
     <div className="flex items-center gap-2">
-      <SidebarDude glance={glance} size={32} />
+      <SidebarDude glance={glance} size={32} activeTab={activeTab} />
       <span className="font-display text-base font-semibold">MediaTracker</span>
     </div>
   )

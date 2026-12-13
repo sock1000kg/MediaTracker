@@ -99,7 +99,7 @@ export default function MediaTypesSection() {
         <div>
           <h1 className="font-display text-3xl sm:text-4xl font-semibold">Media types</h1>
         </div>
-        <Button size="default" variant="amber" onClick={() => handleCreateClick()}>
+        <Button size="default" variant="amber" className="h-10 rounded-full" onClick={() => handleCreateClick()}>
           + Add Media Type
         </Button>
       </div>

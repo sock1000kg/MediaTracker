@@ -52,7 +52,6 @@ html {
   --color-dude: var(--dude);
   --color-dude-shade: var(--dude-shade);
   --color-wax: var(--wax);
-  --color-wax-dark: var(--wax-dark);
   --font-sans: "Figtree", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Fraunces", ui-serif, Georgia, serif;
   --font-hand: "Caveat", cursive;
@@ -97,10 +96,8 @@ html {
   --pile-unrated: #b3aa9d;
   --dude: #29c7df;
   --dude-shade: #327d8d;
-  --wax: #a8391f;
-  --wax-dark: #6e2412;
+  --wax: #be3d22;
   --gold: #a87a12;
-  --gold-dark: #5e4208;
   --chart-1: #a8481f;
   --chart-2: #23707f;
   --chart-3: #b8862b;
@@ -165,9 +162,7 @@ html {
   --dude: #29c7df;
   --dude-shade: #327d8d;
   --wax: #d0603f;
-  --wax-dark: #8a3320;
   --gold: #e3b04b;
-  --gold-dark: #8a5f14;
   --chart-1: #e08a5a;
   --chart-2: #5fc9d9;
   --chart-3: #b8862b;

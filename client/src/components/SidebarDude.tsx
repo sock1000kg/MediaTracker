@@ -1,19 +1,24 @@
 import { useEffect, useReducer, useRef, useState } from "react"
-import { useQuery } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 
 import BlueDude from "@/components/BlueDude"
 import SpeechBubble from "@/components/SpeechBubble"
 import { LettersDialog } from "@/components/letters/LettersDialog"
 import { PixelEnvelope } from "@/components/letters/PixelEnvelope"
+import { fetchLogsQueryOptions } from "@/queryOptions/fetchLogsQueryOptions"
 import { letterSummaryQueryOptions } from "@/queryOptions/letterQueryOptions"
 import { useReducedMotion } from "@/hooks/useReducedMotion"
+import type { Log } from "@/types/mainTypes"
 import {
   BUBBLE_MS,
+  CORE_SCRIPTS,
   DUDE_SAY_EVENT,
   HOP_MS,
   LATE_NIGHT_LINE,
   LATE_NIGHT_MS,
   SLEEP_MS,
+  buildLibraryScripts,
+  buildTabScripts,
   dudeReducer,
   initialDudeState,
   isLateNight,
@@ -31,10 +36,13 @@ const LETTER_DELAY_MS = 600
 interface SidebarDudeProps {
   glance: Glance
   size?: 32 | 48 | 64 | 96
+  activeTab?: string
 }
 
-export default function SidebarDude({ glance, size = 32 }: SidebarDudeProps) {
+/** Interactive sidebar mascot that plays multi-line poke scripts, reacts to letters and late-night hours, and listens for `dude:say` events. */
+export default function SidebarDude({ glance, size = 32, activeTab }: SidebarDudeProps) {
   const reduced = useReducedMotion()
+  const queryClient = useQueryClient()
   const [state, dispatch] = useReducer(dudeReducer, initialDudeState)
   const [hopping, setHopping] = useState(false)
   const [slowBlink, setSlowBlink] = useState(0)
@@ -133,7 +141,9 @@ export default function SidebarDude({ glance, size = 32 }: SidebarDudeProps) {
       return
     }
     if (state.asleep) return
-    dispatch({ type: "poke" })
+    const cachedLogs = queryClient.getQueryData<Log[]>(fetchLogsQueryOptions().queryKey) ?? []
+    const pool = [...buildTabScripts(activeTab), ...buildLibraryScripts(cachedLogs, Math.random()), ...CORE_SCRIPTS]
+    dispatch({ type: "poke", pool, rand: Math.random() })
     if (!reduced) {
       if (hopTimer.current) clearTimeout(hopTimer.current)
       setHopping(true)
@@ -154,7 +164,7 @@ export default function SidebarDude({ glance, size = 32 }: SidebarDudeProps) {
         type="button"
         aria-label={holding ? "The blue guy is holding a letter. Open your letters" : state.asleep ? "The blue guy is asleep" : "Poke the blue guy"}
         onClick={poke}
-        className="relative cursor-pointer rounded-sm p-1 outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        className="relative cursor-pointer rounded-sm p-1 outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring"
       >
         <span className={hopping ? "dude-hop inline-block" : "inline-block"}>
           <BlueDude

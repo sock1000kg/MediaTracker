@@ -22,7 +22,8 @@ export function WaxSeal({
   const pathFill = isOpened ? "none" : isReady ? "var(--gold)" : "var(--wax)"
   const pathStroke = isOpened ? "var(--muted-foreground)" : undefined
   const strokeWidth = isOpened ? 1.2 : undefined
-  const ringStroke = isOpened ? "var(--muted-foreground)" : isReady ? "var(--gold-dark)" : "var(--wax-dark)"
+  const ringStroke = isOpened ? "var(--muted-foreground)" : "#fff8f0"
+  const ringOpacity = isOpened ? undefined : 0.45
 
   return (
     <svg width={size} height={size} viewBox="0 0 16 16" className={cn("shrink-0", className)} {...a11y}>
@@ -33,7 +34,7 @@ export function WaxSeal({
         strokeWidth={strokeWidth}
         strokeLinejoin={isOpened ? "round" : undefined}
       />
-      <circle cx="8" cy="8" r="3.6" fill="none" stroke={ringStroke} strokeWidth="1.2" />
+      <circle cx="8" cy="8" r="3.6" fill="none" stroke={ringStroke} strokeOpacity={ringOpacity} strokeWidth="1.2" />
       {isReady && <path d="M5.2 4.6l1.3-.5" stroke="#fff" strokeOpacity={0.75} strokeWidth={1.1} strokeLinecap="round" />}
     </svg>
   )
