@@ -136,6 +136,10 @@ describe("CollectionsSection component", () => {
     expect(screen.getByRole("textbox", { name: "Rank of Beta Book, 1 to 2" })).toHaveValue("2")
 
     // 2. Typing a rank + Enter moves the item, calls reorder and announces the new position
+    vi.mocked(collectionsApi.fetchCollection).mockResolvedValue({
+      ...mockCollectionDetail,
+      items: [mockCollectionDetail.items[1], mockCollectionDetail.items[0]],
+    })
     await user.click(alphaRank)
     await user.keyboard("2{Enter}")
 
@@ -220,5 +224,67 @@ describe("CollectionsSection component", () => {
 
     await user.click(screen.getByRole("button", { name: /grid/i }))
     expect(screen.queryAllByRole("textbox", { name: /^Rank of/ })).toHaveLength(0)
+  })
+
+  it("announces an error when removing an item from collection fails", async () => {
+    vi.mocked(collectionsApi.removeCollectionItem).mockRejectedValue(new Error("network error"))
+    const user = userEvent.setup()
+    renderWithProviders(<CollectionsSection />)
+
+    await user.click(await screen.findByRole("button", { name: /Top Picks/i }))
+    await screen.findByText("Alpha Movie")
+
+    const actionsButtons = screen.getAllByRole("button", { name: /actions for/i })
+    await user.click(actionsButtons[0])
+    await user.click(await screen.findByRole("menuitem", { name: "Remove from collection" }))
+
+    await waitFor(() => {
+      expect(screen.getByRole("status")).toHaveTextContent("Couldn't remove item from collection")
+    })
+  })
+
+  it("applies AddLogsDialog changes in parallel and reconciles queries on partial failure", async () => {
+    const mockLog3: Log = {
+      ...mockLog1,
+      id: "018f0000-0000-7000-8000-000000000103",
+      media: { ...mockLog1.media, id: "018f0000-0000-7000-8000-000000000003", title: "Gamma Game" },
+    }
+    vi.mocked(logsApi.fetchLogs).mockResolvedValue([mockLog1, mockLog2, mockLog3])
+    vi.mocked(collectionsApi.addCollectionItem).mockResolvedValue({
+      collectionId: mockCollectionDetail.id,
+      logId: mockLog3.id,
+      position: 2,
+      added_at: "2026-11-05T12:00:00Z",
+    })
+    vi.mocked(collectionsApi.removeCollectionItem).mockRejectedValue(new Error("Remove failed"))
+
+    const user = userEvent.setup()
+    renderWithProviders(<CollectionsSection />)
+
+    await user.click(await screen.findByRole("button", { name: /Top Picks/i }))
+    await screen.findByText("Alpha Movie")
+
+    await user.click(screen.getByRole("button", { name: "Add logs to collection" }))
+    const dialog = await screen.findByRole("dialog")
+    await within(dialog).findByText("Gamma Game")
+
+    // Uncheck Alpha Movie (remove) and check Gamma Game (add)
+    await user.click(within(dialog).getByRole("checkbox", { name: "Select Alpha Movie" }))
+    await user.click(within(dialog).getByRole("checkbox", { name: "Select Gamma Game" }))
+
+    const fetchCollectionCallsBefore = vi.mocked(collectionsApi.fetchCollection).mock.calls.length
+    await user.click(within(dialog).getByRole("button", { name: "Apply" }))
+
+    await waitFor(() => {
+      expect(within(dialog).getByText("Remove failed")).toBeInTheDocument()
+    })
+    expect(collectionsApi.addCollectionItem).toHaveBeenCalledWith(mockCollectionDetail.id, mockLog3.id)
+    expect(collectionsApi.removeCollectionItem).toHaveBeenCalledWith(mockCollectionDetail.id, mockLog1.id)
+    // Cache invalidated in finally block even on partial failure
+    await waitFor(() => {
+      expect(vi.mocked(collectionsApi.fetchCollection).mock.calls.length).toBeGreaterThan(
+        fetchCollectionCallsBefore
+      )
+    })
   })
 })
