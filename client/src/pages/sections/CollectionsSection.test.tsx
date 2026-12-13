@@ -254,7 +254,6 @@ describe("CollectionsSection component", () => {
       collectionId: mockCollectionDetail.id,
       logId: mockLog3.id,
       position: 2,
-      added_at: "2026-11-05T12:00:00Z",
     })
     vi.mocked(collectionsApi.removeCollectionItem).mockRejectedValue(new Error("Remove failed"))
 
