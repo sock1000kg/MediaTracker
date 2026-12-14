@@ -4,8 +4,9 @@ import { animeMetaParts } from "@/lib/animeFormat"
 import { movieMetaParts } from "@/lib/movieFormat"
 import { gameMetaParts } from "@/lib/gameFormat"
 import { boardGameMetaParts } from "@/lib/boardGameFormat"
-import { formatTvSeasonUrl, formatTvShowUrl, tvMetaParts } from "@/lib/tvFormat"
-import { buildMusicBrainzRecordingUrl, buildMusicBrainzReleaseGroupUrl, releaseTypeLabel } from "@/lib/musicFormat"
+import { tvMetaParts } from "@/lib/tvFormat"
+import { releaseTypeLabel } from "@/lib/musicFormat"
+import { providerLinks } from "@/lib/providerLinks"
 import { capitalise, coverTokenFromKey, type CoverAspect } from "@/lib/mediaView"
 
 export type ResultKind = "book" | "music" | "anime" | "manga" | "movie" | "game" | "tv" | "boardgame"
@@ -120,29 +121,20 @@ export function tmdbIdOf(r: SearchResult): number | null {
 export function resultUrl(r: SearchResult): string | null {
   const details = (r.details ?? {}) as Record<string, unknown>
   if (typeof details.url === "string") return details.url
-  const tmdbId = tmdbIdOf(r)
-  if (r.subtype === "season" && tmdbId != null) {
-    const sNum = (r as { position?: number }).position ?? (typeof details.seasonNumber === "number" ? details.seasonNumber : null)
-    if (sNum != null) return formatTvSeasonUrl(tmdbId, sNum)
-  }
-  if ((r.subtype === "show" || r.mediaType === "tv") && tmdbId != null) {
-    return formatTvShowUrl(tmdbId)
-  }
-  const src = "source" in r ? (r.source as string | undefined) : undefined
-  if (r.mediaType === "music" || src === "lastfm" || src === "musicbrainz") {
-    if (r.subtype === "track") {
-      const mbRec = (details.mbRecordingId as string | undefined)
-        ?? (src === "musicbrainz" ? r.sourceId : undefined)
-        ?? r.externalIds?.find(e => e.provider === "musicbrainz")?.id
-      if (mbRec) return buildMusicBrainzRecordingUrl(mbRec)
-      return null
-    }
-    const mbRg = r.externalIds?.find(e => e.provider === "musicbrainz")?.id ?? (details.mbReleaseGroupId as string | undefined)
-    if (mbRg) {
-      return buildMusicBrainzReleaseGroupUrl(mbRg)
-    }
-  }
-  return null
+  const position = (r as { position?: number }).position
+  const linkDetails = r.subtype === "season" && position != null && details.seasonNumber == null
+    ? { ...details, seasonNumber: position }
+    : details
+  return providerLinks({
+    title: r.title,
+    creator: r.creator,
+    provider: "source" in r ? (r.source as string | undefined) : undefined,
+    providerId: r.sourceId,
+    details: linkDetails,
+    subtype: r.subtype,
+    mediaType: r.mediaType,
+    externalIds: r.externalIds?.map((e) => ({ provider: e.provider, externalId: e.id })),
+  })[0]?.href ?? null
 }
 
 /** "Logged", or "Logged (3)" once a log has more than one entry. */

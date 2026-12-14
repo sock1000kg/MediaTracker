@@ -91,6 +91,11 @@ describe("details accessors", () => {
     expect(resultUrl({ mediaType: "music", externalIds: [{ provider: "musicbrainz", id: "rg-1" }] } as any)).toBe("https://musicbrainz.org/release-group/rg-1")
     expect(resultUrl({ mediaType: "music", source: "musicbrainz", sourceId: "rec-1", subtype: "track" } as any)).toBe("https://musicbrainz.org/recording/rec-1")
     expect(resultUrl({ mediaType: "music", creator: "Slowdive", title: "Souvlaki", subtype: "album" } as any)).toBeNull()
+    expect(resultUrl({ source: "tmdb", sourceId: "movie-27205", mediaType: "movie" } as any)).toBe("https://www.themoviedb.org/movie/27205")
+    expect(resultUrl({ source: "openlibrary", sourceId: "/works/OL27448W", mediaType: "book" } as any)).toBe("https://openlibrary.org/works/OL27448W")
+    expect(resultUrl({ source: "rawg", sourceId: "3498", details: { slug: "grand-theft-auto-v" }, mediaType: "game" } as any)).toBe("https://rawg.io/games/grand-theft-auto-v")
+    expect(resultUrl({ source: "bgg", sourceId: "174430", mediaType: "boardgame" } as any)).toBe("https://boardgamegeek.com/boardgame/174430")
+    expect(resultUrl({ source: "anilist", sourceId: "anime-1", mediaType: "anime" } as any)).toBe("https://anilist.co/anime/1")
     expect(resultUrl({ details: {} } as any)).toBeNull()
   })
   it("cover token derives from source:sourceId", () => {
