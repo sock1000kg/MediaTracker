@@ -107,7 +107,17 @@ export function EntryCard({
 
         <div className="grid min-w-0 gap-4 sm:grid-cols-2">
           <div className="min-w-0">
-            <label htmlFor={`${id}-started`} className="block text-xs uppercase tracking-wider text-muted-foreground">Started</label>
+            <div className="flex items-center justify-between">
+              <label htmlFor={`${id}-started`} className="text-xs uppercase tracking-wider text-muted-foreground">Started</label>
+              <button
+                type="button"
+                aria-label="Set start date to today"
+                onClick={() => set({ startedAt: today })}
+                className="rounded border border-input bg-transparent px-2 py-0.5 text-xs text-muted-foreground hover:text-foreground"
+              >
+                Today
+              </button>
+            </div>
             <input
               id={`${id}-started`}
               type="date"
@@ -124,6 +134,7 @@ export function EntryCard({
               <label htmlFor={`${id}-finished`} className="text-xs uppercase tracking-wider text-muted-foreground">Finished</label>
               <button
                 type="button"
+                aria-label="Set finish date to today"
                 onClick={() => set({ finishedAt: today })}
                 className="rounded border border-input bg-transparent px-2 py-0.5 text-xs text-muted-foreground hover:text-foreground"
               >

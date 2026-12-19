@@ -360,4 +360,16 @@ describe("LogJournalDialog", () => {
     renderEdit(baseLog())
     expect(screen.queryByRole("button", { name: "Change match…" })).not.toBeInTheDocument()
   })
+
+  it("lets the user set both Started and Finished to today with their Today buttons", async () => {
+    const user = userEvent.setup()
+    renderEdit(baseLog({ entries: [entry({ name: "Quick read", startedAt: null, finishedAt: null })] }))
+
+    await user.click(screen.getByRole("button", { name: "Edit entry Quick read" }))
+    await user.click(screen.getByRole("button", { name: "Set start date to today" }))
+    await user.click(screen.getByRole("button", { name: "Set finish date to today" }))
+
+    expect(screen.getByLabelText("Started")).toHaveValue(getTodayString())
+    expect(screen.getByLabelText("Finished")).toHaveValue(getTodayString())
+  })
 })
