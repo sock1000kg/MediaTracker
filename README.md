@@ -3,7 +3,7 @@
 [![CI](https://github.com/sock1000kg/MediaTracker/actions/workflows/ci.yml/badge.svg)](https://github.com/sock1000kg/MediaTracker/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-A self-hostable media journal: books, music, anime, manga, movies, TV, video games and board games, all in one place. Search a catalogue, log it, rate it and keep notes, or add your own media. Designed to be simple, and feels more like a journal rather than a media bank. Created for my personal use.
+A self-hostable media journal: books, music, anime, manga, movies, TV, video games and board games, all in one place. Search a catalogue, log it, rate it and keep notes, or add your own media. Designed to be simple, and feels more like a journal rather than a media bank. Created for my personal use, so intergration and settings are limited to my current needs at the moment.
 
 **Live demo:** <https://media-tracker.sock1000kg.io.vn/> (username `demo`, password `Demo123!!!`; the demo account is reset weekly)
 
