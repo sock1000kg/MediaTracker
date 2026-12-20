@@ -97,6 +97,7 @@ export async function refreshSingleTmdbItem(
             ...base,
             mediaTypeName: "tv",
             subtype: "show",
+            keepDetails: ["durationSec", "episodeCount"],
             data: { subtype: "show" },
             externalIds: [{ provider: "tmdb", externalId: `tv:${tmdbId}` }],
         })
@@ -106,6 +107,7 @@ export async function refreshSingleTmdbItem(
             ...base,
             mediaTypeName: "tv",
             subtype: "season",
+            keepDetails: ["durationSec"],
             data: { subtype: "season" },
             externalIds: [{ provider: "tmdb", externalId: `tv:${tmdbId}:s${sNum}` }],
         })

@@ -31,6 +31,8 @@ export interface StatLog {
     imageUrl?: string | null
     details?: Record<string, unknown> | null
     subtype?: string | null
+    parentId?: string | null
+    parent?: { details?: Record<string, unknown> | null } | null
     releaseDate?: string | null
     mediaType?: { name: string } | null
   }

@@ -15,6 +15,7 @@ import { filterByRange, type StatLog } from "./stats"
 
 let nextId = 1
 function makeLog(opts: {
+  mediaId?: string
   type?: string
   status?: string | null
   title?: string
@@ -23,6 +24,8 @@ function makeLog(opts: {
   logged_at?: string
   details?: Record<string, unknown> | null
   subtype?: string | null
+  parentId?: string | null
+  parent?: { details?: Record<string, unknown> | null } | null
   progressEpisodes?: number | null
   progressChapters?: number | null
   progressVolumes?: number | null
@@ -41,10 +44,12 @@ function makeLog(opts: {
       progressVolumes: opts.progressVolumes,
     }],
     media: {
-      id,
+      id: opts.mediaId ?? id,
       title: opts.title ?? `Title ${id}`,
       details: opts.details,
       subtype: opts.subtype,
+      parentId: opts.parentId,
+      parent: opts.parent,
       mediaType: { name: opts.type ?? "book" },
     },
   }
@@ -359,7 +364,92 @@ describe("computeAllTypeStats with range filter and date basis", () => {
       expect(stats.shows).toBe(0)
       expect(stats.seasons).toBe(0)
       expect(stats.episodes).toBeNull()
+      expect(stats.minutesWatched).toBeNull()
+      expect(stats.minutesCoverage).toEqual({ withData: 0, total: 0 })
       expect(stats.coverage).toEqual({ withData: 0, total: 1 })
+    })
+
+    it("computes minutesWatched for completed seasons with episodeCount and durationSec", () => {
+      const logs = [
+        makeLog({
+          type: "tv",
+          subtype: "season",
+          status: "completed",
+          details: { episodeCount: 10, durationSec: 45 * 60 },
+        }),
+        makeLog({
+          type: "tv",
+          subtype: "season",
+          status: "completed",
+          details: { episodeCount: 8, durationSec: 30 * 60 },
+        }),
+      ]
+
+      const stats = computeTvStats(logs)
+      expect(stats.minutesWatched).toBe(450 + 240)
+      expect(stats.minutesCoverage).toEqual({ withData: 2, total: 2 })
+    })
+
+    it("inherits media.parent.details.durationSec for seasons without own durationSec", () => {
+      const logs = [
+        makeLog({
+          type: "tv",
+          subtype: "season",
+          parentId: "show-1",
+          parent: { details: { durationSec: 60 * 60 } },
+          details: { episodeCount: 6 },
+        }),
+      ]
+
+      const stats = computeTvStats(logs)
+      expect(stats.minutesWatched).toBe(360)
+      expect(stats.minutesCoverage).toEqual({ withData: 1, total: 1 })
+    })
+
+    it("computes minutesWatched for completed show with no completed seasons", () => {
+      const logs = [
+        makeLog({
+          mediaId: "show-2",
+          type: "tv",
+          subtype: "show",
+          details: { episodeCount: 20, durationSec: 42 * 60 },
+        }),
+      ]
+
+      const stats = computeTvStats(logs)
+      expect(stats.minutesWatched).toBe(840)
+      expect(stats.minutesCoverage).toEqual({ withData: 1, total: 1 })
+    })
+
+    it("does not double-count minutesWatched when both a show and its seasons are completed", () => {
+      const logs = [
+        makeLog({
+          mediaId: "show-1396",
+          type: "tv",
+          subtype: "show",
+          details: { episodeCount: 62, durationSec: 47 * 60 },
+        }),
+        makeLog({
+          type: "tv",
+          subtype: "season",
+          parentId: "show-1396",
+          details: { episodeCount: 7, durationSec: 48 * 60 },
+        }),
+        makeLog({
+          type: "tv",
+          subtype: "season",
+          parentId: "show-1396",
+          parent: { details: { durationSec: 47 * 60 } },
+          details: { episodeCount: 13 },
+        }),
+      ]
+
+      const stats = computeTvStats(logs)
+      expect(stats.shows).toBe(1)
+      expect(stats.seasons).toBe(2)
+      expect(stats.episodes).toBe(20)
+      expect(stats.minutesWatched).toBe(7 * 48 + 13 * 47)
+      expect(stats.minutesCoverage).toEqual({ withData: 2, total: 2 })
     })
   })
 })

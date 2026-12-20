@@ -312,6 +312,7 @@ function TvCard({ stats }: { stats: TvStats }) {
   if (stats.shows > 0) parts.push(`${stats.shows.toLocaleString()} ${stats.shows === 1 ? "show" : "shows"}`)
   if (stats.seasons > 0) parts.push(`${stats.seasons.toLocaleString()} ${stats.seasons === 1 ? "season" : "seasons"}`)
   const hasData = stats.coverage.withData > 0
+  const watchFormatted = formatDuration(stats.minutesWatched)
 
   return (
     <dl className="flex flex-col gap-3">
@@ -336,6 +337,26 @@ function TvCard({ stats }: { stats: TvStats }) {
           </>
         ) : (
           <p className="text-xs text-muted-foreground">Kind arrives with new logs</p>
+        )}
+      </div>
+      <div className="flex flex-col gap-0.5">
+        <dt className="text-xs text-muted-foreground">Hours watched</dt>
+        <dd className="font-display text-2xl font-semibold tabular-nums text-foreground">
+          {watchFormatted !== null ? (
+            <>
+              {watchFormatted} <span className="text-base font-normal text-muted-foreground">watched</span>
+            </>
+          ) : (
+            "—"
+          )}
+        </dd>
+        {stats.minutesWatched !== null ? (
+          <>
+            <CoverageNote withData={stats.minutesCoverage.withData} total={stats.minutesCoverage.total} />
+            <CoverageBar withData={stats.minutesCoverage.withData} total={stats.minutesCoverage.total} />
+          </>
+        ) : (
+          <p className="text-xs text-muted-foreground">Episode runtimes arrive with new or refreshed logs</p>
         )}
       </div>
       <TimeToFinishItem ttf={stats.timeToFinish} total={stats.completed} />

@@ -31,6 +31,7 @@ export type MovieDetails = z.infer<typeof movieDetailsSchema>
 export const showDetailsSchema = z.object({
     seasonCount: z.number().int().nonnegative().nullish(),
     episodeCount: z.number().int().nonnegative().nullish(),
+    durationSec: z.number().int().nonnegative().nullish(),
     networks: z.array(z.string()).nullish(),
     country: z.union([z.string(), z.array(z.string())]).nullish(),
     airingStatus: z.string().nullish(),
@@ -42,6 +43,7 @@ export type ShowDetails = z.infer<typeof showDetailsSchema>
 
 export const seasonDetailsSchema = z.object({
     episodeCount: z.number().int().nonnegative().nullish(),
+    durationSec: z.number().int().nonnegative().nullish(),
 }).strict()
 export type SeasonDetails = z.infer<typeof seasonDetailsSchema>
 
