@@ -33,6 +33,9 @@ beforeAll(async () => {
 
     await prisma.$connect()
     await resetTestData(prisma)
+
+    const { getQueue } = await import('@/queue/index.js')
+    getQueue().registerHandler('children.complete', async () => ({ created: 0, updated: 0, skipped: 0 }))
 })
 
 afterEach(async () => {

@@ -7,6 +7,7 @@ import { mediaChildrenBaseKey } from "@/queryOptions/fetchMediaChildrenQueryOpti
 import { fetchTagsQueryOptions } from "@/queryOptions/fetchTagsQueryOptions"
 import { lettersBaseKey } from "@/queryOptions/letterQueryOptions"
 import { fetchMediasQueryOptions } from "@/queryOptions/fetchMediasQueryOptions"
+import { isCompletingParent, watchChildCompletion } from "@/lib/childCompletionWatcher"
 import type { Log, Media } from "@/types/mainTypes"
 import type { MediaResult, MovieResult } from "@/types/search"
 import type { JournalSave } from "@/components/logs/LogJournalDialog"
@@ -30,15 +31,43 @@ export function invalidateLogCaches(
   }
 }
 
+function handleLogMutationSuccess(
+  queryClient: QueryClient,
+  opts: {
+    media: { subtype?: string | null; details?: unknown }
+    nextStatus?: string | null
+    prevStatus?: string | null
+    includeMedias?: boolean
+    extraInvalidate?: QueryKey[]
+    onSuccess?: () => void
+  }
+): void {
+  invalidateLogCaches(queryClient, {
+    includeMedias: opts.includeMedias,
+    extraInvalidate: opts.extraInvalidate,
+  })
+  if (isCompletingParent(opts.media, opts.nextStatus, opts.prevStatus)) {
+    watchChildCompletion(() =>
+      invalidateLogCaches(queryClient, {
+        includeMedias: true,
+        extraInvalidate: opts.extraInvalidate,
+      })
+    )
+  }
+  opts.onSuccess?.()
+}
+
 export function useCreateLogMutation(opts?: { onSuccess?: () => void }) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ media, save }: { media: Media; save: JournalSave }) =>
       createLog({ media, ...save.log }, save.entry ?? null),
-    onSuccess: () => {
-      invalidateLogCaches(queryClient)
-      opts?.onSuccess?.()
-    },
+    onSuccess: (_data, { media, save }) =>
+      handleLogMutationSuccess(queryClient, {
+        media,
+        nextStatus: save.log.status,
+        onSuccess: opts?.onSuccess,
+      }),
   })
 }
 
@@ -47,10 +76,14 @@ export function useEditLogMutation(opts?: { extraInvalidate?: QueryKey[]; onSucc
   return useMutation({
     mutationFn: ({ log, save }: { log: Log; save: JournalSave }) =>
       editLog({ id: log.id, ...save.log }, save.entries),
-    onSuccess: () => {
-      invalidateLogCaches(queryClient, { extraInvalidate: opts?.extraInvalidate })
-      opts?.onSuccess?.()
-    },
+    onSuccess: (_data, { log, save }) =>
+      handleLogMutationSuccess(queryClient, {
+        media: log.media,
+        nextStatus: save.log.status,
+        prevStatus: log.status,
+        extraInvalidate: opts?.extraInvalidate,
+        onSuccess: opts?.onSuccess,
+      }),
   })
 }
 
@@ -72,10 +105,14 @@ export function useCreateMediaAndLogMutation<T extends MediaResult = MediaResult
   return useMutation({
     mutationFn: ({ media, save, parent }: { media: T; save: JournalSave; parent?: MediaResult | null }) =>
       createMediaAndLog(media, save.log, parent ?? undefined, save.entry ?? null),
-    onSuccess: () => {
-      invalidateLogCaches(queryClient, { includeMedias: true, extraInvalidate: opts?.extraInvalidate })
-      opts?.onSuccess?.()
-    },
+    onSuccess: (_data, { media, save }) =>
+      handleLogMutationSuccess(queryClient, {
+        media,
+        nextStatus: save.log.status,
+        includeMedias: true,
+        extraInvalidate: opts?.extraInvalidate,
+        onSuccess: opts?.onSuccess,
+      }),
   })
 }
 

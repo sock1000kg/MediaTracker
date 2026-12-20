@@ -303,6 +303,8 @@ export function toDayPrecision(val: unknown): Date | null {
     return date
 }
 
+export const dayKey = (d: Date): string => d.toISOString().slice(0, 10)
+
 // TAGS
 export const MAX_TAG_LENGTH = LIMITS.tags.maxLength
 export const MAX_TAGS_PER_LOG = LIMITS.tags.maxPerLog

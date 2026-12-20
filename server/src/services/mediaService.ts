@@ -1,4 +1,5 @@
 import { createImportedMedia, withCatalogEnrichment } from "@/api/domain/media.js"
+import { enqueueChildCompletionIfEligible } from "@/services/childCompletionService.js"
 import { handlePrismaError } from "@/middleWare/errorHandlerMiddleware.js"
 import prisma from "@/prismaClient.js"
 import {
@@ -189,7 +190,7 @@ export class MediaService {
             tags: parsedLog.tags,
         }
         try {
-            return await withCatalogEnrichment(
+            const result = await withCatalogEnrichment(
                 userId,
                 mediaData,
                 parent ?? null,
@@ -209,6 +210,8 @@ export class MediaService {
                         )
                     )
             )
+            if (result.media) await enqueueChildCompletionIfEligible(userId, result.media, logData.status, entry ?? undefined)
+            return result
         } catch(error: unknown) {
             handlePrismaError(error, {
                 notFoundMessage: "Media or log not found",
