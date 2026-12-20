@@ -49,6 +49,7 @@ export interface Media {
     id: string
     title: string
     creator?: string | null
+    details?: MediaDetails | null
   } | null
   childSummary?: ChildSummary
 }

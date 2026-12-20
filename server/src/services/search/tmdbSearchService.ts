@@ -2,7 +2,7 @@ import {
     TmdbMovieItem, tmdbMovieDetailsSchema, tmdbSearchResponseSchema
 } from "@/schemas/search/movieSchemas.js"
 import {
-    TmdbTvItem, tmdbTvSearchResponseSchema, tmdbTvShowDetailsSchema
+    TmdbTvItem, TmdbTvShowDetails, tmdbTvSearchResponseSchema, tmdbTvShowDetailsSchema
 } from "@/schemas/search/tvSchemas.js"
 import { searchResultsSchema, searchResultSchema, SearchResult } from "@/schemas/search/searchSchemas.js"
 import { validateSchema } from "@/utilities.js"
@@ -147,6 +147,89 @@ export function mapTmdbMovie(item: TmdbMovieItem): SearchResult {
         },
         externalIds: item.id ? [{ provider: "tmdb", id: String(item.id) }] : undefined,
     }
+}
+
+export function resolveTmdbEpisodeDurationSec(d: {
+    episode_run_time?: (number | null)[] | null
+    last_episode_to_air?: { runtime?: number | null } | null
+}): number | null {
+    const valid = (d.episode_run_time ?? []).filter(
+        (n): n is number => typeof n === "number" && Number.isFinite(n) && n > 0
+    )
+    if (valid.length > 0) {
+        const sum = valid.reduce((a, b) => a + b, 0)
+        return Math.round((sum / valid.length) * 60)
+    }
+    const lastRuntime = d.last_episode_to_air?.runtime
+    if (typeof lastRuntime === "number" && Number.isFinite(lastRuntime) && lastRuntime > 0) {
+        return Math.round(lastRuntime * 60)
+    }
+    return null
+}
+
+function mapTmdbShowDetails(
+    id: number,
+    data: TmdbTvShowDetails,
+    opts: { emptyDescriptionAs?: "" | null; includeNetworkAsCreator?: boolean } = {}
+): {
+    show: SearchResult
+    durationSec: number | null
+    showTitle: string
+    validShowYear: string | null
+    creator: string | null
+    genres: string[]
+    showImageUrl: string | null
+} {
+    const showTitle = data.name?.trim() || data.original_name?.trim() || "Unknown title"
+    const original = data.original_name?.trim()
+    const originalTitle = original && showTitle && original !== showTitle ? original : null
+    const showYear = data.first_air_date?.slice(0, 4)
+    const validShowYear = showYear && /^\d{4}$/.test(showYear) ? showYear : null
+
+    const createdByNames = (data.created_by ?? []).map(c => c.name?.trim()).filter(Boolean) as string[]
+    const firstNetwork = data.networks?.[0]?.name?.trim() || null
+    const creator = createdByNames.length > 0 ? createdByNames.join(", ") : firstNetwork
+    const showCreators = createdByNames.length > 0
+        ? createdByNames.map(name => ({ name, role: "creator" }))
+        : (opts.includeNetworkAsCreator && firstNetwork ? [{ name: firstNetwork, role: "creator" }] : undefined)
+    const networks = (data.networks ?? []).map(n => n.name?.trim()).filter(Boolean) as string[]
+    const genres = (data.genres ?? []).map(g => g.name?.trim()).filter(Boolean) as string[]
+    const showImageUrl = data.poster_path ? `${IMAGE_BASE}${data.poster_path}` : null
+    const country = Array.isArray(data.origin_country) && data.origin_country.length > 0
+        ? data.origin_country[0]
+        : (typeof data.origin_country === "string" ? data.origin_country : undefined)
+    const durationSec = resolveTmdbEpisodeDurationSec(data)
+    const emptyDesc = opts.emptyDescriptionAs === undefined ? "" : opts.emptyDescriptionAs
+
+    const show: SearchResult = {
+        mediaType: "tv",
+        subtype: "show",
+        title: showTitle,
+        originalTitle: originalTitle || undefined,
+        creator,
+        creators: showCreators,
+        genres: genres.length ? genres : undefined,
+        year: validShowYear,
+        releaseDate: data.first_air_date ?? null,
+        description: data.overview?.trim() || emptyDesc,
+        source: "tmdb",
+        sourceId: `tv:${id}`,
+        imageUrl: showImageUrl,
+        details: {
+            seasonCount: data.number_of_seasons ?? undefined,
+            episodeCount: data.number_of_episodes ?? undefined,
+            durationSec: durationSec ?? undefined,
+            networks: networks.length ? networks : undefined,
+            country,
+            airingStatus: data.status || undefined,
+            language: data.original_language || undefined,
+            score: typeof data.vote_average === "number" ? data.vote_average : undefined,
+            scoreScale: typeof data.vote_average === "number" ? "tmdb_10" as const : undefined,
+        },
+        externalIds: [{ provider: "tmdb", id: String(id) }],
+    }
+
+    return { show, durationSec, showTitle, validShowYear, creator, genres, showImageUrl }
 }
 
 export type MovieDetails = {
@@ -332,49 +415,7 @@ export class TmdbSearchService {
         const url = buildTmdbTvDetailsUrl(id)
         const raw = await this.fetchWithAuth(url, key)
         const data = tmdbTvShowDetailsSchema.parse(raw)
-
-        const showTitle = data.name?.trim() || data.original_name?.trim() || "Unknown title"
-        const original = data.original_name?.trim()
-        const originalTitle = original && showTitle && original !== showTitle ? original : null
-        const showYear = data.first_air_date?.slice(0, 4)
-        const validShowYear = showYear && /^\d{4}$/.test(showYear) ? showYear : null
-
-        const createdByNames = (data.created_by ?? []).map(c => c.name?.trim()).filter(Boolean) as string[]
-        const firstNetwork = data.networks?.[0]?.name?.trim() || null
-        const creator = createdByNames.length > 0 ? createdByNames.join(", ") : firstNetwork
-        const showCreatorsStructured = (data.created_by ?? [])
-            .filter(c => c.name?.trim())
-            .map(c => ({ name: c.name!.trim(), role: "creator" }))
-        const networks = (data.networks ?? []).map(n => n.name?.trim()).filter(Boolean) as string[]
-        const genres = (data.genres ?? []).map(g => g.name?.trim()).filter(Boolean) as string[]
-        const showImageUrl = data.poster_path ? `${IMAGE_BASE}${data.poster_path}` : null
-        const country = Array.isArray(data.origin_country) && data.origin_country.length > 0 ? data.origin_country[0] : (typeof data.origin_country === "string" ? data.origin_country : undefined)
-
-        return {
-            mediaType: "tv",
-            subtype: "show",
-            title: showTitle,
-            originalTitle: originalTitle || undefined,
-            creator,
-            creators: showCreatorsStructured.length > 0 ? showCreatorsStructured : undefined,
-            genres: genres.length ? genres : undefined,
-            year: validShowYear,
-            releaseDate: data.first_air_date ?? null,
-            description: data.overview?.trim() || "",
-            source: "tmdb",
-            sourceId: `tv:${id}`,
-            imageUrl: showImageUrl,
-            details: {
-                seasonCount: data.number_of_seasons ?? undefined,
-                networks: networks.length ? networks : undefined,
-                country,
-                airingStatus: data.status || undefined,
-                language: data.original_language || undefined,
-                score: typeof data.vote_average === "number" ? data.vote_average : undefined,
-                scoreScale: typeof data.vote_average === "number" ? "tmdb_10" as const : undefined,
-            },
-            externalIds: [{ provider: "tmdb", id: String(id) }],
-        }
+        return mapTmdbShowDetails(id, data, { emptyDescriptionAs: "" }).show
     }
 
     async getSeason(id: number, n: number, options?: { apiKey?: string; userId?: string }): Promise<SearchResult> {
@@ -399,6 +440,12 @@ export class TmdbSearchService {
         const createdByNames = (data.created_by ?? []).map(c => c.name?.trim()).filter(Boolean) as string[]
         const firstNetwork = data.networks?.[0]?.name?.trim() || null
         const creator = createdByNames.length > 0 ? createdByNames.join(", ") : firstNetwork
+        const episodeRuntimes = (seasonItem.episodes ?? [])
+            .map(e => e.runtime)
+            .filter((r): r is number => typeof r === "number" && Number.isFinite(r) && r > 0)
+        const durationSec = episodeRuntimes.length > 0
+            ? Math.round((episodeRuntimes.reduce((a, b) => a + b, 0) / episodeRuntimes.length) * 60)
+            : resolveTmdbEpisodeDurationSec(data)
 
         return {
             mediaType: "tv",
@@ -414,6 +461,7 @@ export class TmdbSearchService {
             imageUrl,
             details: {
                 episodeCount: seasonItem.episode_count ?? undefined,
+                durationSec: durationSec ?? undefined,
             },
             externalIds: [{ provider: "tmdb", id: `tv:${id}:s${n}` }],
         }
@@ -488,47 +536,18 @@ export class TmdbSearchService {
         if (!checked.success) throw new AppError("TMDB search failed", 502, { cause: unexpectedShape(checked.error) })
         const d = checked.data
 
-        const showTitle = d.name?.trim() || d.original_name?.trim() || "Unknown title"
-        const original = d.original_name?.trim()
-        const originalTitle = original && showTitle && original !== showTitle ? original : null
-        const showYear = d.first_air_date?.slice(0, 4)
-        const validShowYear = showYear && /^\d{4}$/.test(showYear) ? showYear : null
-
-        const createdByNames = (d.created_by ?? []).map(c => c.name?.trim()).filter(Boolean) as string[]
-        const firstNetwork = d.networks?.[0]?.name?.trim() || null
-        const creator = createdByNames.length > 0 ? createdByNames.join(", ") : firstNetwork
-        const showCreators = createdByNames.length > 0
-            ? createdByNames.map(name => ({ name, role: "creator" }))
-            : (firstNetwork ? [{ name: firstNetwork, role: "creator" }] : undefined)
-        const networks = (d.networks ?? []).map(n => n.name?.trim()).filter(Boolean) as string[]
-        const genres = (d.genres ?? []).map(g => g.name?.trim()).filter(Boolean) as string[]
-        const showImageUrl = d.poster_path ? `${IMAGE_BASE}${d.poster_path}` : null
-
-        const showResult: SearchResult = {
-            mediaType: "tv",
-            subtype: "show",
-            title: showTitle,
-            originalTitle: originalTitle || undefined,
+        const {
+            show: showResult,
+            durationSec,
+            showTitle,
+            validShowYear,
             creator,
-            creators: showCreators,
-            genres: genres.length ? genres : undefined,
-            year: validShowYear,
-            releaseDate: d.first_air_date ?? null,
-            description: d.overview?.trim() || null,
-            source: "tmdb",
-            sourceId: `tv:${d.id}`,
-            imageUrl: showImageUrl,
-            details: {
-                seasonCount: d.number_of_seasons ?? undefined,
-                networks: networks.length ? networks : undefined,
-                country: Array.isArray(d.origin_country) && d.origin_country.length > 0 ? d.origin_country[0] : (typeof d.origin_country === "string" ? d.origin_country : undefined),
-                airingStatus: d.status || undefined,
-                language: d.original_language || undefined,
-                score: typeof d.vote_average === "number" ? d.vote_average : undefined,
-                scoreScale: typeof d.vote_average === "number" ? "tmdb_10" as const : undefined,
-            },
-            externalIds: [{ provider: "tmdb", id: String(d.id) }],
-        }
+            genres,
+            showImageUrl,
+        } = mapTmdbShowDetails(d.id ?? tmdbId, d, {
+            emptyDescriptionAs: null,
+            includeNetworkAsCreator: true,
+        })
 
         const filteredSeasons = (d.seasons ?? []).filter(s => {
             if (s.season_number === 0) {
@@ -566,6 +585,7 @@ export class TmdbSearchService {
                 imageUrl,
                 details: {
                     episodeCount: s.episode_count ?? undefined,
+                    durationSec: durationSec ?? undefined,
                 },
                 externalIds: [{ provider: "tmdb", id: `tv:${d.id}:s${s.season_number}` }],
             }
@@ -646,16 +666,41 @@ async function fetchTmdbEnrichmentPayload(
         }
     }
 
+    const tvSeasonMatch = /^tv:(\d+):s(\d+)$/.exec(mediaData.sourceId ?? "")
+    if (tvSeasonMatch) {
+        const seasonShowId = Number(tvSeasonMatch[1])
+        const seasonNum = Number(tvSeasonMatch[2])
+        if (!Number.isInteger(seasonShowId) || !Number.isInteger(seasonNum)) return null
+        if (hasExisting && existingDetails?.durationSec !== undefined) return null
+        if (!hasExisting && asDetailsRecord(mediaData.details)?.durationSec !== undefined) return null
+
+        const season = await tmdbSearchService.getSeason(seasonShowId, seasonNum, { userId })
+        const sDetails = asDetailsRecord(season.details) ?? {}
+        const patch: Record<string, Prisma.InputJsonValue | null> = {
+            durationSec: typeof sDetails.durationSec === "number" ? sDetails.durationSec : null,
+        }
+        if (typeof sDetails.episodeCount === "number") patch.episodeCount = sDetails.episodeCount
+        return {
+            mediaType: "tv",
+            creator: null,
+            creators: [],
+            genres: season.genres && season.genres.length > 0 ? season.genres : null,
+            patch,
+        }
+    }
+
     const tvId = Number(/^tv:(\d+)$/.exec(mediaData.sourceId ?? "")?.[1])
     if (!Number.isInteger(tvId)) return null
 
-    if (hasExisting && existingDetails?.seasonCount !== undefined) return null
-    if (!hasExisting && asDetailsRecord(mediaData.details)?.seasonCount !== undefined) return null
+    if (hasExisting && existingDetails?.seasonCount !== undefined && existingDetails?.episodeCount !== undefined && existingDetails?.durationSec !== undefined) return null
+    if (!hasExisting && asDetailsRecord(mediaData.details)?.seasonCount !== undefined && asDetailsRecord(mediaData.details)?.episodeCount !== undefined && asDetailsRecord(mediaData.details)?.durationSec !== undefined) return null
 
     const { show } = await tmdbSearchService.fetchTvSeasons(userId, tvId)
     const showDetails = asDetailsRecord(show.details) ?? {}
     const patch: Record<string, Prisma.InputJsonValue | null> = {
         seasonCount: typeof showDetails.seasonCount === "number" ? showDetails.seasonCount : null,
+        episodeCount: typeof showDetails.episodeCount === "number" ? showDetails.episodeCount : null,
+        durationSec: typeof showDetails.durationSec === "number" ? showDetails.durationSec : null,
     }
     for (const key of ["networks", "airingStatus", "language", "country"] as const) {
         if (showDetails[key] !== undefined) patch[key] = showDetails[key] as Prisma.InputJsonValue

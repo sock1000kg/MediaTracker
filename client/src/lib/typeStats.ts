@@ -84,6 +84,8 @@ export interface TvStats {
   shows: number
   seasons: number
   episodes: number | null
+  minutesWatched: number | null
+  minutesCoverage: Coverage
   coverage: Coverage
   timeToFinish: TimeToFinishStat
 }
@@ -331,17 +333,45 @@ export function computeTvStats(logs: StatLog[]): TvStats {
   let shows = 0
   let seasons = 0
   let sumEpisodes = 0
+  let minutesTotal = 0
+  let withMinutes = 0
+  let sumMinutes = 0
+
+  const completedSeasonParentIds = new Set<string>()
+  for (const log of logs) {
+    const s = str(log.media?.subtype)?.toLowerCase()
+    const parentId = str(log.media?.parentId)
+    if (s === "season" && parentId) {
+      completedSeasonParentIds.add(parentId)
+    }
+  }
+
+  const addWatchMinutes = (ep: number | null, durSec: number | null) => {
+    if (ep !== null && ep > 0 && durSec !== null && durSec > 0) {
+      withMinutes++
+      sumMinutes += (ep * durSec) / 60
+    }
+  }
 
   for (const log of logs) {
     const s = str(log.media?.subtype)?.toLowerCase()
     if (s === "show") {
       shows++
+      if (!completedSeasonParentIds.has(log.media.id)) {
+        minutesTotal++
+        const ep = num(newestEntry(log.entries)?.progressEpisodes) ?? num(log.media?.details?.episodeCount)
+        const durSec = num(log.media?.details?.durationSec)
+        addWatchMinutes(ep, durSec)
+      }
     } else if (s === "season") {
       seasons++
-      const ep = num(log.media?.details?.episodeCount)
+      minutesTotal++
+      const ep = num(newestEntry(log.entries)?.progressEpisodes) ?? num(log.media?.details?.episodeCount)
       if (ep !== null && ep > 0) {
         sumEpisodes += ep
       }
+      const durSec = num(log.media?.details?.durationSec) ?? num(log.media?.parent?.details?.durationSec)
+      addWatchMinutes(ep, durSec)
     }
   }
 
@@ -351,6 +381,8 @@ export function computeTvStats(logs: StatLog[]): TvStats {
     shows,
     seasons,
     episodes: seasons > 0 ? sumEpisodes : null,
+    minutesWatched: withMinutes > 0 ? Math.round(sumMinutes) : null,
+    minutesCoverage: { withData: withMinutes, total: minutesTotal },
     coverage: { withData: shows + seasons, total },
     timeToFinish: timeToFinish(logs),
   }

@@ -81,6 +81,7 @@ describe("detailsSchemas acceptance criteria", () => {
             const data = {
                 seasonCount: 5,
                 episodeCount: 60,
+                durationSec: 3600,
                 networks: ["HBO"],
                 country: "US",
                 airingStatus: "Ended",
@@ -102,7 +103,7 @@ describe("detailsSchemas acceptance criteria", () => {
 
     describe("seasonDetailsSchema", () => {
         it("accepts a full example", () => {
-            const data = { episodeCount: 10 }
+            const data = { episodeCount: 10, durationSec: 2700 }
             expect(seasonDetailsSchema.parse(data)).toEqual(data)
         })
 
