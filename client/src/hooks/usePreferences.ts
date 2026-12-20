@@ -11,7 +11,7 @@ export const PREFS_MUTATION_KEY = ["updatePreferences"] as const
 
 export function usePreferences() {
   const queryClient = useQueryClient()
-  const { data: me, isSuccess } = useQuery({ ...fetchMeQueryOptions(), retry: 1 })
+  const { data: me, isSuccess, isError } = useQuery({ ...fetchMeQueryOptions(), retry: 1 })
   const prefs: Preferences = me?.preferences ?? EMPTY
 
   const mutation = useMutation({
@@ -47,5 +47,5 @@ export function usePreferences() {
   const { mutate } = mutation
   const updatePrefs = useCallback((patch: PreferencesPatch) => mutate(patch), [mutate])
 
-  return { prefs, isLoaded: isSuccess, updatePrefs }
+  return { prefs, isLoaded: isSuccess, isSettled: isSuccess || isError, updatePrefs }
 }

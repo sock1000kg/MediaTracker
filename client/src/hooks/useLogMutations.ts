@@ -10,7 +10,7 @@ import { fetchMediasQueryOptions } from "@/queryOptions/fetchMediasQueryOptions"
 import { isCompletingParent, watchChildCompletion } from "@/lib/childCompletionWatcher"
 import type { Log, Media } from "@/types/mainTypes"
 import type { MediaResult, MovieResult } from "@/types/search"
-import type { JournalSave } from "@/components/logs/LogJournalDialog"
+import type { JournalSave } from "@/features/logs/LogJournalDialog"
 
 /** Every cache a log write can make stale: logs, collections, children, tags and letters. */
 export function invalidateLogCaches(
