@@ -6,7 +6,7 @@ import { sortEntriesNewestFirst, entryDateError } from "@/lib/logEntries"
 import { cleanEntry, hasEntryContent } from "@/lib/logStatus"
 import { entryDatesText } from "@/lib/logView"
 import type { MediaResult } from "@/types/search"
-import type { JournalMedia } from "@/components/logs/LogJournalDialog"
+import type { JournalMedia } from "@/features/logs/LogJournalDialog"
 
 export interface EntryCard {
   /** The entry's id, or "new-N" for a staged one. */

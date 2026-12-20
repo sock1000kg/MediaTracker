@@ -3,7 +3,9 @@ import {
     RateLimiter,
     MusicBrainzClient,
     MusicBrainzHttpError,
+    musicBrainzClient,
 } from "@/services/search/musicBrainzClient.js"
+import { musicBrainzSearchService } from "@/services/search/musicBrainzSearchService.js"
 
 describe("MusicBrainzClient unit tests", () => {
     afterEach(() => {
@@ -89,5 +91,49 @@ describe("MusicBrainzClient unit tests", () => {
 
         fetchSpy.mockRejectedValue(new MusicBrainzHttpError(503))
         await expect(client.getRecording("rec-down")).rejects.toBeInstanceOf(MusicBrainzHttpError)
+    })
+})
+
+describe("MusicBrainzClient error propagation", () => {
+    afterEach(() => {
+        jest.restoreAllMocks()
+        jest.useRealTimers()
+    })
+
+    it("returns null on 404 for getRelease, searchRelease, and getReleaseByReleaseGroup", async () => {
+        jest.spyOn(musicBrainzClient, "fetchJson").mockRejectedValue(new MusicBrainzHttpError(404))
+
+        await expect(musicBrainzClient.getRelease("missing-id")).resolves.toBeNull()
+        await expect(musicBrainzClient.searchRelease("Artist", "Missing Album")).resolves.toBeNull()
+        await expect(musicBrainzClient.getReleaseByReleaseGroup("missing-rg")).resolves.toBeNull()
+    })
+
+    it("rethrows 503 errors from getRelease, searchRelease, and getReleaseByReleaseGroup", async () => {
+        const err = new MusicBrainzHttpError(503)
+        jest.spyOn(musicBrainzClient, "fetchJson").mockRejectedValue(err)
+
+        await expect(musicBrainzClient.getRelease("rel-id")).rejects.toBe(err)
+        await expect(musicBrainzClient.searchRelease("Artist", "Album")).rejects.toBe(err)
+        await expect(musicBrainzClient.getReleaseByReleaseGroup("rg-id")).rejects.toBe(err)
+    })
+
+    it("rethrows network errors from getRelease, searchRelease, and getReleaseByReleaseGroup", async () => {
+        const err = new Error("network down")
+        jest.spyOn(musicBrainzClient, "fetchJson").mockRejectedValue(err)
+
+        await expect(musicBrainzClient.getRelease("rel-id")).rejects.toBe(err)
+        await expect(musicBrainzClient.searchRelease("Artist", "Album")).rejects.toBe(err)
+        await expect(musicBrainzClient.getReleaseByReleaseGroup("rg-id")).rejects.toBe(err)
+    })
+
+    it("causes fetchAlbumTracks to throw 503 AppError instead of returning empty tracks on MusicBrainz 503", async () => {
+        jest.spyOn(musicBrainzClient, "fetchJson").mockRejectedValue(new MusicBrainzHttpError(503))
+
+        await expect(
+            musicBrainzSearchService.fetchAlbumTracks("Artist", "Album", "mbid-1", "rg-1")
+        ).rejects.toMatchObject({
+            status: 503,
+            message: "MusicBrainz is unavailable",
+        })
     })
 })

@@ -1,32 +1,63 @@
-import { useEffect, useRef, useState } from "react"
+import { Suspense, lazy, useEffect, useState } from "react"
+import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom"
 
 import { usePreferences } from "@/hooks/usePreferences"
+import { pickLoadingLine } from "@/lib/whimsy"
 
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
+import { SectionErrorBoundary } from "@/components/layout/SectionErrorBoundary"
 import ThemeToggle from "@/components/ThemeToggle"
 import SidebarDude from "@/components/SidebarDude"
 import { signOut } from "@/api/clientWrapper"
-import { useNavGlance } from "@/hooks/useNavGlance"
+import { useNavGlance } from "@/pages/useNavGlance"
 import { useIsDesktop } from "@/hooks/useIsDesktop"
-import LogsSection from "@/pages/sections/LogSection"
-import MediasSection from "@/pages/sections/MediaSection"
-import MediaTypesSection from "@/pages/sections/MediaTypeSection"
-import BooksSearchSection from "@/pages/sections/BookSearchSection"
-import MusicSearchSection from "@/pages/sections/MusicSearchSection"
-import AnimeSearchSection from "@/pages/sections/AnimeSearchSection"
-import MovieSearchSection from "@/pages/sections/MovieSearchSection"
-import TvSearchSection from "@/pages/sections/TvSearchSection"
-import GameSearchSection from "@/pages/sections/GameSearchSection"
-import StatsSection from "@/pages/sections/StatsSection"
-import CollectionsSection from "@/pages/sections/CollectionsSection"
-import Settings from "@/pages/sections/Settings"
 
 import { BarChart3, BookOpen, Clapperboard, Film, Gamepad2, Layers, Library, ListOrdered, LogOut, Menu, Music, ScrollText, Settings as SettingsIcon, Tv, type LucideIcon } from "lucide-react"
 
+const LogsSection = lazy(() => import("@/features/logs/LogSection"))
+const MediasSection = lazy(() => import("@/features/media/MediaSection"))
+const CollectionsSection = lazy(() => import("@/features/collections/CollectionsSection"))
+const MediaTypesSection = lazy(() => import("@/features/media/MediaTypeSection"))
+const StatsSection = lazy(() => import("@/features/stats/StatsSection"))
+const BooksSearchSection = lazy(() => import("@/features/search/BookSearchSection"))
+const MusicSearchSection = lazy(() => import("@/features/search/MusicSearchSection"))
+const AnimeSearchSection = lazy(() => import("@/features/search/AnimeSearchSection"))
+const MovieSearchSection = lazy(() => import("@/features/search/MovieSearchSection"))
+const TvSearchSection = lazy(() => import("@/features/search/TvSearchSection"))
+const GameSearchSection = lazy(() => import("@/features/search/GameSearchSection"))
+const Settings = lazy(() => import("@/features/settings/Settings"))
+
 export type Tab = "logs" | "medias" | "collections" | "mediaTypes" | "stats" | "settings" | "bookSearch" | "musicSearch" | "animeSearch" | "movieSearch" | "tvSearch" | "gameSearch" | "defaultSearch" //Tabs in homepage
 
-interface NavItem { tab: Tab; label: string; icon: LucideIcon }
+type RoutableTab = Exclude<Tab, "defaultSearch">
+
+const TAB_PATHS: Record<RoutableTab, string> = {
+  logs: "logs",
+  medias: "medias",
+  collections: "collections",
+  mediaTypes: "media-types",
+  stats: "stats",
+  settings: "settings",
+  bookSearch: "search/books",
+  musicSearch: "search/music",
+  animeSearch: "search/anime",
+  movieSearch: "search/movies",
+  tvSearch: "search/tv",
+  gameSearch: "search/games",
+}
+
+const PATH_TO_TAB = Object.entries(TAB_PATHS) as [RoutableTab, string][]
+
+function tabFromPathname(pathname: string): Tab {
+  const relative = pathname.replace(/^\/homepage\/?/, "").replace(/\/+$/, "")
+  for (const [tab, path] of PATH_TO_TAB) {
+    if (relative === path || relative.startsWith(`${path}/`)) return tab
+  }
+  return "logs"
+}
+
+interface NavItem { tab: RoutableTab; label: string; icon: LucideIcon }
 
 const NAV_ITEMS: NavItem[] = [
   { tab: "logs", label: "Logs", icon: ScrollText },
@@ -47,17 +78,32 @@ const FIND_ITEMS: NavItem[] = [
 
 const SETTINGS_ITEM: NavItem = { tab: "settings", label: "Settings", icon: SettingsIcon }
 
+function SectionLoadingFallback() {
+  const [loadingLine] = useState(() => pickLoadingLine())
+  return (
+    <div className="flex h-full items-center justify-center p-6">
+      <p className="animate-pulse text-sm text-muted-foreground">{loadingLine}</p>
+    </div>
+  )
+}
+
+function DefaultTabRedirect({ defaultTab, isSettled }: { defaultTab?: Tab; isSettled: boolean }) {
+  if (!isSettled) return <SectionLoadingFallback />
+  const targetTab: RoutableTab =
+    defaultTab && defaultTab in TAB_PATHS ? (defaultTab as RoutableTab) : "logs"
+  return <Navigate to={`/homepage/${TAB_PATHS[targetTab]}`} replace />
+}
+
 export default function Homepage() {
-  const [activeTab, setActiveTab] = useState<Tab>("logs")
+  const location = useLocation()
+  const navigate = useNavigate()
+  const activeTab = tabFromPathname(location.pathname)
   const [menuOpen, setMenuOpen] = useState(false)
   const isDesktop = useIsDesktop()
   const { glance, navProps } = useNavGlance()
-  const { prefs, isLoaded } = usePreferences()
-  const tabTouched = useRef(false)
-  const defaultTabApplied = useRef(false)
-  const chooseTab = (tab: Tab) => {
-    tabTouched.current = true
-    setActiveTab(tab)
+  const { prefs, isSettled } = usePreferences()
+  const chooseTab = (tab: RoutableTab) => {
+    navigate(`/homepage/${TAB_PATHS[tab]}`)
     setMenuOpen(false)
   }
 
@@ -65,13 +111,6 @@ export default function Homepage() {
   useEffect(() => {
     if (isDesktop) setMenuOpen(false)
   }, [isDesktop])
-
-  // Adopt the saved start tab once, unless the user already navigated
-  useEffect(() => {
-    if (!isLoaded || defaultTabApplied.current) return
-    defaultTabApplied.current = true
-    if (!tabTouched.current && prefs.defaultTab) setActiveTab(prefs.defaultTab)
-  }, [isLoaded, prefs.defaultTab])
 
   const renderItem = ({ tab, label, icon: Icon }: NavItem) => {
     const active = activeTab === tab
@@ -156,18 +195,29 @@ export default function Homepage() {
 
       {/* Display user's contents */}
       <main id="main-content" className="min-w-0 flex-1 overflow-hidden">
-        {activeTab === "logs" && <LogsSection/>}
-        {activeTab === "medias" && <MediasSection />}
-        {activeTab === "collections" && <CollectionsSection />}
-        {activeTab === "mediaTypes" && <MediaTypesSection />}
-        {activeTab === "stats" && <StatsSection />}
-        {activeTab === "bookSearch" && <BooksSearchSection />}
-        {activeTab === "musicSearch" && <MusicSearchSection />}
-        {activeTab === "animeSearch" && <AnimeSearchSection />}
-        {activeTab === "movieSearch" && <MovieSearchSection />}
-        {activeTab === "tvSearch" && <TvSearchSection />}
-        {activeTab === "gameSearch" && <GameSearchSection />}
-        {activeTab === "settings" && <Settings/>}
+        <SectionErrorBoundary
+          resetKey={location.pathname}
+          onGoHome={() => navigate("/homepage/logs")}
+        >
+          <Suspense fallback={<SectionLoadingFallback />}>
+            <Routes>
+              <Route index element={<DefaultTabRedirect defaultTab={prefs.defaultTab} isSettled={isSettled} />} />
+              <Route path={TAB_PATHS.logs} element={<LogsSection />} />
+              <Route path={TAB_PATHS.medias} element={<MediasSection />} />
+              <Route path={TAB_PATHS.collections} element={<CollectionsSection />} />
+              <Route path={TAB_PATHS.mediaTypes} element={<MediaTypesSection />} />
+              <Route path={TAB_PATHS.stats} element={<StatsSection />} />
+              <Route path={TAB_PATHS.bookSearch} element={<BooksSearchSection />} />
+              <Route path={TAB_PATHS.musicSearch} element={<MusicSearchSection />} />
+              <Route path={TAB_PATHS.animeSearch} element={<AnimeSearchSection />} />
+              <Route path={TAB_PATHS.movieSearch} element={<MovieSearchSection />} />
+              <Route path={TAB_PATHS.tvSearch} element={<TvSearchSection />} />
+              <Route path={TAB_PATHS.gameSearch} element={<GameSearchSection />} />
+              <Route path={TAB_PATHS.settings} element={<Settings />} />
+              <Route path="*" element={<Navigate to="/homepage/logs" replace />} />
+            </Routes>
+          </Suspense>
+        </SectionErrorBoundary>
       </main>
     </div>
   )

@@ -31,7 +31,17 @@ function RootRoute() {
 
 export default function App() {
   const navigate = useNavigate()
-  const [queryClient] = useState(() => new QueryClient())
+  const [queryClient] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: {
+          queries: {
+            staleTime: 30_000,
+            retry: 1,
+          },
+        },
+      })
+  )
   
   //Make navigate a function that can be accessed by any component by making a setNavigate global function
   useEffect(() => {
@@ -56,7 +66,7 @@ export default function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
 
-        <Route path="/homepage" element={<Homepage />} />
+        <Route path="/homepage/*" element={<Homepage />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
 

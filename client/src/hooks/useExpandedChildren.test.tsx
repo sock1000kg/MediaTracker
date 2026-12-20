@@ -3,8 +3,9 @@ import { describe, expect, it, vi, beforeEach } from "vitest"
 import { screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { renderWithProviders } from "@/test/render"
-import { LogRow } from "@/components/logs/LogRow"
+import { LogRow } from "@/features/logs/LogRow"
 import * as searchApi from "@/api/search"
+import * as mediaApi from "@/api/media"
 import type { Log } from "@/types/mainTypes"
 import type { TvResult, TvSeasonResult } from "@/types/search"
 
@@ -114,6 +115,81 @@ describe("useExpandedChildren TV seasons", () => {
 
     await waitFor(() => expect(screen.getByText("Season 1")).toBeInTheDocument())
     expect(screen.getByText("Season 2")).toBeInTheDocument()
+    expect(screen.getByText("Couldn't load seasons from TMDB")).toBeInTheDocument()
     expect(searchApi.getTvSeasons).toHaveBeenCalledWith(TMDB_ID)
+  })
+
+  it("shows TMDB error with no empty message when no seasons are merged and retries on click", async () => {
+    vi.mocked(searchApi.getTvSeasons)
+      .mockRejectedValueOnce(new Error("tmdb down"))
+      .mockResolvedValueOnce({ show: showResult, seasons: [season(1)] })
+    const user = userEvent.setup()
+    renderWithProviders(
+      <LogRow log={showLog()} onEdit={vi.fn()} onDelete={vi.fn()} childrenLogs={[]} />
+    )
+
+    await user.click(screen.getByRole("button", { name: /Show seasons/i }))
+
+    await waitFor(() => expect(screen.getByText("Couldn't load seasons from TMDB")).toBeInTheDocument())
+    expect(screen.queryByText("No seasons")).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole("button", { name: "Retry" }))
+    await waitFor(() => expect(screen.getByText("Season 1")).toBeInTheDocument())
+    expect(searchApi.getTvSeasons).toHaveBeenCalledTimes(2)
+  })
+
+  it("shows an error instead of a misleading empty message when loading DB children fails", async () => {
+    vi.mocked(mediaApi.getMediaChildren).mockRejectedValueOnce(new Error("db down"))
+    const user = userEvent.setup()
+    const genericParentLog = makeLog({
+      id: "log-parent",
+      media: {
+        id: "parent-1",
+        title: "Some Parent",
+        details: {},
+        childSummary: { rated: 1, avgRating: 80 },
+        mediaType: { name: "book" },
+      } as unknown as Log["media"],
+    })
+    renderWithProviders(<LogRow log={genericParentLog} onEdit={vi.fn()} onDelete={vi.fn()} />)
+
+    await user.click(screen.getByRole("button", { name: /1 season rated|show/i }))
+
+    await waitFor(() => expect(screen.getByText("Couldn't load items")).toBeInTheDocument())
+    expect(screen.queryByText(/No (tracks|seasons) logged yet\./)).not.toBeInTheDocument()
+  })
+
+  it("shows tracklist error with no empty message when no tracks are logged and retries on click", async () => {
+    vi.mocked(searchApi.getAlbumTracks)
+      .mockRejectedValueOnce(new Error("mb 503"))
+      .mockResolvedValueOnce({
+        album: { mediaType: "music", subtype: "album", source: "musicbrainz", sourceId: "rg-1", title: "Album" },
+        tracks: [{ mediaType: "music", subtype: "track", source: "musicbrainz", sourceId: "trk-1", title: "Track One", details: { trackNumber: 1 } }],
+        provider: "musicbrainz",
+      })
+    const albumLog = makeLog({
+      id: "log-album",
+      media: {
+        id: "album-1",
+        title: "Album",
+        creator: "Artist",
+        provider: "musicbrainz",
+        providerId: "rg-1",
+        subtype: "album",
+        details: {},
+        mediaType: { name: "music" },
+      } as unknown as Log["media"],
+    })
+    const user = userEvent.setup()
+    renderWithProviders(<LogRow log={albumLog} onEdit={vi.fn()} onDelete={vi.fn()} childrenLogs={[]} />)
+
+    await user.click(screen.getByRole("button", { name: /Show tracks/i }))
+
+    await waitFor(() => expect(screen.getByText("Couldn't load the full tracklist")).toBeInTheDocument())
+    expect(screen.queryByText("No tracks logged yet.")).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole("button", { name: "Retry" }))
+    await waitFor(() => expect(screen.getByText(/Track One/)).toBeInTheDocument())
+    expect(searchApi.getAlbumTracks).toHaveBeenCalledTimes(2)
   })
 })

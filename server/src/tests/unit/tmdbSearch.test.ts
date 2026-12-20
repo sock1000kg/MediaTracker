@@ -261,24 +261,24 @@ describe('enrichTmdbOnLog TV', () => {
         expect((mediaData as Record<string, unknown>).genres).toEqual(['Drama'])
     })
 
-    it('skips fetching when seasonCount is already set on the incoming details', async () => {
+    it('skips fetching when seasonCount, episodeCount, and durationSec are already set on the incoming details', async () => {
         jest.spyOn(prisma.mediaExternalId, 'findMany').mockResolvedValue([] as never)
         const fetchSeasons = jest.spyOn(tmdbSearchService, 'fetchTvSeasons')
 
         const mediaData = tvData()
-        mediaData.details = { seasonCount: 3 }
+        mediaData.details = { seasonCount: 3, episodeCount: 24, durationSec: 2700 }
         const result = await enrichTmdbOnLog('mock-user-1', mediaData)
 
         expect(result).toBeNull()
         expect(fetchSeasons).not.toHaveBeenCalled()
     })
 
-    it('skips fetching when an existing row already has seasonCount', async () => {
+    it('skips fetching when an existing row already has seasonCount, episodeCount, and durationSec', async () => {
         jest.spyOn(prisma.mediaExternalId, 'findMany').mockResolvedValue([
             { provider: 'tmdb', externalId: 'tv:14693', media: { id: 'existing-tv' } },
         ] as never)
         jest.spyOn(prisma.media, 'findUnique').mockResolvedValue({
-            id: 'existing-tv', creator: null, details: { seasonCount: 3 },
+            id: 'existing-tv', creator: null, details: { seasonCount: 3, episodeCount: 24, durationSec: 2700 },
         } as never)
         const fetchSeasons = jest.spyOn(tmdbSearchService, 'fetchTvSeasons')
 

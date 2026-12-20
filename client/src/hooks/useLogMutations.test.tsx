@@ -14,7 +14,7 @@ import {
   useLiveLog,
   useReassignLogMutation,
 } from "./useLogMutations"
-import type { JournalSave } from "@/components/logs/LogJournalDialog"
+import type { JournalSave } from "@/features/logs/LogJournalDialog"
 import type { Log } from "@/types/mainTypes"
 import type { MovieResult } from "@/types/search"
 import * as logsApi from "@/api/logs"
