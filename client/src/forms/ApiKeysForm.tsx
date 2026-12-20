@@ -47,6 +47,7 @@ const SERVICES: ServiceConfig[] = [
         ),
     },
     { service: "bgg", label: "BoardGameGeek", placeholder: "BoardGameGeek application token. Used for board game search." },
+    { service: "steam", label: "Steam", placeholder: "Steam Web API Key. Used for Steam library import." },
 ]
 
 function ApiKeyRow({

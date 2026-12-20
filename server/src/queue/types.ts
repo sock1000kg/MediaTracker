@@ -7,6 +7,8 @@ export interface JobPayloads {
     "children.complete": { parentMediaId: string; startedAt?: string | null; finishedAt?: string | null }
     "import.goodreads": { csv: string }
     "import.mal": { xml: string }
+    "import.anilist": { username: string }
+    "import.steam": { steamId: string; includeUnplayed: boolean }
     "import.letterboxd": {
         files: {
             watched?: string

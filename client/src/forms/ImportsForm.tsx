@@ -1,35 +1,38 @@
-import { startGoodreadsImport, startMalImport, startLetterboxdImport, ImportAlreadyRunningError } from "@/api/imports"
+import {
+    startGoodreadsImport,
+    startMalImport,
+    startAniListImport,
+    startSteamImport,
+    startLetterboxdImport,
+    ImportAlreadyRunningError,
+} from "@/api/imports"
 import { fetchApiKeysQueryOptions } from "@/queryOptions/fetchApiKeysQueryOptions"
 import { ApiError } from "@/api/clientWrapper"
 import { Button } from "@/components/ui/button"
-import { importAnnouncement, importStatusLabel, INITIAL_ANNOUNCED, type AnnouncedState, isRunning, isTerminal } from "@/lib/jobs"
+import { Input } from "@/components/ui/input"
+import {
+    importAnnouncement,
+    importStatusLabel,
+    INITIAL_ANNOUNCED,
+    type AnnouncedState,
+    isRunning,
+    isTerminal,
+} from "@/lib/jobs"
 import { fetchLogsQueryOptions } from "@/queryOptions/fetchLogsQueryOptions"
 import type { ImportResult } from "@/types/imports"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useEffect, useRef, useState } from "react"
 import { fetchJobQueryOptions, fetchLatestJobQueryOptions } from "@/queryOptions/jobQueryOptions"
 
-interface ImportCardProps {
-    title: string
-    formats: string
-    accept: string
-    jobName: "import.goodreads" | "import.mal" | "import.letterboxd"
-    startImport: (file: File) => Promise<{ jobId: string }>
-    extraHint?: React.ReactNode
-}
+type ImportJobName = "import.goodreads" | "import.mal" | "import.anilist" | "import.steam" | "import.letterboxd"
 
-function ImportCard({
-    title,
-    formats,
-    accept,
-    jobName,
-    startImport,
-    extraHint,
-}: ImportCardProps) {
+function useImportJob<TInput>(
+    jobName: ImportJobName,
+    startImport: (input: TInput) => Promise<{ jobId: string }>,
+    onStarted?: () => void,
+) {
     const queryClient = useQueryClient()
 
-    // state to manage file selection and result display
-    const [selectedFile, setSelectedFile] = useState<File | null>(null)
     const [jobId, setJobId] = useState<string | null>(null)
     const [serverMessage, setServerMessage] = useState<string | null>(null)
     const [lostTrack, setLostTrack] = useState(false)
@@ -89,7 +92,7 @@ function ImportCard({
             setJobId(id)
             setLostTrack(false)
             setServerMessage(null)
-            setSelectedFile(null)
+            onStarted?.()
         },
         onError: (error: Error) => {
             if (error instanceof ImportAlreadyRunningError) {
@@ -100,58 +103,82 @@ function ImportCard({
                 return
             }
             setServerMessage(error.message || "Import failed")
-        }
+        },
     })
 
     const busy = startMutation.isPending || (!!jobId && (!job || isRunning(job.status)))
+
+    const start = async (input: TInput) => {
+        if (busy) return
+        // Starting a new import drops the previous job's summary
+        setJobId(null)
+        setServerMessage(null)
+        await startMutation.mutateAsync(input).catch(() => undefined)
+    }
+
+    return {
+        job,
+        busy,
+        serverMessage,
+        setServerMessage,
+        lostTrack,
+        announcement,
+        start,
+    }
+}
+
+interface ImportJobCardProps<TInput> {
+    title: string
+    subtitle: string
+    jobName: ImportJobName
+    startImport: (input: TInput) => Promise<{ jobId: string }>
+    onStarted?: () => void
+    onSubmit: (start: (input: TInput) => Promise<void>) => void
+    controls: (state: {
+        busy: boolean
+        setServerMessage: (message: string | null) => void
+    }) => React.ReactNode
+    extraHint?: React.ReactNode
+}
+
+function ImportJobCard<TInput>({
+    title,
+    subtitle,
+    jobName,
+    startImport,
+    onStarted,
+    onSubmit,
+    controls,
+    extraHint,
+}: ImportJobCardProps<TInput>) {
+    const {
+        job,
+        busy,
+        serverMessage,
+        setServerMessage,
+        lostTrack,
+        announcement,
+        start,
+    } = useImportJob(jobName, startImport, onStarted)
+
     const importResult = job?.status === "completed" ? (job.result as ImportResult | null) : null
     const truncated = importResult?.failuresTruncated ?? 0
 
-    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        if (e.target.files && e.target.files[0]) {
-            setSelectedFile(e.target.files[0])
-            setServerMessage(null)
-        }
-    }
-
-    const handleSubmit = async (e: React.FormEvent) => {
+    const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault()
-        if (!selectedFile || busy) return
-        // Picking a new file starts a new import: drop the previous job's summary
-        setJobId(null)
-        setServerMessage(null)
-        await startMutation.mutateAsync(selectedFile).catch(() => undefined)
+        if (busy) return
+        onSubmit(start)
     }
 
     return (
         <div className="rounded-xl border border-border bg-card p-4 shadow-paper">
-            {/* One row: name and formats on the left, file picker and upload on the right */}
             <form onSubmit={handleSubmit} className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
                     <h3 className="font-semibold text-foreground text-base">{title}</h3>
-                    <p className="text-muted-foreground text-xs">{formats}</p>
+                    <p className="text-muted-foreground text-xs">{subtitle}</p>
                 </div>
                 <div className="flex items-center gap-3">
-                    <input
-                        type="file"
-                        accept={accept}
-                        aria-label={`${title} export file`}
-                        onChange={handleFileChange}
-                        className="block w-full sm:w-72 text-sm text-muted-foreground
-                            file:mr-4 file:py-2 file:px-4
-                            file:rounded-md file:border-0
-                            file:text-sm file:font-semibold
-                            file:bg-tag file:text-tag-foreground
-                            hover:file:bg-tag/70
-                            border border-input rounded-md cursor-pointer"
-                    />
-                    <Button
-                        type="submit"
-                        variant="amber"
-                        disabled={!selectedFile || busy}
-                    >
-                        {busy ? "Importing…" : "Upload"}
-                    </Button>
+                    {controls({ busy, setServerMessage })}
                 </div>
             </form>
 
@@ -236,7 +263,7 @@ function ImportCard({
                         importResult.unmatched > 0 &&
                         (!importResult.notes || !importResult.notes.some(n => n.includes("couldn't be matched to TMDB"))) && (
                             <p className="text-xs text-muted-foreground mb-3">
-                                {importResult.unmatched} films couldn't be matched to TMDB and were added by title.
+                                {importResult.unmatched} films couldn&apos;t be matched to TMDB and were added by title.
                             </p>
                         )}
 
@@ -288,6 +315,187 @@ function ImportCard({
     )
 }
 
+interface FileImportCardProps {
+    title: string
+    formats: string
+    accept: string
+    jobName: "import.goodreads" | "import.mal" | "import.letterboxd"
+    startImport: (file: File) => Promise<{ jobId: string }>
+    extraHint?: React.ReactNode
+}
+
+function FileImportCard({
+    title,
+    formats,
+    accept,
+    jobName,
+    startImport,
+    extraHint,
+}: FileImportCardProps) {
+    const [selectedFile, setSelectedFile] = useState<File | null>(null)
+
+    return (
+        <ImportJobCard<File>
+            title={title}
+            subtitle={formats}
+            jobName={jobName}
+            startImport={startImport}
+            onStarted={() => setSelectedFile(null)}
+            onSubmit={(start) => {
+                if (!selectedFile) return
+                void start(selectedFile)
+            }}
+            extraHint={extraHint}
+            controls={({ busy, setServerMessage }) => (
+                <>
+                    <input
+                        type="file"
+                        accept={accept}
+                        aria-label={`${title} export file`}
+                        onChange={(e) => {
+                            if (e.target.files && e.target.files[0]) {
+                                setSelectedFile(e.target.files[0])
+                                setServerMessage(null)
+                            }
+                        }}
+                        className="block w-full sm:w-72 text-sm text-muted-foreground
+                            file:mr-4 file:py-2 file:px-4
+                            file:rounded-md file:border-0
+                            file:text-sm file:font-semibold
+                            file:bg-tag file:text-tag-foreground
+                            hover:file:bg-tag/70
+                            border border-input rounded-md cursor-pointer"
+                    />
+                    <Button
+                        type="submit"
+                        variant="amber"
+                        disabled={!selectedFile || busy}
+                    >
+                        {busy ? "Importing…" : "Upload"}
+                    </Button>
+                </>
+            )}
+        />
+    )
+}
+
+function AniListImportCard() {
+    const [username, setUsername] = useState("")
+    const trimmed = username.trim()
+
+    return (
+        <ImportJobCard<string>
+            title="AniList"
+            subtitle="Public AniList username (anime & manga)"
+            jobName="import.anilist"
+            startImport={startAniListImport}
+            onSubmit={(start) => {
+                if (!trimmed) return
+                void start(trimmed)
+            }}
+            controls={({ busy, setServerMessage }) => (
+                <>
+                    <Input
+                        type="text"
+                        value={username}
+                        aria-label="AniList username"
+                        placeholder="Username"
+                        onChange={(e) => {
+                            setUsername(e.target.value)
+                            setServerMessage(null)
+                        }}
+                        className="w-full sm:w-72"
+                    />
+                    <Button
+                        type="submit"
+                        variant="amber"
+                        disabled={!trimmed || busy}
+                    >
+                        {busy ? "Importing…" : "Import"}
+                    </Button>
+                </>
+            )}
+        />
+    )
+}
+
+function SteamImportCard({
+    hasSteamKey,
+    showMissingKeyHint,
+    onNavigateToApiKeys,
+}: {
+    hasSteamKey: boolean
+    showMissingKeyHint: boolean
+    onNavigateToApiKeys?: () => void
+}) {
+    const [steamId, setSteamId] = useState("")
+    const [includeUnplayed, setIncludeUnplayed] = useState(false)
+    const trimmed = steamId.trim()
+
+    const hint = showMissingKeyHint ? (
+        <p className="text-xs text-muted-foreground">
+            Steam import requires a Steam Web API key. Add one under{" "}
+            <button
+                type="button"
+                onClick={onNavigateToApiKeys}
+                className="text-primary underline hover:text-primary/80 rounded-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+                Settings → API Keys
+            </button>
+            .
+        </p>
+    ) : null
+
+    return (
+        <ImportJobCard<{ steamId: string; includeUnplayed: boolean }>
+            title="Steam"
+            subtitle="Public SteamID64, profile URL, or vanity name"
+            jobName="import.steam"
+            startImport={({ steamId: id, includeUnplayed: unplayed }) => startSteamImport(id, unplayed)}
+            onSubmit={(start) => {
+                if (!trimmed || !hasSteamKey) return
+                void start({ steamId: trimmed, includeUnplayed })
+            }}
+            extraHint={
+                <div className="space-y-2">
+                    <label className="inline-flex items-center gap-2 text-xs text-muted-foreground cursor-pointer select-none">
+                        <input
+                            type="checkbox"
+                            checked={includeUnplayed}
+                            onChange={(e) => setIncludeUnplayed(e.target.checked)}
+                            className="rounded border-input accent-primary"
+                        />
+                        <span>Include unplayed games as Wishlist</span>
+                    </label>
+                    {hint}
+                </div>
+            }
+            controls={({ busy, setServerMessage }) => (
+                <>
+                    <Input
+                        type="text"
+                        value={steamId}
+                        aria-label="Steam ID or profile name"
+                        placeholder="SteamID64 or profile URL"
+                        onChange={(e) => {
+                            setSteamId(e.target.value)
+                            setServerMessage(null)
+                        }}
+                        className="w-full sm:w-72"
+                    />
+                    <Button
+                        type="submit"
+                        variant="amber"
+                        disabled={!trimmed || busy || !hasSteamKey}
+                    >
+                        {busy ? "Importing…" : "Import"}
+                    </Button>
+                </>
+            )}
+        />
+    )
+}
+
 interface ImportsFormProps {
     onNavigateToApiKeys?: () => void
 }
@@ -296,6 +504,8 @@ export function ImportsForm({ onNavigateToApiKeys }: ImportsFormProps = {}) {
     const { data: apiKeys } = useQuery(fetchApiKeysQueryOptions())
     const hasTmdbKey = apiKeys?.some(k => k.service === "tmdb")
     const hasNoTmdbKey = apiKeys !== undefined && !hasTmdbKey
+    const hasSteamKey = apiKeys?.some(k => k.service === "steam") ?? false
+    const hasNoSteamKey = apiKeys !== undefined && !hasSteamKey
 
     const tmdbHint = hasNoTmdbKey ? (
         <p className="text-xs text-muted-foreground">
@@ -324,7 +534,7 @@ export function ImportsForm({ onNavigateToApiKeys }: ImportsFormProps = {}) {
             </div>
 
             <div className="space-y-4">
-                <ImportCard
+                <FileImportCard
                     title="Goodreads"
                     formats=".csv"
                     accept=".csv"
@@ -332,7 +542,7 @@ export function ImportsForm({ onNavigateToApiKeys }: ImportsFormProps = {}) {
                     startImport={startGoodreadsImport}
                 />
 
-                <ImportCard
+                <FileImportCard
                     title="MyAnimeList"
                     formats=".xml or .xml.gz, anime or manga list"
                     accept=".xml,.gz,application/xml,application/gzip"
@@ -340,7 +550,11 @@ export function ImportsForm({ onNavigateToApiKeys }: ImportsFormProps = {}) {
                     startImport={startMalImport}
                 />
 
-                <ImportCard
+                <AniListImportCard />
+
+                <SteamImportCard hasSteamKey={hasSteamKey} showMissingKeyHint={hasNoSteamKey} onNavigateToApiKeys={onNavigateToApiKeys} />
+
+                <FileImportCard
                     title="Letterboxd"
                     formats=".zip (ratings, diary, watchlist, likes and your lists)"
                     accept=".zip,application/zip"

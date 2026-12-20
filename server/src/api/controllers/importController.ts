@@ -1,15 +1,45 @@
 import { demoService } from "@/services/demoService.js"
 import { getQueue } from "@/queue/index.js"
+import type { JobPayloads } from "@/queue/types.js"
 import { parse } from "csv-parse/sync"
 import { NextFunction } from "express"
 import type { Request, Response } from "express"
 import { decompressMalExport, parseMalExport } from "@/services/imports/malImportService.js"
 import { unzipLetterboxdExport } from "@/services/imports/letterboxdImportService.js"
 import { AppError } from "@/api/domain/error.js"
+import { getUserApiKey as getRegistryUserApiKey } from "@/providers/auth.js"
 
 const IMPORT_JOB = "import.goodreads" as const
 const MAL_IMPORT_JOB = "import.mal" as const
+const ANILIST_IMPORT_JOB = "import.anilist" as const
+const STEAM_IMPORT_JOB = "import.steam" as const
 const LETTERBOXD_IMPORT_JOB = "import.letterboxd" as const
+
+async function enqueueUserImport<
+    N extends "import.goodreads" | "import.mal" | "import.letterboxd" | "import.anilist" | "import.steam"
+>(
+    res: Response,
+    userId: string,
+    jobName: N,
+    payload: JobPayloads[N]
+): Promise<void> {
+    // One import at a time per user. A rare race between two simultaneous uploads is
+    // acceptable because the import is idempotent (existing logs are skipped).
+    const queue = getQueue()
+    const recent = await queue.listJobs({ userId, name: jobName, limit: 5 })
+    const running = recent.find((j) => j.status === "queued" || j.status === "active")
+    if (running) {
+        res.status(409).json({ message: "An import is already running", jobId: running.id })
+        return
+    }
+
+    const { id } = await queue.enqueue(jobName, payload, {
+        userId,
+        attempts: 1,
+        clearPayloadOnFinish: true,
+    })
+    res.status(202).json({ jobId: id })
+}
 
 type CsvCheck = { ok: true } | { ok: false; message: string }
 
@@ -54,21 +84,9 @@ export const importGoodReads = async (req: Request, res: Response, next: NextFun
             return res.status(400).json({ message: check.message })
         }
 
-        // One import at a time per user. A rare race between two simultaneous uploads is
-        // acceptable because the import is idempotent (existing logs are skipped).
-        const queue = getQueue()
-        const recent = await queue.listJobs({ userId, name: IMPORT_JOB, limit: 5 })
-        const running = recent.find((j) => j.status === "queued" || j.status === "active")
-        if (running) {
-            return res.status(409).json({ message: "An import is already running", jobId: running.id })
-        }
-
-        const { id } = await queue.enqueue(
-            IMPORT_JOB,
-            { csv: req.file.buffer.toString("utf8") },
-            { userId, attempts: 1, clearPayloadOnFinish: true },
-        )
-        res.status(202).json({ jobId: id })
+        await enqueueUserImport(res, userId, IMPORT_JOB, {
+            csv: req.file.buffer.toString("utf8"),
+        })
     } catch (error) {
         next(error)
     }
@@ -96,20 +114,10 @@ export const importMal = async (req: Request, res: Response, next: NextFunction)
             return res.status(400).json({ message: "This doesn't look like a MyAnimeList export" })
         }
 
-        const queue = getQueue()
-        const recent = await queue.listJobs({ userId, name: MAL_IMPORT_JOB, limit: 5 })
-        const running = recent.find((j) => j.status === "queued" || j.status === "active")
-        if (running) {
-            return res.status(409).json({ message: "An import is already running", jobId: running.id })
-        }
-
         const decompressed = decompressMalExport(req.file.buffer)
-        const { id } = await queue.enqueue(
-            MAL_IMPORT_JOB,
-            { xml: decompressed.toString("utf8") },
-            { userId, attempts: 1, clearPayloadOnFinish: true },
-        )
-        res.status(202).json({ jobId: id })
+        await enqueueUserImport(res, userId, MAL_IMPORT_JOB, {
+            xml: decompressed.toString("utf8"),
+        })
     } catch (error) {
         next(error)
     }
@@ -140,19 +148,60 @@ export const importLetterboxd = async (req: Request, res: Response, next: NextFu
             })
         }
 
-        const queue = getQueue()
-        const recent = await queue.listJobs({ userId, name: LETTERBOXD_IMPORT_JOB, limit: 5 })
-        const running = recent.find((j) => j.status === "queued" || j.status === "active")
-        if (running) {
-            return res.status(409).json({ message: "An import is already running", jobId: running.id })
+        await enqueueUserImport(res, userId, LETTERBOXD_IMPORT_JOB, { files })
+    } catch (error) {
+        next(error)
+    }
+}
+
+export const importAnilist = async (req: Request, res: Response, next: NextFunction) => {
+    const userId = req.userId
+    if (!userId) {
+        return res.status(401).json({ message: "Unauthorized" })
+    }
+
+    const rawUsername = req.body?.username
+    const username = typeof rawUsername === "string" ? rawUsername.trim() : ""
+    if (!username || username.length > 60 || /\s/.test(username)) {
+        return res.status(400).json({ message: "Please enter a valid AniList username (1–60 characters, no spaces)" })
+    }
+
+    try {
+        await demoService.ensureNotDemo(userId)
+
+        await enqueueUserImport(res, userId, ANILIST_IMPORT_JOB, { username })
+    } catch (error) {
+        next(error)
+    }
+}
+
+export const importSteam = async (req: Request, res: Response, next: NextFunction) => {
+    const userId = req.userId
+    if (!userId) {
+        return res.status(401).json({ message: "Unauthorized" })
+    }
+
+    const rawSteamId = req.body?.steamId
+    const steamId = typeof rawSteamId === "string" ? rawSteamId.trim() : ""
+    if (!steamId || steamId.length > 120) {
+        return res.status(400).json({ message: "Please enter a valid SteamID64, profile URL, or vanity name (1–120 characters)" })
+    }
+
+    const includeUnplayed = Boolean(req.body?.includeUnplayed)
+
+    try {
+        await demoService.ensureNotDemo(userId)
+
+        try {
+            await getRegistryUserApiKey("steam", userId)
+        } catch (err) {
+            if (err instanceof AppError && err.status === 404) {
+                return res.status(400).json({ message: err.message })
+            }
+            throw err
         }
 
-        const { id } = await queue.enqueue(
-            LETTERBOXD_IMPORT_JOB,
-            { files },
-            { userId, attempts: 1, clearPayloadOnFinish: true },
-        )
-        res.status(202).json({ jobId: id })
+        await enqueueUserImport(res, userId, STEAM_IMPORT_JOB, { steamId, includeUnplayed })
     } catch (error) {
         next(error)
     }

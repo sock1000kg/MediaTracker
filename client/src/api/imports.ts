@@ -10,13 +10,13 @@ export class ImportAlreadyRunningError extends ApiError {
     }
 }
 
-export async function startGoodreadsImport(file: File): Promise<{ jobId: string }> {
-    const formData = new FormData()
-    formData.append('file', file) // Must match the backend field name ("file")
+async function postImport(path: string, body: FormData | Record<string, unknown>): Promise<{ jobId: string }> {
+    const isFormData = body instanceof FormData
     try {
-        return await apiFetch<{ jobId: string }>('/imports/goodreads', {
+        return await apiFetch<{ jobId: string }>(path, {
             method: 'POST',
-            body: formData
+            body: isFormData ? body : JSON.stringify(body),
+            ...(isFormData ? {} : { headers: { 'Content-Type': 'application/json' } }),
         })
     } catch (e) {
         if (e instanceof ApiError && e.status === 409) {
@@ -25,38 +25,30 @@ export async function startGoodreadsImport(file: File): Promise<{ jobId: string 
         }
         throw e
     }
+}
+
+export async function startGoodreadsImport(file: File): Promise<{ jobId: string }> {
+    const formData = new FormData()
+    formData.append('file', file) // Must match the backend field name ("file")
+    return postImport('/imports/goodreads', formData)
 }
 
 export async function startMalImport(file: File): Promise<{ jobId: string }> {
     const formData = new FormData()
     formData.append('file', file)
-    try {
-        return await apiFetch<{ jobId: string }>('/imports/mal', {
-            method: 'POST',
-            body: formData
-        })
-    } catch (e) {
-        if (e instanceof ApiError && e.status === 409) {
-            const jobId = (e.data as { jobId?: unknown } | undefined)?.jobId
-            if (typeof jobId === "string") throw new ImportAlreadyRunningError(e.message, jobId)
-        }
-        throw e
-    }
+    return postImport('/imports/mal', formData)
 }
 
 export async function startLetterboxdImport(file: File): Promise<{ jobId: string }> {
     const formData = new FormData()
     formData.append('file', file)
-    try {
-        return await apiFetch<{ jobId: string }>('/imports/letterboxd', {
-            method: 'POST',
-            body: formData
-        })
-    } catch (e) {
-        if (e instanceof ApiError && e.status === 409) {
-            const jobId = (e.data as { jobId?: unknown } | undefined)?.jobId
-            if (typeof jobId === "string") throw new ImportAlreadyRunningError(e.message, jobId)
-        }
-        throw e
-    }
+    return postImport('/imports/letterboxd', formData)
+}
+
+export async function startAniListImport(username: string): Promise<{ jobId: string }> {
+    return postImport('/imports/anilist', { username })
+}
+
+export async function startSteamImport(steamId: string, includeUnplayed: boolean): Promise<{ jobId: string }> {
+    return postImport('/imports/steam', { steamId, includeUnplayed })
 }

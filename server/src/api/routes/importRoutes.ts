@@ -1,6 +1,6 @@
 import express from 'express'
 import multer from 'multer'
-import { importGoodReads, importMal, importLetterboxd } from '../controllers/importController.js'
+import { importGoodReads, importMal, importAnilist, importSteam, importLetterboxd } from '../controllers/importController.js'
 import { LIMITS } from '@/config/limits.js'
 
 export const MAX_IMPORT_FILE_BYTES = LIMITS.imports.maxFileBytes
@@ -15,6 +15,12 @@ router.post('/goodreads', upload.single('file'), importGoodReads)
 
 //import anime and manga from MyAnimeList and log them
 router.post('/mal', upload.single('file'), importMal)
+
+//import anime and manga from AniList by public username and log them
+router.post('/anilist', importAnilist)
+
+//import games from Steam library by SteamID64, profile URL, or vanity name
+router.post('/steam', importSteam)
 
 //import movies from Letterboxd and log them
 router.post('/letterboxd', upload.single('file'), importLetterboxd)
