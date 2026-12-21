@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { MoreHorizontal, Loader2 } from "lucide-react"
 import type { Media } from "@/types/mainTypes"
 import { Button } from "@/components/ui/button"
+import { CoverActionTrigger } from "@/components/media-view/CoverActionTrigger"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { providerLinks } from "@/lib/providerLinks"
 import { refreshMedia } from "@/api/media"
@@ -17,9 +18,11 @@ interface MediaActionsProps {
   onEdit: (media: Media) => void
   onDelete: (media: Media) => void
   onLog: (media: Media) => void
+  cover?: ReactNode
+  coverSize?: "row" | "tile"
 }
 
-export function MediaActions({ media, logged, logInMenu = false, onEdit, onDelete, onLog }: MediaActionsProps) {
+export function MediaActions({ media, logged, logInMenu = false, onEdit, onDelete, onLog, cover, coverSize }: MediaActionsProps) {
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [errorToast, setErrorToast] = useState<string | null>(null)
   const queryClient = useQueryClient()
@@ -51,9 +54,15 @@ export function MediaActions({ media, logged, logInMenu = false, onEdit, onDelet
     <>
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" className="size-9 text-muted-foreground" aria-label={"Actions for " + media.title}>
-            <MoreHorizontal />
-          </Button>
+          {cover ? (
+            <CoverActionTrigger label={"Actions for " + media.title} size={coverSize ?? "row"}>
+              {cover}
+            </CoverActionTrigger>
+          ) : (
+            <Button variant="ghost" size="icon" className="size-9 text-muted-foreground" aria-label={"Actions for " + media.title}>
+              <MoreHorizontal />
+            </Button>
+          )}
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           {links.map((link) => (

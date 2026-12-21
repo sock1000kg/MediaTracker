@@ -73,10 +73,24 @@ export function LogRow({ log, onEdit, onDelete, onTagClick, leading, extraAction
         leading ? (
           <div className="flex items-center gap-3">
             {leading}
-            <Cover id={media.id} title={media.title} imageUrl={media.imageUrl} aspect={coverAspect(log)} size="row" />
+            <LogActions
+              log={log}
+              onEdit={onEdit}
+              onDelete={onDelete}
+              extraMenuItems={extraMenuItems}
+              cover={<Cover id={media.id} title={media.title} imageUrl={media.imageUrl} aspect={coverAspect(log)} size="row" />}
+              coverSize="row"
+            />
           </div>
         ) : (
-          <Cover id={media.id} title={media.title} imageUrl={media.imageUrl} aspect={coverAspect(log)} size="row" />
+          <LogActions
+            log={log}
+            onEdit={onEdit}
+            onDelete={onDelete}
+            extraMenuItems={extraMenuItems}
+            cover={<Cover id={media.id} title={media.title} imageUrl={media.imageUrl} aspect={coverAspect(log)} size="row" />}
+            coverSize="row"
+          />
         )
       }
       aside={
@@ -88,12 +102,7 @@ export function LogRow({ log, onEdit, onDelete, onTagClick, leading, extraAction
           {status && <p className="text-xs text-muted-foreground">{status}</p>}
         </>
       }
-      actions={
-        <>
-          {extraActions}
-          <LogActions log={log} onEdit={onEdit} onDelete={onDelete} extraMenuItems={extraMenuItems} />
-        </>
-      }
+      actions={extraActions}
     >
       <div className="flex flex-wrap items-baseline gap-x-2">
         <h3 className="font-display text-lg font-semibold break-words">
@@ -110,6 +119,27 @@ export function LogRow({ log, onEdit, onDelete, onTagClick, leading, extraAction
         <span className="font-semibold uppercase tracking-wide text-link">{media.mediaType?.name}</span>
         {metaParts.length > 0 && <> · {metaParts.join(" · ")}</>}
       </p>
+
+      <ClampText text={log.notes ?? ""} italic />
+
+      {(userTags.length > 0 || categories.length > 0) && (
+        <div className="mt-2 flex flex-wrap gap-1">
+          {userTags.map((tag) => (
+            <button
+              key={tag.id}
+              type="button"
+              className="user-tag"
+              onClick={() => onTagClick?.(tag.name)}
+              aria-label={`Filter by tag #${tag.name}`}
+            >
+              #{tag.name}
+            </button>
+          ))}
+          {categories.map((cat) => (
+            <span key={cat} className="tag">{cat}</span>
+          ))}
+        </div>
+      )}
 
       {canExpand ? (
         <ExpandableChildren
@@ -136,27 +166,6 @@ export function LogRow({ log, onEdit, onDelete, onTagClick, leading, extraAction
         />
       ) : (
         summaryLine && <p className="mt-1 text-xs text-muted-foreground">{summaryLine}</p>
-      )}
-
-      <ClampText text={log.notes ?? ""} italic />
-
-      {(userTags.length > 0 || categories.length > 0) && (
-        <div className="mt-2 flex flex-wrap gap-1">
-          {userTags.map((tag) => (
-            <button
-              key={tag.id}
-              type="button"
-              className="user-tag"
-              onClick={() => onTagClick?.(tag.name)}
-              aria-label={`Filter by tag #${tag.name}`}
-            >
-              #{tag.name}
-            </button>
-          ))}
-          {categories.map((cat) => (
-            <span key={cat} className="tag">{cat}</span>
-          ))}
-        </div>
       )}
 
     </RowShell>

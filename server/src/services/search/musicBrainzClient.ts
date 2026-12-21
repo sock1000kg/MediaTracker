@@ -217,6 +217,7 @@ export class MusicBrainzClient {
             return await res.json()
         } catch (err) {
             if (err instanceof MusicBrainzHttpError) throw err
+            console.warn(`MusicBrainz request failed for ${url}:`, err)
             throw new MusicBrainzHttpError(503)
         }
     }

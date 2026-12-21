@@ -29,6 +29,7 @@ export interface AniListFuzzyDate {
 
 export interface AniListMediaNode {
     id: number
+    idMal?: number | null
     title?: {
         romaji?: string | null
         english?: string | null
@@ -107,6 +108,7 @@ query ($userName: String, $type: MediaType) {
         }
         media {
           id
+          idMal
           title {
             romaji
             english
@@ -155,6 +157,7 @@ query ($userName: String, $type: MediaType) {
 export interface MappedAniListImportItem {
     kind: AniListKind
     mediaId: number
+    idMal: number | null
     mediaData: {
         title: string
         originalTitle: string | null
@@ -332,6 +335,7 @@ export function mapAniListEntryToImportItem(
     return {
         kind,
         mediaId: media.id,
+        idMal: typeof media.idMal === "number" ? media.idMal : null,
         mediaData: {
             title,
             originalTitle,
@@ -419,10 +423,12 @@ export async function fetchAniListCollection(
 function toBatchRowItem(item: MappedAniListImportItem, rowNum: number): BatchRowItem {
     return {
         rowNum,
+        kind: item.kind,
         title: item.mediaData.title,
         originalTitle: item.mediaData.originalTitle,
         genres: item.mediaData.genres,
         creators: item.mediaData.creators ?? null,
+        idMal: item.idMal,
         externalIds: item.mediaData.externalIds,
         mediaData: {
             title: item.mediaData.title,

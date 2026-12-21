@@ -422,10 +422,12 @@ function AniListImportCard() {
 function SteamImportCard({
     hasSteamKey,
     showMissingKeyHint,
+    showOptionalRawgHint,
     onNavigateToApiKeys,
 }: {
     hasSteamKey: boolean
     showMissingKeyHint: boolean
+    showOptionalRawgHint: boolean
     onNavigateToApiKeys?: () => void
 }) {
     const [steamId, setSteamId] = useState("")
@@ -443,6 +445,18 @@ function SteamImportCard({
                 Settings → API Keys
             </button>
             .
+        </p>
+    ) : showOptionalRawgHint ? (
+        <p className="text-xs text-muted-foreground">
+            Optional: add a RAWG key in{" "}
+            <button
+                type="button"
+                onClick={onNavigateToApiKeys}
+                className="text-primary underline hover:text-primary/80 rounded-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+                Settings → API Keys
+            </button>{" "}
+            to also fetch game categories and release years.
         </p>
     ) : null
 
@@ -506,6 +520,8 @@ export function ImportsForm({ onNavigateToApiKeys }: ImportsFormProps = {}) {
     const hasNoTmdbKey = apiKeys !== undefined && !hasTmdbKey
     const hasSteamKey = apiKeys?.some(k => k.service === "steam") ?? false
     const hasNoSteamKey = apiKeys !== undefined && !hasSteamKey
+    const hasRawgKey = apiKeys?.some(k => k.service === "rawg") ?? false
+    const showOptionalRawgHint = hasSteamKey && !hasRawgKey
 
     const tmdbHint = hasNoTmdbKey ? (
         <p className="text-xs text-muted-foreground">
@@ -552,7 +568,12 @@ export function ImportsForm({ onNavigateToApiKeys }: ImportsFormProps = {}) {
 
                 <AniListImportCard />
 
-                <SteamImportCard hasSteamKey={hasSteamKey} showMissingKeyHint={hasNoSteamKey} onNavigateToApiKeys={onNavigateToApiKeys} />
+                <SteamImportCard
+                    hasSteamKey={hasSteamKey}
+                    showMissingKeyHint={hasNoSteamKey}
+                    showOptionalRawgHint={showOptionalRawgHint}
+                    onNavigateToApiKeys={onNavigateToApiKeys}
+                />
 
                 <FileImportCard
                     title="Letterboxd"

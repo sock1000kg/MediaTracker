@@ -1,7 +1,12 @@
 import { jest } from "@jest/globals"
 import { AppError } from "@/api/domain/error.js"
 import { animeDetailsSchema, mangaDetailsSchema } from "@/schemas/detailsSchemas.js"
-import { mapAniListEntryToImportItem, fetchAniListCollection } from "@/services/imports/anilistImportService.js"
+import {
+    mapAniListEntryToImportItem,
+    fetchAniListCollection,
+    runAniListImport,
+} from "@/services/imports/anilistImportService.js"
+import { prisma } from "@/tests/jest.setup.js"
 
 describe("anilistImportService", () => {
     let fetchSpy: jest.SpiedFunction<typeof globalThis.fetch>
@@ -25,6 +30,7 @@ describe("anilistImportService", () => {
                 completedAt: { year: 2023, month: 6, day: 15 },
                 media: {
                     id: 101,
+                    idMal: 505,
                     title: {
                         english: "Example Anime",
                         romaji: "Tatoe Anime",
@@ -50,6 +56,7 @@ describe("anilistImportService", () => {
         )
 
         expect(mapped.kind).toBe("anime")
+        expect(mapped.idMal).toBe(505)
         expect(mapped.mediaData.title).toBe("Example Anime")
         expect(mapped.mediaData.originalTitle).toBe("例アニメ")
         expect(mapped.mediaData.creator).toBe("Studio One, Studio Two")
@@ -118,6 +125,7 @@ describe("anilistImportService", () => {
         )
 
         expect(mapped.kind).toBe("manga")
+        expect(mapped.idMal).toBeNull()
         expect(mapped.mediaData.title).toBe("Tatoe Manga")
         expect(mapped.mediaData.originalTitle).toBe("例漫画")
         expect(mapped.mediaData.creator).toBe("Mangaka A")
@@ -218,5 +226,104 @@ describe("anilistImportService", () => {
 
         const entries = await fetchAniListCollection("alice", "ANIME")
         expect(entries.map((e) => e.media.id)).toEqual([1, 2])
+    })
+
+    test("forwards idMal and skips already-logged MAL anime during runAniListImport", async () => {
+        const user = await prisma.user.create({
+            data: {
+                username: `anilist_mal_dedup_${Date.now()}`,
+                password: "hashed-password",
+            },
+        })
+        const systemUser = await prisma.user.findUniqueOrThrow({ where: { username: "system" } })
+        const animeType = await prisma.mediaType.findFirstOrThrow({
+            where: { name: { equals: "anime", mode: "insensitive" }, userId: systemUser.id },
+        })
+        const existingMedia = await prisma.media.create({
+            data: {
+                title: "Existing MAL Anime",
+                userId: systemUser.id,
+                mediaTypeId: animeType.id,
+                provider: "mal",
+                providerId: "anime-99001",
+            },
+        })
+        await prisma.mediaExternalId.create({
+            data: {
+                mediaId: existingMedia.id,
+                provider: "mal",
+                externalId: "anime-99001",
+            },
+        })
+        await prisma.userLogs.create({
+            data: {
+                userId: user.id,
+                mediaId: existingMedia.id,
+                status: "completed",
+                rating: 90,
+            },
+        })
+
+        try {
+            // 1. ANIME collection request
+            fetchSpy.mockResolvedValueOnce(
+                new Response(
+                    JSON.stringify({
+                        data: {
+                            MediaListCollection: {
+                                lists: [
+                                    {
+                                        entries: [
+                                            {
+                                                status: "COMPLETED",
+                                                score: 80,
+                                                media: { id: 88001, idMal: 99001, title: { romaji: "Existing MAL Anime" } },
+                                            },
+                                            {
+                                                status: "PLANNING",
+                                                media: { id: 88002, idMal: 99002, title: { romaji: "Brand New Anime" } },
+                                            },
+                                        ],
+                                    },
+                                ],
+                            },
+                        },
+                    }),
+                    { status: 200, headers: { "Content-Type": "application/json" } }
+                )
+            )
+            // 2. MANGA collection request
+            fetchSpy.mockResolvedValueOnce(
+                new Response(
+                    JSON.stringify({ data: { MediaListCollection: { lists: [] } } }),
+                    { status: 200, headers: { "Content-Type": "application/json" } }
+                )
+            )
+
+            const result = await runAniListImport(user.id, "dedupuser")
+            expect(result.skipped).toBe(1)
+            expect(result.imported).toBe(1)
+
+            // Verify query requested idMal
+            const reqBody = JSON.parse(String(fetchSpy.mock.calls[0][1]?.body ?? "{}")) as { query?: string }
+            expect(reqBody.query).toContain("idMal")
+
+            // Verify new item also received its mal externalId
+            const newMalExt = await prisma.mediaExternalId.findFirst({
+                where: { provider: "mal", externalId: "99002" },
+            })
+            expect(newMalExt).not.toBeNull()
+        } finally {
+            await prisma.userLogs.deleteMany({ where: { userId: user.id } })
+            const created = await prisma.media.findMany({
+                where: { provider: "anilist", providerId: { in: ["88001", "88002"] } },
+                select: { id: true },
+            })
+            if (created.length > 0) {
+                await prisma.media.deleteMany({ where: { id: { in: created.map((m) => m.id) } } })
+            }
+            await prisma.media.deleteMany({ where: { id: existingMedia.id } })
+            await prisma.user.deleteMany({ where: { id: user.id } })
+        }
     })
 })

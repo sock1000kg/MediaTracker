@@ -1,4 +1,3 @@
-import { demoService } from "@/services/demoService.js"
 import { getQueue } from "@/queue/index.js"
 import type { JobPayloads } from "@/queue/types.js"
 import { parse } from "csv-parse/sync"
@@ -77,8 +76,6 @@ export const importGoodReads = async (req: Request, res: Response, next: NextFun
     }
 
     try {
-        await demoService.ensureNotDemo(userId)
-
         const check = checkGoodreadsCsv(req.file.buffer)
         if (!check.ok) {
             return res.status(400).json({ message: check.message })
@@ -103,8 +100,6 @@ export const importMal = async (req: Request, res: Response, next: NextFunction)
     }
 
     try {
-        await demoService.ensureNotDemo(userId)
-
         try {
             parseMalExport(req.file.buffer)
         } catch (err) {
@@ -134,8 +129,6 @@ export const importLetterboxd = async (req: Request, res: Response, next: NextFu
     }
 
     try {
-        await demoService.ensureNotDemo(userId)
-
         let files: ReturnType<typeof unzipLetterboxdExport>
         try {
             files = unzipLetterboxdExport(req.file.buffer)
@@ -167,8 +160,6 @@ export const importAnilist = async (req: Request, res: Response, next: NextFunct
     }
 
     try {
-        await demoService.ensureNotDemo(userId)
-
         await enqueueUserImport(res, userId, ANILIST_IMPORT_JOB, { username })
     } catch (error) {
         next(error)
@@ -190,8 +181,6 @@ export const importSteam = async (req: Request, res: Response, next: NextFunctio
     const includeUnplayed = Boolean(req.body?.includeUnplayed)
 
     try {
-        await demoService.ensureNotDemo(userId)
-
         try {
             await getRegistryUserApiKey("steam", userId)
         } catch (err) {

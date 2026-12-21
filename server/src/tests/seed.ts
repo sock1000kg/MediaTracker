@@ -192,6 +192,7 @@ export async function seedDatabase(options?: SeedOptions, deps?: SeedDeps) {
         ["tmdb", "TMDB_API_KEY"],
         ["rawg", "RAWG_API_KEY"],
         ["bgg", "BGG_API_KEY"],
+        ["steam", "STEAM_API_KEY"],
     ] as const
     for (const [service, envName] of demoKeys) {
         const value = process.env[envName]

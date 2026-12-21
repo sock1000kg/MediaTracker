@@ -13,7 +13,7 @@ export function TileShell({ cover, badge, children }: TileShellProps) {
       <div className="relative">
         {cover}
         {badge && (
-          <span className="absolute left-2 top-2 rounded-full bg-card/90 px-2 text-[11px] font-semibold text-foreground">
+          <span className="pointer-events-none absolute left-2 top-2 rounded-full bg-card/90 px-2 text-[11px] font-semibold text-foreground">
             {badge}
           </span>
         )}

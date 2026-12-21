@@ -1,8 +1,9 @@
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { MoreHorizontal, Loader2 } from "lucide-react"
 import type { Log } from "@/types/mainTypes"
 import { Button } from "@/components/ui/button"
+import { CoverActionTrigger } from "@/components/media-view/CoverActionTrigger"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { providerLinks } from "@/lib/providerLinks"
 import { AddToCollectionDialog } from "@/features/collections/AddToCollectionDialog"
@@ -15,10 +16,12 @@ interface LogActionsProps {
   log: Log
   onEdit: (log: Log) => void
   onDelete: (log: Log) => void
-  extraMenuItems?: React.ReactNode
+  extraMenuItems?: ReactNode
+  cover?: ReactNode
+  coverSize?: "row" | "tile"
 }
 
-export function LogActions({ log, onEdit, onDelete, extraMenuItems }: LogActionsProps) {
+export function LogActions({ log, onEdit, onDelete, extraMenuItems, cover, coverSize }: LogActionsProps) {
   const [collectionDialogOpen, setCollectionDialogOpen] = useState(false)
   const [writingLetter, setWritingLetter] = useState(false)
   const [isRefreshing, setIsRefreshing] = useState(false)
@@ -47,9 +50,15 @@ export function LogActions({ log, onEdit, onDelete, extraMenuItems }: LogActions
     <>
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" className="size-9 text-muted-foreground" aria-label={"Actions for " + log.media.title}>
-            <MoreHorizontal />
-          </Button>
+          {cover ? (
+            <CoverActionTrigger label={"Actions for " + log.media.title} size={coverSize ?? "row"}>
+              {cover}
+            </CoverActionTrigger>
+          ) : (
+            <Button variant="ghost" size="icon" className="size-9 text-muted-foreground" aria-label={"Actions for " + log.media.title}>
+              <MoreHorizontal />
+            </Button>
+          )}
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           {links.map((link) => (
