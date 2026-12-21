@@ -7,6 +7,8 @@ import { getUserApiKey as getRegistryUserApiKey } from "@/providers/auth.js"
 import { providerFetch } from "@/providers/providerFetch.js"
 import { findMediaTypeForUserOrGlobal } from "@/repositories/mediaTypeRepository.js"
 import { gameDetailsSchema, type GameDetails } from "@/schemas/detailsSchemas.js"
+import type { SearchResult } from "@/schemas/search/searchSchemas.js"
+import { rawgSearchService } from "@/services/search/rawgSearchService.js"
 import { toDayPrecision } from "@/utilities.js"
 import { executeBatchImport, type BatchRowItem } from "./batchWrite.js"
 
@@ -40,12 +42,14 @@ export interface MappedSteamImportItem {
     mediaData: {
         title: string
         creator: string | null
+        genres?: string[]
         year: number | null
         source: "steam"
         sourceId: string
-        imageUrl: string
+        description?: string | null
+        imageUrl: string | null
         details: GameDetails
-        externalIds: Array<{ provider: "steam"; id: string }>
+        externalIds: Array<{ provider: "steam" | "rawg"; id: string }>
     }
     logData: {
         status: "in progress" | "wishlist"
@@ -158,6 +162,7 @@ function toBatchRowItem(item: MappedSteamImportItem, rowNum: number): BatchRowIt
     return {
         rowNum,
         title: item.mediaData.title,
+        genres: item.mediaData.genres,
         externalIds: item.mediaData.externalIds,
         mediaData: {
             title: item.mediaData.title,
@@ -165,7 +170,7 @@ function toBatchRowItem(item: MappedSteamImportItem, rowNum: number): BatchRowIt
             year: item.mediaData.year,
             source: item.mediaData.source,
             sourceId: item.mediaData.sourceId,
-            description: null,
+            description: item.mediaData.description ?? null,
             imageUrl: item.mediaData.imageUrl,
             details: item.mediaData.details as unknown as Prisma.InputJsonValue,
         },
@@ -177,22 +182,85 @@ function toBatchRowItem(item: MappedSteamImportItem, rowNum: number): BatchRowIt
     }
 }
 
+function normalizeGameTitle(s: string): string {
+    return s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()
+}
+
+function pickRawgMatch(title: string, results: SearchResult[]): SearchResult | null {
+    if (results.length === 0) return null
+    const trimmedLower = title.trim().toLowerCase()
+    const exact = results.find((r) => r.title.trim().toLowerCase() === trimmedLower)
+    if (exact) return exact
+    const target = normalizeGameTitle(title)
+    if (!target) return null
+    return results.find((r) => normalizeGameTitle(r.title) === target) ?? null
+}
+
+async function enrichSteamItemsWithRawg(
+    userId: string,
+    mappedItems: MappedSteamImportItem[]
+): Promise<void> {
+    const existingRows = await prisma.mediaExternalId.findMany({
+        where: {
+            provider: "steam",
+            externalId: { in: mappedItems.map((i) => i.mediaData.sourceId) },
+        },
+        select: { externalId: true },
+    })
+    const existingSteamIds = new Set(existingRows.map((row) => row.externalId))
+
+    for (const item of mappedItems) {
+        if (existingSteamIds.has(item.mediaData.sourceId)) continue
+        try {
+            const { results } = await rawgSearchService.searchGamesRawg(userId, item.mediaData.title, 1)
+            const match = pickRawgMatch(item.mediaData.title, results)
+            if (!match) continue
+
+            if (match.genres && match.genres.length > 0) {
+                item.mediaData.genres = match.genres
+            }
+            if (match.year != null) {
+                const parsedYear = Number(match.year)
+                if (Number.isInteger(parsedYear) && parsedYear > 0) {
+                    item.mediaData.year = parsedYear
+                }
+            }
+            if (match.creator) {
+                item.mediaData.creator = match.creator
+            }
+            if (match.description) {
+                item.mediaData.description = match.description
+            }
+            if (!item.mediaData.imageUrl && match.imageUrl) {
+                item.mediaData.imageUrl = match.imageUrl
+            }
+            if (match.sourceId && !item.mediaData.externalIds.some((e) => e.provider === "rawg")) {
+                item.mediaData.externalIds.push({ provider: "rawg", id: String(match.sourceId) })
+            }
+        } catch (err) {
+            console.warn(`RAWG enrichment failed for Steam game "${item.mediaData.title}" (${item.appId}):`, err)
+        }
+    }
+}
+
 export async function runSteamImport(
     userId: string,
     steamIdInput: string,
     includeUnplayed: boolean,
-    onProgress?: (pct: number) => Promise<void>
+    onProgress?: (pct: number) => Promise<void>,
+    options?: { enrich?: boolean }
 ): Promise<ImportResult> {
+    const enrich = options?.enrich ?? true
     const apiKey = await getRegistryUserApiKey("steam", userId)
+
     const steamId = await resolveSteamId(userId, steamIdInput, apiKey)
     const ownedGames = await fetchSteamOwnedGames(userId, steamId, apiKey)
 
-    const items: BatchRowItem[] = ownedGames
+    const mappedItems = ownedGames
         .map((game) => mapSteamGameToImportItem(game, includeUnplayed))
         .filter((item): item is MappedSteamImportItem => item !== null)
-        .map((item, idx) => toBatchRowItem(item, idx + 1))
 
-    if (items.length === 0) {
+    if (mappedItems.length === 0) {
         await onProgress?.(100)
         return {
             imported: 0,
@@ -201,6 +269,13 @@ export async function runSteamImport(
             failures: [],
         }
     }
+
+    if (enrich) {
+        const hasRawgKey = await getRegistryUserApiKey("rawg", userId).then(() => true, () => false)
+        if (hasRawgKey) await enrichSteamItemsWithRawg(userId, mappedItems)
+    }
+
+    const items: BatchRowItem[] = mappedItems.map((item, idx) => toBatchRowItem(item, idx + 1))
 
     const systemUser = await prisma.user.findUniqueOrThrow({
         where: { username: "system" },

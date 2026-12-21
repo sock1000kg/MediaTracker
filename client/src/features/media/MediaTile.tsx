@@ -19,7 +19,18 @@ export function MediaTile({ media, log, onEdit, onDelete, onLog }: MediaTileProp
 
   return (
     <TileShell
-      cover={<Cover id={media.id} title={media.title} imageUrl={media.imageUrl} aspect={aspectForMedia(media)} size="tile" />}
+      cover={
+        <MediaActions
+          media={media}
+          logged={!!log}
+          logInMenu
+          onEdit={onEdit}
+          onDelete={onDelete}
+          onLog={onLog}
+          cover={<Cover id={media.id} title={media.title} imageUrl={media.imageUrl} aspect={aspectForMedia(media)} size="tile" />}
+          coverSize="tile"
+        />
+      }
       badge={log ? "Logged" : "Not logged"}
     >
       <div className="flex items-start justify-between gap-2">
@@ -27,9 +38,6 @@ export function MediaTile({ media, log, onEdit, onDelete, onLog }: MediaTileProp
         {rating && <span className="font-display tabular-nums text-primary" aria-label={rating.label}>{rating.text}</span>}
       </div>
       {byline && <p className="truncate text-xs text-muted-foreground">{byline}</p>}
-      <div className="mt-auto flex items-center justify-end">
-        <MediaActions media={media} logged={!!log} logInMenu onEdit={onEdit} onDelete={onDelete} onLog={onLog} />
-      </div>
     </TileShell>
   )
 }

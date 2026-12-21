@@ -142,4 +142,36 @@ describe("LogTile component with expanded children", () => {
     const editButtons = screen.getAllByRole("button", { name: "Edit" })
     expect(editButtons).toHaveLength(2)
   })
+
+  it("renders expandable toggle after tags and categories, and opens dropdown from cover trigger", async () => {
+    const user = userEvent.setup()
+    const albumWithTags: Log = {
+      ...parentAlbumLog,
+      tags: [{ id: "tag-1", name: "fav" }],
+      media: {
+        ...parentAlbumLog.media,
+        genres: ["Shoegaze"],
+      },
+    }
+
+    renderWithProviders(
+      <LogTile
+        log={albumWithTags}
+        childrenLogs={[childTrack1Log]}
+        onEdit={onEdit}
+        onDelete={onDelete}
+      />
+    )
+
+    const tagBtn = screen.getByRole("button", { name: "Filter by tag #fav" })
+    const genreBadge = screen.getByText("Shoegaze")
+    const expandBtn = screen.getByRole("button", { name: /1 track rated · avg 100/i })
+
+    expect(tagBtn.compareDocumentPosition(expandBtn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(genreBadge.compareDocumentPosition(expandBtn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+    const coverTrigger = screen.getByRole("button", { name: "Actions for Loveless" })
+    await user.click(coverTrigger)
+    expect(await screen.findByRole("menuitem", { name: "Edit log" })).toBeInTheDocument()
+  })
 })

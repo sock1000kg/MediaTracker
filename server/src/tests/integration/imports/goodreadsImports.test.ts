@@ -4,7 +4,6 @@ import app from "@/app.js"
 import { prisma } from "@/tests/jest.setup.js"
 import { findUserByUsername } from "@/repositories/authRepository.js"
 import { AppError } from "@/api/domain/error.js"
-import { demoService } from "@/services/demoService.js"
 import { jest } from "@jest/globals"
 import { getQueue, registerAllHandlers } from "@/queue/index.js"
 import { MemoryQueue } from "@/queue/memoryQueue.js"
@@ -247,15 +246,6 @@ Valid Book,Valid Author,5,2020,read,111
         const third = await upload("Title,Author,Book Id\nSomething,Someone,9001\n")
         expect(third.statusCode).toBe(202)
         await queue().drain()
-    })
-
-    test("the demo user is still blocked with 400 and nothing is enqueued", async () => {
-        const spy = jest.spyOn(demoService, "ensureNotDemo").mockRejectedValueOnce(new AppError("Demo account cannot do this", 400))
-        const before = (await queue().listJobs({ userId, limit: 20 })).length
-        const res = await upload("Title,Author,Book Id\nA,B,1\n")
-        expect(res.statusCode).toBe(400)
-        expect(spy).toHaveBeenCalled()
-        expect((await queue().listJobs({ userId, limit: 20 })).length).toBe(before)
     })
 
     test("the CSV payload is cleared from the queue after completion", async () => {

@@ -67,7 +67,16 @@ export function LogTile({ log, onEdit, onDelete, onTagClick, badge, extraActions
   return (
     <>
     <TileShell
-      cover={<Cover id={media.id} title={media.title} imageUrl={media.imageUrl} aspect={coverAspect(log)} size="tile" />}
+      cover={
+        <LogActions
+          log={log}
+          onEdit={onEdit}
+          onDelete={onDelete}
+          extraMenuItems={extraMenuItems}
+          cover={<Cover id={media.id} title={media.title} imageUrl={media.imageUrl} aspect={coverAspect(log)} size="tile" />}
+          coverSize="tile"
+        />
+      }
       badge={badge !== undefined ? badge : (status || undefined)}
     >
       <div className="flex items-start justify-between gap-2">
@@ -79,6 +88,25 @@ export function LogTile({ log, onEdit, onDelete, onTagClick, badge, extraActions
       </div>
       {fromSubtitle && <p className="truncate text-xs text-muted-foreground">{fromSubtitle}</p>}
       {byline && <p className="truncate text-xs text-muted-foreground">{byline}</p>}
+
+      {(userTags.length > 0 || categories.length > 0) && (
+        <div className="flex flex-wrap gap-1 mt-1">
+          {userTags.map((tag) => (
+            <button
+              key={tag.id}
+              type="button"
+              className="user-tag text-[0.7rem] px-1.5 py-0.5"
+              onClick={() => onTagClick?.(tag.name)}
+              aria-label={`Filter by tag #${tag.name}`}
+            >
+              #{tag.name}
+            </button>
+          ))}
+          {categories.map((cat) => (
+            <span key={cat} className="tag text-[0.7rem] px-1.5 py-0.5">{cat}</span>
+          ))}
+        </div>
+      )}
 
       {canExpand && (
         <ExpandableChildren
@@ -103,31 +131,11 @@ export function LogTile({ log, onEdit, onDelete, onTagClick, badge, extraActions
           }))}
         />
       )}
-
-      {(userTags.length > 0 || categories.length > 0) && (
-        <div className="flex flex-wrap gap-1 mt-1">
-          {userTags.map((tag) => (
-            <button
-              key={tag.id}
-              type="button"
-              className="user-tag text-[0.7rem] px-1.5 py-0.5"
-              onClick={() => onTagClick?.(tag.name)}
-              aria-label={`Filter by tag #${tag.name}`}
-            >
-              #{tag.name}
-            </button>
-          ))}
-          {categories.map((cat) => (
-            <span key={cat} className="tag text-[0.7rem] px-1.5 py-0.5">{cat}</span>
-          ))}
-        </div>
-      )}
       <div className="flex items-center justify-between mt-auto pt-1">
         <p className="text-xs text-muted-foreground">{formatLogDate(shownDate)}</p>
         <div className="flex items-center gap-1">
           <LetterChip log={log} compact />
           {extraActions}
-          <LogActions log={log} onEdit={onEdit} onDelete={onDelete} extraMenuItems={extraMenuItems} />
         </div>
       </div>
     </TileShell>

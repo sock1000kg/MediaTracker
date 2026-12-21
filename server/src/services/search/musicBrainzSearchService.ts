@@ -317,7 +317,7 @@ export class MusicBrainzSearchService {
         }
 
         // 1. MusicBrainz fallback if no tracks yet
-        if (tracks.length === 0) {
+        if (tracks.length === 0 && !upstreamFailed) {
             try {
                 let release: MusicBrainzRelease | null = null
                 if (mbid) {

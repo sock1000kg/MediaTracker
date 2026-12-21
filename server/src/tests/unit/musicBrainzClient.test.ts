@@ -126,8 +126,9 @@ describe("MusicBrainzClient error propagation", () => {
         await expect(musicBrainzClient.getReleaseByReleaseGroup("rg-id")).rejects.toBe(err)
     })
 
-    it("causes fetchAlbumTracks to throw 503 AppError instead of returning empty tracks on MusicBrainz 503", async () => {
-        jest.spyOn(musicBrainzClient, "fetchJson").mockRejectedValue(new MusicBrainzHttpError(503))
+    it("causes fetchAlbumTracks to throw 503 AppError without calling searchRelease when getReleaseByReleaseGroup throws 503", async () => {
+        const rgSpy = jest.spyOn(musicBrainzClient, "getReleaseByReleaseGroup").mockRejectedValue(new MusicBrainzHttpError(503))
+        const searchSpy = jest.spyOn(musicBrainzClient, "searchRelease")
 
         await expect(
             musicBrainzSearchService.fetchAlbumTracks("Artist", "Album", "mbid-1", "rg-1")
@@ -135,5 +136,7 @@ describe("MusicBrainzClient error propagation", () => {
             status: 503,
             message: "MusicBrainz is unavailable",
         })
+        expect(rgSpy).toHaveBeenCalledTimes(1)
+        expect(searchSpy).not.toHaveBeenCalled()
     })
 })

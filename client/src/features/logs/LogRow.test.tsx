@@ -580,6 +580,35 @@ describe("LogRow display title and entry count", () => {
     expect(screen.queryByText("(1)")).not.toBeInTheDocument()
   })
 
+  it("renders expandable toggle after tags and categories, and opens dropdown from cover trigger", async () => {
+    const user = userEvent.setup()
+    const albumWithTags: Log = {
+      ...baseLog({
+        tags: [{ id: "tag-1", name: "fav" }],
+      }),
+      media: {
+        ...baseLog({}).media,
+        title: "Tagged Album",
+        subtype: "album",
+        genres: ["Shoegaze"],
+        mediaType: { id: "m", userId: null, name: "music", created_at: "2024-01-01T00:00:00.000Z" },
+      },
+    }
+
+    renderWithProviders(<LogRow log={albumWithTags} onEdit={vi.fn()} onDelete={vi.fn()} childrenLogs={[]} />)
+
+    const tagBtn = screen.getByRole("button", { name: "Filter by tag #fav" })
+    const genreBadge = screen.getByText("Shoegaze")
+    const expandBtn = screen.getByRole("button", { name: /^show tracks$/i })
+
+    expect(tagBtn.compareDocumentPosition(expandBtn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(genreBadge.compareDocumentPosition(expandBtn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+    const coverTrigger = screen.getByRole("button", { name: "Actions for Tagged Album" })
+    await user.click(coverTrigger)
+    expect(await screen.findByRole("menuitem", { name: "Edit log" })).toBeInTheDocument()
+  })
+
   it("shows the newest entry's dates in the status line", () => {
     const entries = [
       { id: "a", logId: "l", startedAt: "2020-01-01T00:00:00.000Z", finishedAt: "2020-01-09T00:00:00.000Z", progressEpisodes: null, progressChapters: null, progressVolumes: null, name: null, note: null, edition: null, created_at: "x" },
