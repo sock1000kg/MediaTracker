@@ -42,7 +42,8 @@ async function createSystemUser(): Promise<{ id: string }> {
         throw new Error("SYSTEM_USER_PASSWORD env variable is required")
         }
 
-        const hashedPassword = await bcrypt.hash(process.env.SYSTEM_USER_PASSWORD, 12)
+        const rounds = process.env.NODE_ENV === "test" ? 4 : 12
+        const hashedPassword = await bcrypt.hash(process.env.SYSTEM_USER_PASSWORD, rounds)
         systemUser = await prisma.user.create({
         data: {
             username: "system",
@@ -71,7 +72,8 @@ async function createDemoUser(): Promise<User & { apiKeys: UserAPIKey[] }> {
         throw new Error("DEMO_USER_PASSWORD env variable is required")
         }
 
-        const hashedPassword = await bcrypt.hash(process.env.DEMO_USER_PASSWORD, 12)
+        const rounds = process.env.NODE_ENV === "test" ? 4 : 12
+        const hashedPassword = await bcrypt.hash(process.env.DEMO_USER_PASSWORD, rounds)
         demoUser = await prisma.user.create({
             data: {
                 username: "demo",

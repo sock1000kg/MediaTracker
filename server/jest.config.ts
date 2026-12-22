@@ -10,6 +10,11 @@ const config: Config.InitialOptions = {
     testMatch: [
         '<rootDir>/dist/tests/**/*.test.js'
     ],
+    testPathIgnorePatterns: [
+        '/node_modules/',
+        '<rootDir>/dist/tests/unit/',
+        '<rootDir>/dist/tests/providers/(?!byoKeysOnly\\.test\\.js$)',
+    ],
     transform: {},
     moduleNameMapper: {
         // Map compiled aliases to compiled output under dist

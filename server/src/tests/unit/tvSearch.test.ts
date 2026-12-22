@@ -8,6 +8,7 @@ import {
     TmdbSearchService,
     TMDB_TV_GENRES,
 } from '@/services/search/tmdbSearchService.js'
+import prisma from '@/prismaClient.js'
 import {
     tmdbTvItemSchema,
     tmdbTvShowDetailsSchema,
@@ -101,15 +102,18 @@ describe('mapTmdbShow', () => {
 describe('fetchTvSeasons mapping logic', () => {
     let service: TmdbSearchService
     let fetchSpy: SpiedFunction<typeof fetch>
+    let findManySpy: SpiedFunction<typeof prisma.mediaExternalId.findMany>
 
     beforeEach(() => {
         service = new TmdbSearchService()
         service.getUserApiKey = async () => V3
         fetchSpy = jest.spyOn(globalThis, 'fetch') as SpiedFunction<typeof fetch>
+        findManySpy = jest.spyOn(prisma.mediaExternalId, 'findMany').mockResolvedValue([] as never)
     })
 
     afterEach(() => {
         fetchSpy.mockRestore()
+        findManySpy.mockRestore()
     })
 
     it('formats season titles, sourceIds, poster fallback, sorts specials last and excludes empty specials', async () => {
@@ -247,15 +251,18 @@ describe('tvSearchQuerySchema', () => {
 describe('resolveTmdbEpisodeDurationSec and TV durationSec extraction', () => {
     let service: TmdbSearchService
     let fetchSpy: SpiedFunction<typeof fetch>
+    let findManySpy: SpiedFunction<typeof prisma.mediaExternalId.findMany>
 
     beforeEach(() => {
         service = new TmdbSearchService()
         service.getUserApiKey = async () => V3
         fetchSpy = jest.spyOn(globalThis, 'fetch') as SpiedFunction<typeof fetch>
+        findManySpy = jest.spyOn(prisma.mediaExternalId, 'findMany').mockResolvedValue([] as never)
     })
 
     afterEach(() => {
         fetchSpy.mockRestore()
+        findManySpy.mockRestore()
     })
 
     it('averages positive finite episode_run_time entries and ignores non-positive values', () => {

@@ -9,6 +9,9 @@ on:
       - ".github/workflows/docker-publish.yml"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 env:
   REGISTRY: docker.io
   IMAGE_NAME: ${{ secrets.DOCKERHUB_USERNAME }}/media-tracker-backend
@@ -44,7 +47,7 @@ jobs:
             type=semver,pattern={{version}}
 
       - name: Build and push image
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@v6
         with:
           context: ./server
           file: ./server/Dockerfile
@@ -52,4 +55,6 @@ jobs:
           # Tags are human-usable names
           tags: ${{ steps.meta.outputs.tags }}
           # Labels are reliable trace for when/where/what
-          labels: ${{ steps.meta.outputs.labels }} 
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend 
