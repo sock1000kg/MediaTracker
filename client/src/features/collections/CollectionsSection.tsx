@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { useSearchParams } from "react-router-dom"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -15,9 +16,25 @@ import { fetchCollectionsQueryOptions } from "@/queryOptions/collectionQueryOpti
 
 export default function CollectionsSection() {
   const queryClient = useQueryClient()
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const selectedId = searchParams.get("id")
   const [newDialogOpen, setNewDialogOpen] = useState(false)
   const [loadingLine] = useState(() => pickLoadingLine())
+
+  const setSelectedId = (id: string | null) => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        if (id == null) {
+          next.delete("id")
+        } else {
+          next.set("id", id)
+        }
+        return next
+      },
+      { replace: false },
+    )
+  }
 
   const {
     data: collections = [],
