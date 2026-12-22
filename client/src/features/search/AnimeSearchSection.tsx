@@ -5,6 +5,7 @@ import { SearchHeader } from "./SearchHeader"
 import { SearchResults } from "./SearchResults"
 import { FilterSelect } from "./SearchControls"
 import { ResultList } from "./ResultList"
+import { useUrlSearchQuery } from "./useUrlSearchQuery"
 import { useHideLogged } from "@/hooks/useHideLogged"
 import { useProviderSearch } from "@/hooks/useProviderSearch"
 import { useSearchLogging } from "@/hooks/useSearchLogging"
@@ -21,8 +22,7 @@ const MODE_OPTIONS: { value: AnimeKind; label: string }[] = [
 ]
 
 export function AnimeSearchSection() {
-  const [inputValue, setInputValue] = useState("")
-  const [query, setQuery] = useState("")
+  const { inputValue, setInputValue, query, submitQuery } = useUrlSearchQuery()
   const [searchMode, setSearchMode] = useState<AnimeKind>("anime")
   const [type, setType] = useState("")
   const [sort, setSort] = useState<AnimeSort>("relevance")
@@ -33,13 +33,13 @@ export function AnimeSearchSection() {
   const search = useProviderSearch<AnimeResult>({
     queryKey: searchQueryKeys.anime(searchMode, query, type, sort),
     query,
-    fetchPage: (page) => searchAnime(query, page, { type: type || undefined, sort: sort === "relevance" ? undefined : sort }, searchMode),
+    fetchPage: (page, signal) => searchAnime(query, page, { type: type || undefined, sort: sort === "relevance" ? undefined : sort }, searchMode, signal),
     hideLogged,
   })
   const { openLog, dialog, entryCountFor } = useSearchLogging<AnimeResult>(search.logs)
 
   const handleSearch = () => {
-    if (inputValue.trim()) setQuery(inputValue.trim())
+    submitQuery()
   }
 
   const changeMode = (mode: AnimeKind | "") => {
