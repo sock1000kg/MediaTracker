@@ -28,4 +28,31 @@ describe("Cover component", () => {
     expect(container.querySelector("img")).toBeNull()
     expect(screen.getByText("S")).toBeInTheDocument()
   })
+
+  it("falls back from Steam library_600x900.jpg to header.jpg, then to the lettered block", () => {
+    const { container } = render(
+      <Cover
+        id={3}
+        title="PEAK"
+        imageUrl="https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/3527290/library_600x900.jpg"
+        aspect="wide"
+        size="tile"
+      />
+    )
+    const img = container.querySelector("img")!
+    expect(img).toHaveAttribute(
+      "src",
+      "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/3527290/library_600x900.jpg"
+    )
+
+    fireEvent.error(img)
+    expect(container.querySelector("img")).toHaveAttribute(
+      "src",
+      "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/3527290/header.jpg"
+    )
+
+    fireEvent.error(container.querySelector("img")!)
+    expect(container.querySelector("img")).toBeNull()
+    expect(screen.getByText("P")).toBeInTheDocument()
+  })
 })

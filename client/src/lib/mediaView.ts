@@ -32,3 +32,12 @@ export function capitalise(s: string): string {
   if (s.toLowerCase() === "tv") return "TV"
   return s.charAt(0).toUpperCase() + s.slice(1)
 }
+
+/** Ordered image URLs to try for a cover (e.g. Steam portrait capsule → header fallback). */
+export function coverCandidates(imageUrl?: string | null): string[] {
+  if (!imageUrl) return []
+  if (imageUrl.endsWith("/library_600x900.jpg")) {
+    return [imageUrl, imageUrl.replace(/\/library_600x900\.jpg$/, "/header.jpg")]
+  }
+  return [imageUrl]
+}

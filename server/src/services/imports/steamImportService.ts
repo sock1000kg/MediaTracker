@@ -231,7 +231,7 @@ async function enrichSteamItemsWithRawg(
             if (match.description) {
                 item.mediaData.description = match.description
             }
-            if (!item.mediaData.imageUrl && match.imageUrl) {
+            if (match.imageUrl) {
                 item.mediaData.imageUrl = match.imageUrl
             }
             if (match.sourceId && !item.mediaData.externalIds.some((e) => e.provider === "rawg")) {
