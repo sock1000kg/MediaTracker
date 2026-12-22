@@ -1,4 +1,4 @@
-import '@/env.js'
+import { validateRequiredEnv } from '@/env.js'
 import app from '@/app.js'
 import prisma from '@/prismaClient.js'
 import { redactUrl } from '@/redactUrl.js'
@@ -7,6 +7,7 @@ import { getQueue, registerAllHandlers } from '@/queue/index.js'
 const PORT: number = Number(process.env.PORT) || 5000
 
 if (process.env.NODE_ENV !== 'test') {
+    validateRequiredEnv()
     registerAllHandlers()
     await getQueue().start()
     // Idempotent across restarts and instances; weekly demo reset (Sunday 00:00)

@@ -47,10 +47,10 @@ export class UserService {
         const user = await repo.getUserWithPassword(userId)
         if (!user) throw new AppError("User not found", 404)
         // 403, not 401: the client treats 401 as an expired session
-        if (!bcrypt.compareSync(currentPassword, user.password)) {
+        if (!(await bcrypt.compare(currentPassword, user.password))) {
             throw new AppError("Current password is incorrect", 403)
         }
-        const hash = bcrypt.hashSync(newPassword, 12)
+        const hash = await bcrypt.hash(newPassword, 12)
         return prisma.$transaction(async (tx) => {
             await repo.updatePassword(userId, hash, tx)
             await repo.deleteAllRefreshTokensForUser(userId, tx)
@@ -181,7 +181,7 @@ export class UserService {
         if (user.username === "system") throw new AppError("The system account cannot be deleted", 400)
         const { password, confirmUsername } = validateSchema(deleteAccountSchema, body)
         if (confirmUsername !== user.username) throw new AppError("Username does not match", 400)
-        if (!bcrypt.compareSync(password, user.password)) throw new AppError("Password is incorrect", 403)
+        if (!(await bcrypt.compare(password, user.password))) throw new AppError("Password is incorrect", 403)
         await prisma.$transaction(async (tx) => { await repo.deleteUserById(userId, tx) })
     }
 }

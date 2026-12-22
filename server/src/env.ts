@@ -9,3 +9,17 @@ if (process.env.NODE_ENV === "test") {
   dotenv.config({ path: ".env.test" })
 }
 dotenv.config({ path: ".env" })
+
+const REQUIRED_ENV_VARS = [
+  "DATABASE_URL",
+  "JWT_KEY_SECRET",
+  "JWT_REFRESH_SECRET",
+  "API_KEY_SECRET",
+] as const
+
+export function validateRequiredEnv(env: NodeJS.ProcessEnv = process.env): void {
+  const missing = REQUIRED_ENV_VARS.filter((name) => !env[name]?.trim())
+  if (missing.length > 0) {
+    throw new Error(`Missing required environment variables: ${missing.join(", ")}`)
+  }
+}

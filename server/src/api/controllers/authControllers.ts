@@ -7,9 +7,12 @@ export const COOKIES_OPTIONS = {
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax' as const,
     path: '/',
-    domain: process.env.NODE_ENV === 'production' ? 'sock1000kg.io.vn' : undefined,
+    domain: process.env.NODE_ENV === "production" ? (process.env.APP_DOMAIN || undefined) : undefined,
     maxAge: 7 * 24 * 60 * 60 * 1000
 }
+
+const { maxAge: _maxAge, ...CLEAR_COOKIE_OPTIONS } = COOKIES_OPTIONS
+export { CLEAR_COOKIE_OPTIONS }
 
 export const registerUser = async (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -43,14 +46,18 @@ export const refreshToken = async (req: Request, res: Response, next: NextFuncti
         res.status(200).json({ accessToken })
     } catch (error) {
         // A losing concurrent refresh must not wipe the cookie the winning request just set
-        if (!(error instanceof AppError && !error.clearSession)) res.clearCookie('refreshToken')
+        if (!(error instanceof AppError && !error.clearSession)) res.clearCookie('refreshToken', CLEAR_COOKIE_OPTIONS)
         next(error)
     }
 } 
 
-export const logoutUser = async (req: Request, res: Response) => {
-    const token = req.cookies.refreshToken
-    await authService.logout(token)
-    res.clearCookie('refreshToken')
-    res.status(204).send()
+export const logoutUser = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+        const token = req.cookies.refreshToken
+        await authService.logout(token)
+        res.clearCookie('refreshToken', CLEAR_COOKIE_OPTIONS)
+        res.status(204).send()
+    } catch (error) {
+        next(error)
+    }
 }
