@@ -19,6 +19,9 @@ import {
     isTerminal,
 } from "@/lib/jobs"
 import { fetchLogsQueryOptions } from "@/queryOptions/fetchLogsQueryOptions"
+import { fetchMediasQueryOptions } from "@/queryOptions/fetchMediasQueryOptions"
+import { fetchCollectionsQueryOptions } from "@/queryOptions/collectionQueryOptions"
+import { fetchTagsQueryOptions } from "@/queryOptions/fetchTagsQueryOptions"
 import type { ImportResult } from "@/types/imports"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useEffect, useRef, useState } from "react"
@@ -70,11 +73,14 @@ function useImportJob<TInput>(
         }
     }, [jobId, notFound])
 
-    // Refresh the logs once per completed job
+    // Refresh affected caches once per completed job
     useEffect(() => {
         if (job?.status === "completed" && refreshedJobRef.current !== job.id) {
             refreshedJobRef.current = job.id
-            queryClient.refetchQueries({ queryKey: fetchLogsQueryOptions().queryKey })
+            queryClient.invalidateQueries({ queryKey: fetchLogsQueryOptions().queryKey })
+            queryClient.invalidateQueries({ queryKey: fetchMediasQueryOptions().queryKey })
+            queryClient.invalidateQueries({ queryKey: fetchCollectionsQueryOptions().queryKey })
+            queryClient.invalidateQueries({ queryKey: fetchTagsQueryOptions().queryKey })
         }
     }, [job?.status, job?.id, queryClient])
 

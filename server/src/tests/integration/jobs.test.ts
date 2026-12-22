@@ -71,3 +71,24 @@ describe("GET /jobs/:id", () => {
         expect(res.statusCode).toBe(401)
     })
 })
+
+describe("GET /jobs", () => {
+    test.each([
+        "import.goodreads",
+        "import.mal",
+        "import.letterboxd",
+        "import.anilist",
+        "import.steam",
+    ])("accepts ?name=%s and returns 200", async (jobName) => {
+        const a = await registerAndLogin(`JobsList_${jobName.replace(".", "_")}`)
+        const res = await request(app).get(`/jobs?name=${encodeURIComponent(jobName)}`).set(auth(a.token))
+        expect(res.statusCode).toBe(200)
+        expect(Array.isArray(res.body)).toBe(true)
+    })
+
+    test("rejects unknown job name with 400", async () => {
+        const a = await registerAndLogin("JobsListUnknown")
+        const res = await request(app).get("/jobs?name=import.unknown").set(auth(a.token))
+        expect(res.statusCode).toBe(400)
+    })
+})

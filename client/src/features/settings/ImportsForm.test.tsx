@@ -2,6 +2,7 @@
 import { describe, expect, it, vi, beforeEach } from "vitest"
 import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
+import { QueryClient } from "@tanstack/react-query"
 import { renderWithProviders } from "@/test/render"
 import { ImportsForm } from "./ImportsForm"
 import * as importsApi from "@/api/imports"
@@ -333,6 +334,50 @@ describe("ImportsForm component", () => {
             expect(screen.getByText("Imported")).toBeInTheDocument()
             expect(screen.getByText("3")).toBeInTheDocument()
             expect(screen.getByText("Skipped")).toBeInTheDocument()
+        })
+    })
+
+    it("invalidates logs, medias, collections, and tags queries when an import completes", async () => {
+        const user = userEvent.setup()
+        const queryClient = new QueryClient({
+            defaultOptions: { queries: { retry: false } },
+        })
+        const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries")
+
+        const mockJobResult = {
+            id: "anilist-job-invalidate",
+            name: "import.anilist" as const,
+            status: "completed" as const,
+            progress: 100,
+            result: {
+                imported: 2,
+                updated: 0,
+                skipped: 0,
+                failures: [],
+            },
+            error: null,
+            userId: 1,
+            createdAt: new Date().toISOString(),
+            finishedAt: new Date().toISOString(),
+        }
+
+        vi.mocked(importsApi.startAniListImport).mockResolvedValueOnce({ jobId: "anilist-job-invalidate" })
+        vi.mocked(jobsApi.fetchJob).mockResolvedValue(mockJobResult)
+
+        renderWithProviders(<ImportsForm />, { queryClient })
+
+        const usernameInput = screen.getByLabelText("AniList username")
+        const anilistForm = usernameInput.closest("form")!
+        const importButton = within(anilistForm).getByRole("button", { name: /^Import$/i })
+
+        await user.type(usernameInput, "cacheuser")
+        await user.click(importButton)
+
+        await waitFor(() => {
+            expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["logs"] })
+            expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["medias"] })
+            expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["collections"] })
+            expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["tags"] })
         })
     })
 })

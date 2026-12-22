@@ -1,12 +1,14 @@
 import { getQueue } from "@/queue/index.js"
-import type { JobPayloads } from "@/queue/types.js"
+import type { JobPayloads, UserImportJobName } from "@/queue/types.js"
 import { parse } from "csv-parse/sync"
 import { NextFunction } from "express"
 import type { Request, Response } from "express"
+import { z } from "zod"
 import { decompressMalExport, parseMalExport } from "@/services/imports/malImportService.js"
 import { unzipLetterboxdExport } from "@/services/imports/letterboxdImportService.js"
 import { AppError } from "@/api/domain/error.js"
 import { getUserApiKey as getRegistryUserApiKey } from "@/providers/auth.js"
+import { requireUserId } from "./requireUserId.js"
 
 const IMPORT_JOB = "import.goodreads" as const
 const MAL_IMPORT_JOB = "import.mal" as const
@@ -14,9 +16,16 @@ const ANILIST_IMPORT_JOB = "import.anilist" as const
 const STEAM_IMPORT_JOB = "import.steam" as const
 const LETTERBOXD_IMPORT_JOB = "import.letterboxd" as const
 
-async function enqueueUserImport<
-    N extends "import.goodreads" | "import.mal" | "import.letterboxd" | "import.anilist" | "import.steam"
->(
+const anilistImportBodySchema = z.object({
+    username: z.string().trim().min(1).max(60).refine((v) => !/\s/.test(v)),
+})
+
+const steamImportBodySchema = z.object({
+    steamId: z.string().trim().min(1).max(120),
+    includeUnplayed: z.coerce.boolean().optional().default(false),
+})
+
+async function enqueueUserImport<N extends UserImportJobName>(
     res: Response,
     userId: string,
     jobName: N,
@@ -65,17 +74,14 @@ function checkGoodreadsCsv(buffer: Buffer): CsvCheck {
 }
 
 export const importGoodReads = async (req: Request, res: Response, next: NextFunction) => {
-    const userId = req.userId
-    if (!userId) {
-        return res.status(401).json({ message: "Unauthorized" })
-    }
-
-    // Multer puts the file in req.file
-    if (!req.file) {
-        return res.status(400).json({ message: "No CSV file uploaded" })
-    }
-
     try {
+        const userId = requireUserId(req)
+
+        // Multer puts the file in req.file
+        if (!req.file) {
+            return res.status(400).json({ message: "No CSV file uploaded" })
+        }
+
         const check = checkGoodreadsCsv(req.file.buffer)
         if (!check.ok) {
             return res.status(400).json({ message: check.message })
@@ -90,18 +96,17 @@ export const importGoodReads = async (req: Request, res: Response, next: NextFun
 }
 
 export const importMal = async (req: Request, res: Response, next: NextFunction) => {
-    const userId = req.userId
-    if (!userId) {
-        return res.status(401).json({ message: "Unauthorized" })
-    }
-
-    if (!req.file) {
-        return res.status(400).json({ message: "No XML file uploaded" })
-    }
-
     try {
+        const userId = requireUserId(req)
+
+        if (!req.file) {
+            return res.status(400).json({ message: "No XML file uploaded" })
+        }
+
+        let decompressed: Buffer
         try {
-            parseMalExport(req.file.buffer)
+            decompressed = decompressMalExport(req.file.buffer)
+            parseMalExport(decompressed)
         } catch (err) {
             if (err instanceof AppError) {
                 return res.status(err.status).json({ message: err.message })
@@ -109,7 +114,6 @@ export const importMal = async (req: Request, res: Response, next: NextFunction)
             return res.status(400).json({ message: "This doesn't look like a MyAnimeList export" })
         }
 
-        const decompressed = decompressMalExport(req.file.buffer)
         await enqueueUserImport(res, userId, MAL_IMPORT_JOB, {
             xml: decompressed.toString("utf8"),
         })
@@ -119,16 +123,13 @@ export const importMal = async (req: Request, res: Response, next: NextFunction)
 }
 
 export const importLetterboxd = async (req: Request, res: Response, next: NextFunction) => {
-    const userId = req.userId
-    if (!userId) {
-        return res.status(401).json({ message: "Unauthorized" })
-    }
-
-    if (!req.file) {
-        return res.status(400).json({ message: "No ZIP file uploaded" })
-    }
-
     try {
+        const userId = requireUserId(req)
+
+        if (!req.file) {
+            return res.status(400).json({ message: "No ZIP file uploaded" })
+        }
+
         let files: ReturnType<typeof unzipLetterboxdExport>
         try {
             files = unzipLetterboxdExport(req.file.buffer)
@@ -148,39 +149,29 @@ export const importLetterboxd = async (req: Request, res: Response, next: NextFu
 }
 
 export const importAnilist = async (req: Request, res: Response, next: NextFunction) => {
-    const userId = req.userId
-    if (!userId) {
-        return res.status(401).json({ message: "Unauthorized" })
-    }
-
-    const rawUsername = req.body?.username
-    const username = typeof rawUsername === "string" ? rawUsername.trim() : ""
-    if (!username || username.length > 60 || /\s/.test(username)) {
-        return res.status(400).json({ message: "Please enter a valid AniList username (1–60 characters, no spaces)" })
-    }
-
     try {
-        await enqueueUserImport(res, userId, ANILIST_IMPORT_JOB, { username })
+        const userId = requireUserId(req)
+
+        const parsed = anilistImportBodySchema.safeParse(req.body ?? {})
+        if (!parsed.success) {
+            return res.status(400).json({ message: "Please enter a valid AniList username (1–60 characters, no spaces)" })
+        }
+
+        await enqueueUserImport(res, userId, ANILIST_IMPORT_JOB, { username: parsed.data.username })
     } catch (error) {
         next(error)
     }
 }
 
 export const importSteam = async (req: Request, res: Response, next: NextFunction) => {
-    const userId = req.userId
-    if (!userId) {
-        return res.status(401).json({ message: "Unauthorized" })
-    }
-
-    const rawSteamId = req.body?.steamId
-    const steamId = typeof rawSteamId === "string" ? rawSteamId.trim() : ""
-    if (!steamId || steamId.length > 120) {
-        return res.status(400).json({ message: "Please enter a valid SteamID64, profile URL, or vanity name (1–120 characters)" })
-    }
-
-    const includeUnplayed = Boolean(req.body?.includeUnplayed)
-
     try {
+        const userId = requireUserId(req)
+
+        const parsed = steamImportBodySchema.safeParse(req.body ?? {})
+        if (!parsed.success) {
+            return res.status(400).json({ message: "Please enter a valid SteamID64, profile URL, or vanity name (1–120 characters)" })
+        }
+
         try {
             await getRegistryUserApiKey("steam", userId)
         } catch (err) {
@@ -190,7 +181,10 @@ export const importSteam = async (req: Request, res: Response, next: NextFunctio
             throw err
         }
 
-        await enqueueUserImport(res, userId, STEAM_IMPORT_JOB, { steamId, includeUnplayed })
+        await enqueueUserImport(res, userId, STEAM_IMPORT_JOB, {
+            steamId: parsed.data.steamId,
+            includeUnplayed: parsed.data.includeUnplayed,
+        })
     } catch (error) {
         next(error)
     }
