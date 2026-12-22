@@ -130,6 +130,7 @@ export class BullmqQueue implements JobQueue {
         this.worker = new Worker(this.queueName, (job) => this.process(job), {
             connection: connectionFromUrl(this.opts.redisUrl, true),
             concurrency: this.concurrency,
+            lockDuration: 120_000,
         })
         this.worker.on("failed", (job, err) => logError(`Job failed (${job?.name} ${job?.id})`, err))
         this.worker.on("error", (err) => logError("Worker error", err))

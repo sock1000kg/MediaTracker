@@ -24,6 +24,15 @@ export interface JobPayloads {
 
 export type JobName = keyof JobPayloads
 
+export const USER_IMPORT_JOB_NAMES = [
+    "import.goodreads",
+    "import.mal",
+    "import.letterboxd",
+    "import.anilist",
+    "import.steam",
+] as const
+export type UserImportJobName = (typeof USER_IMPORT_JOB_NAMES)[number]
+
 export type JobStatus = "queued" | "active" | "completed" | "failed"
 
 export type JobInfo = {
