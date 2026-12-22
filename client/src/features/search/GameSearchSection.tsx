@@ -5,6 +5,7 @@ import { SearchHeader } from "./SearchHeader"
 import { SearchResults } from "./SearchResults"
 import { FilterSelect } from "./SearchControls"
 import { ResultList } from "./ResultList"
+import { useUrlSearchQuery } from "./useUrlSearchQuery"
 import { useHideLogged } from "@/hooks/useHideLogged"
 import { useProviderSearch } from "@/hooks/useProviderSearch"
 import { useSearchLogging } from "@/hooks/useSearchLogging"
@@ -32,8 +33,7 @@ const SORT_OPTIONS: { value: GameSort; label: string }[] = [
 ]
 
 export function GameSearchSection() {
-  const [inputValue, setInputValue] = useState("")
-  const [query, setQuery] = useState("")
+  const { inputValue, setInputValue, query, submitQuery } = useUrlSearchQuery()
   const [mode, setMode] = useState<GameMode>("video")
   const [platform, setPlatform] = useState<GamePlatform | "">("")
   const [sort, setSort] = useState<GameSort>("relevance")
@@ -46,16 +46,16 @@ export function GameSearchSection() {
       ? ["searchBoardGames", query]
       : ["searchGames", query, platform, sort],
     query,
-    fetchPage: (page) =>
+    fetchPage: (page, signal) =>
       mode === "board"
-        ? searchBoardGames(query, page)
-        : searchGames(query, page, { platform: platform || undefined, sort }),
+        ? searchBoardGames(query, page, signal)
+        : searchGames(query, page, { platform: platform || undefined, sort }, signal),
     hideLogged,
   })
   const { openLog, dialog, entryCountFor } = useSearchLogging<GameResult | BoardGameResult>(search.logs)
 
   const handleSearch = () => {
-    if (inputValue.trim()) setQuery(inputValue.trim())
+    submitQuery()
   }
 
   const attribution = mode === "board"

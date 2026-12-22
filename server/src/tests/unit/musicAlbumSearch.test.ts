@@ -1,6 +1,8 @@
 import { jest } from "@jest/globals"
 import { musicBrainzSearchService } from "@/services/search/musicBrainzSearchService.js"
 import { musicBrainzClient } from "@/services/search/musicBrainzClient.js"
+import { musicSearchQuerySchema } from "@/schemas/search/musicSchemas.js"
+import { LIMITS } from "@/config/limits.js"
 import { AppError } from "@/api/domain/error.js"
 
 describe("MusicBrainz album and track search", () => {
@@ -165,5 +167,31 @@ describe("MusicBrainz album and track search", () => {
             status: 502,
         })
         await expect(musicBrainzSearchService.searchTracks("alison", 1)).rejects.toBeInstanceOf(AppError)
+    })
+})
+
+describe("musicSearchQuerySchema", () => {
+    test("accepts valid q and page and defaults page to 1", () => {
+        expect(musicSearchQuerySchema.safeParse({ q: "  loveless  ", page: "2" })).toMatchObject({
+            success: true,
+            data: { q: "loveless", page: 2 },
+        })
+        expect(musicSearchQuerySchema.safeParse({ q: "alison" })).toMatchObject({
+            success: true,
+            data: { q: "alison", page: 1 },
+        })
+        expect(musicSearchQuerySchema.safeParse({ q: "alison", page: "" })).toMatchObject({
+            success: true,
+            data: { q: "alison", page: 1 },
+        })
+    })
+
+    test("rejects page=0, negative page, missing/empty q, and oversized q", () => {
+        expect(musicSearchQuerySchema.safeParse({ q: "alison", page: "0" }).success).toBe(false)
+        expect(musicSearchQuerySchema.safeParse({ q: "alison", page: "-5" }).success).toBe(false)
+        expect(musicSearchQuerySchema.safeParse({ q: "" }).success).toBe(false)
+        expect(musicSearchQuerySchema.safeParse({ q: "   " }).success).toBe(false)
+        expect(musicSearchQuerySchema.safeParse({}).success).toBe(false)
+        expect(musicSearchQuerySchema.safeParse({ q: "a".repeat(LIMITS.search.queryMaxLength + 1) }).success).toBe(false)
     })
 })

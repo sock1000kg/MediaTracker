@@ -62,7 +62,7 @@ describe("GameSearchSection", () => {
     await user.type(input, "test{enter}")
 
     await waitFor(() => {
-      expect(searchApi.searchGames).toHaveBeenCalledWith("test", 1, expect.any(Object))
+      expect(searchApi.searchGames).toHaveBeenCalledWith("test", 1, expect.any(Object), expect.any(AbortSignal))
     })
 
     // Switch to Board games mode
@@ -79,7 +79,7 @@ describe("GameSearchSection", () => {
 
     // It should have called searchBoardGames
     await waitFor(() => {
-      expect(searchApi.searchBoardGames).toHaveBeenCalledWith("test", 1)
+      expect(searchApi.searchBoardGames).toHaveBeenCalledWith("test", 1, expect.any(AbortSignal))
     })
 
     // Switch back to Video games
@@ -93,7 +93,7 @@ describe("GameSearchSection", () => {
     expect(screen.queryByRole("img", { name: "Powered by BGG" })).not.toBeInTheDocument()
 
     await waitFor(() => {
-      expect(searchApi.searchGames).toHaveBeenCalledWith("test", 1, expect.any(Object))
+      expect(searchApi.searchGames).toHaveBeenCalledWith("test", 1, expect.any(Object), expect.any(AbortSignal))
     })
   })
 })

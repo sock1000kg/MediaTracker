@@ -9,6 +9,7 @@ import { SearchPageShell } from "./SearchPageShell"
 import { SearchHeader } from "./SearchHeader"
 import { SearchResults } from "./SearchResults"
 import { ResultList } from "./ResultList"
+import { useUrlSearchQuery } from "./useUrlSearchQuery"
 import { useHideLogged } from "@/hooks/useHideLogged"
 import { useLimits } from "@/hooks/useLimits"
 import { useProviderSearch } from "@/hooks/useProviderSearch"
@@ -66,8 +67,7 @@ function filterChips(f: BookSearchFilters): { key: keyof BookSearchFilters, labe
 }
 
 export default function BooksSearchSection() {
-  const [inputValue, setInputValue] = useState("")
-  const [query, setQuery] = useState("")
+  const { inputValue, setInputValue, query, submitQuery } = useUrlSearchQuery()
 
   // Filters: draft = what's in the panel, applied = what the search uses
   const [showFilters, setShowFilters] = useState(false)
@@ -81,7 +81,7 @@ export default function BooksSearchSection() {
   const search = useProviderSearch<BookResult>({
     queryKey: searchQueryKeys.books(query, appliedFilters),
     query,
-    fetchPage: (page) => searchBooks(query, page, appliedFilters),
+    fetchPage: (page, signal) => searchBooks(query, page, appliedFilters, signal),
     hideLogged,
   })
   const { openLog, dialog, entryCountFor } = useSearchLogging<BookResult>(search.logs)
@@ -89,7 +89,7 @@ export default function BooksSearchSection() {
   // Applies the panel's filters together with the typed query
   const handleSearch = () => {
     setAppliedFilters(cleanFilters(draftFilters))
-    if (inputValue.trim()) setQuery(inputValue.trim())
+    submitQuery()
   }
 
   const applyFilters = (next: BookSearchFilters) => {

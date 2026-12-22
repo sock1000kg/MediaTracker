@@ -5,6 +5,7 @@ import { SearchHeader } from "./SearchHeader"
 import { SearchResults } from "./SearchResults"
 import { YearInput } from "./SearchControls"
 import { ResultList } from "./ResultList"
+import { useUrlSearchQuery } from "./useUrlSearchQuery"
 import { useHideLogged } from "@/hooks/useHideLogged"
 import { useProviderSearch } from "@/hooks/useProviderSearch"
 import { useSearchLogging } from "@/hooks/useSearchLogging"
@@ -16,8 +17,7 @@ import type { MovieResult } from "@/types/search"
 import { searchQueryKeys } from "@/queryOptions/searchQueryKeys"
 
 export function MovieSearchSection() {
-  const [inputValue, setInputValue] = useState("")
-  const [query, setQuery] = useState("")
+  const { inputValue, setInputValue, query, submitQuery } = useUrlSearchQuery()
   const [yearInput, setYearInput] = useState("")
   const [year, setYear] = useState("")
 
@@ -27,14 +27,14 @@ export function MovieSearchSection() {
   const search = useProviderSearch<MovieResult>({
     queryKey: searchQueryKeys.movies(query, year),
     query,
-    fetchPage: (page) => searchMovies(query, page, { year: year ? Number(year) : undefined }),
+    fetchPage: (page, signal) => searchMovies(query, page, { year: year ? Number(year) : undefined }, signal),
     hideLogged,
   })
   const { openLog, dialog, entryCountFor } = useSearchLogging<MovieResult>(search.logs)
 
   const handleSearch = () => {
     if (!inputValue.trim()) return
-    setQuery(inputValue.trim())
+    submitQuery()
     setYear(parseYear(yearInput))
   }
 

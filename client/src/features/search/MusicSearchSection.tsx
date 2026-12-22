@@ -6,6 +6,7 @@ import { SearchResults } from "./SearchResults"
 import { FilterSelect } from "./SearchControls"
 import { ResultList } from "./ResultList"
 import { AlbumItem } from "./AlbumItem"
+import { useUrlSearchQuery } from "./useUrlSearchQuery"
 import { useHideLogged } from "@/hooks/useHideLogged"
 import { useProviderSearch } from "@/hooks/useProviderSearch"
 import { useSearchLogging } from "@/hooks/useSearchLogging"
@@ -24,8 +25,7 @@ const MODE_OPTIONS: { value: MusicMode; label: string }[] = [
 ]
 
 export function MusicSearchSection() {
-  const [inputValue, setInputValue] = useState("")
-  const [query, setQuery] = useState("")
+  const { inputValue, setInputValue, query, submitQuery } = useUrlSearchQuery()
   const [searchMode, setSearchMode] = useState<MusicMode>("albums")
 
   const [view, setView] = useStoredView("search.view.music")
@@ -34,13 +34,13 @@ export function MusicSearchSection() {
   const search = useProviderSearch<MusicResult>({
     queryKey: searchQueryKeys.music(searchMode, query),
     query,
-    fetchPage: (page) => (searchMode === "tracks" ? searchTracks(query, page) : searchAlbums(query, page)),
+    fetchPage: (page, signal) => (searchMode === "tracks" ? searchTracks(query, page, signal) : searchAlbums(query, page, signal)),
     hideLogged,
   })
   const { openLog, dialog, entryCountFor } = useSearchLogging<MusicResult | MusicTrackResult>(search.logs)
 
   const handleSearch = () => {
-    if (inputValue.trim()) setQuery(inputValue.trim())
+    submitQuery()
   }
 
   const handleTrackMore = (track: MusicTrackResult, album: MusicResult) => {

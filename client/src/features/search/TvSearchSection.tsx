@@ -7,6 +7,7 @@ import { SearchPageShell } from "./SearchPageShell"
 import { SearchHeader } from "./SearchHeader"
 import { SearchResults } from "./SearchResults"
 import { YearInput } from "./SearchControls"
+import { useUrlSearchQuery } from "./useUrlSearchQuery"
 import { useHideLogged } from "@/hooks/useHideLogged"
 import { useProviderSearch } from "@/hooks/useProviderSearch"
 import { useSearchLogging } from "@/hooks/useSearchLogging"
@@ -87,8 +88,7 @@ function TvShowItem({ show, view, logs, entryCount = 0, onLog }: TvShowItemProps
 }
 
 export function TvSearchSection() {
-  const [inputValue, setInputValue] = useState("")
-  const [query, setQuery] = useState("")
+  const { inputValue, setInputValue, query, submitQuery } = useUrlSearchQuery()
   const [yearInput, setYearInput] = useState("")
   const [year, setYear] = useState("")
 
@@ -98,14 +98,14 @@ export function TvSearchSection() {
   const search = useProviderSearch<TvResult>({
     queryKey: searchQueryKeys.tv(query, year),
     query,
-    fetchPage: (page) => searchTv(query, page, { year: year ? Number(year) : undefined }),
+    fetchPage: (page, signal) => searchTv(query, page, { year: year ? Number(year) : undefined }, signal),
     hideLogged,
   })
   const { openLog, dialog, entryCountFor } = useSearchLogging<TvResult | TvSeasonResult>(search.logs)
 
   const handleSearch = () => {
     if (!inputValue.trim()) return
-    setQuery(inputValue.trim())
+    submitQuery()
     setYear(parseYear(yearInput))
   }
 

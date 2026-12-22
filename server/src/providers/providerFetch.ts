@@ -103,7 +103,6 @@ export async function providerFetch(
         const fetchInit: RequestInit = {
             ...init,
             headers: plainHeaders,
-            signal: makeSignal(),
         }
 
         const targetUrl = (typeof url === "string" && !url.endsWith("/") && reqUrl.origin + "/" === reqUrl.toString())
