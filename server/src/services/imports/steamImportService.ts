@@ -186,7 +186,7 @@ function normalizeGameTitle(s: string): string {
     return s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()
 }
 
-function pickRawgMatch(title: string, results: SearchResult[]): SearchResult | null {
+export function pickRawgMatch(title: string, results: SearchResult[]): SearchResult | null {
     if (results.length === 0) return null
     const trimmedLower = title.trim().toLowerCase()
     const exact = results.find((r) => r.title.trim().toLowerCase() === trimmedLower)

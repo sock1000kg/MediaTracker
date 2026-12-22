@@ -12,6 +12,7 @@ import { refreshSingleTmdbItem } from "@/services/tmdbRefreshService.js"
 
 // RAWG
 import { rawgSearchService } from "@/services/search/rawgSearchService.js"
+import { pickRawgMatch } from "@/services/imports/steamImportService.js"
 
 // AniList
 import { anilistSearchService } from "@/services/search/anilistSearchService.js"
@@ -48,12 +49,18 @@ type RefreshableMedia = NonNullable<Awaited<ReturnType<typeof prisma.media.findU
     },
 }>>>>
 
+function parseRawgGameId(id?: string | null): number | null {
+    const match = /^game-(\d+)$/.exec(id ?? "") || /^(\d+)$/.exec(id ?? "")
+    return match ? Number(match[1]) : null
+}
+
 type Refresher = (userId: string, media: RefreshableMedia, details: Record<string, unknown>) => Promise<void | { mergedInto: string }>
 
 export class MediaRefreshService {
     private readonly refreshers: Partial<Record<ProviderName, Refresher>> = {
         tmdb: this.refreshTmdb,
         rawg: this.refreshRawg,
+        steam: this.refreshSteam,
         anilist: this.refreshAniList,
         openlibrary: (userId, media, details) =>
             media.provider === "goodreads"
@@ -160,14 +167,44 @@ export class MediaRefreshService {
     }
 
     private async refreshRawg(userId: string, media: RefreshableMedia, _details: Record<string, unknown>) {
-        const match = /^game-(\d+)$/.exec(media.providerId ?? "") || /^(\d+)$/.exec(media.providerId ?? "")
-        const gameId = match ? Number(match[1]) : null
+        const gameId = parseRawgGameId(media.providerId)
         if (!gameId) throw new AppError("The provider no longer has this item", 404)
 
         const game = await rawgSearchService.getGame(gameId, { userId })
         await applySearchResultToMedia(media, game, {
             mediaTypeName: "game",
             keepDetails: ["score", "scoreScale", "metacritic", "avgPlaytimeHours", "publishers", "platforms"],
+        })
+    }
+
+    private async refreshSteam(userId: string, media: RefreshableMedia, details: Record<string, unknown>) {
+        const rawgExt = media.externalIds?.find(e => e.provider === "rawg")
+        let gameId = parseRawgGameId(rawgExt?.externalId)
+
+        if (!gameId) {
+            const { results } = await rawgSearchService.searchGamesRawg(userId, media.title, 1)
+            const match = pickRawgMatch(media.title, results)
+            gameId = parseRawgGameId(match?.sourceId)
+            if (!gameId) {
+                throw new AppError("Couldn't find a matching game on RAWG", 404)
+            }
+        }
+
+        const game = await rawgSearchService.getGame(gameId, { userId })
+        const gameToApply: SearchResult = details.avgPlaytimeHours != null
+            ? {
+                ...game,
+                details: {
+                    ...(game.details ?? {}),
+                    avgPlaytimeHours: details.avgPlaytimeHours,
+                },
+            }
+            : game
+
+        await applySearchResultToMedia(media, gameToApply, {
+            mediaTypeName: "game",
+            keepDetails: ["score", "scoreScale", "metacritic", "avgPlaytimeHours", "publishers", "platforms"],
+            externalIds: game.sourceId ? [{ provider: "rawg", externalId: game.sourceId }] : undefined,
         })
     }
 
