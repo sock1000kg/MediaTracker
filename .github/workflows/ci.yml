@@ -1,91 +1,133 @@
-name: CI
+name: ci
 
 on:
   push:
     branches: [ main ]
-    paths:
-      - "server/**"
-      - "client/**"
   pull_request:
 
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    outputs:
+      server: ${{ steps.filter.outputs.server }}
+      client: ${{ steps.filter.outputs.client }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check for changes
+        id: filter
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            server:
+              - "server/**"
+              - ".github/workflows/ci.yml"
+            client:
+              - "client/**"
+              - ".github/workflows/ci.yml"
+
   backend-lint-and-type:
+    name: backend (lint, typecheck)
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Backend Checks
-        working-directory: ./server
-        run: |
-          npm ci
-          npx prisma generate
-          npx tsc --noEmit
-          npm run lint
-    
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Generate Prisma client
+        run: npx prisma generate
+      - name: Type check
+        run: npx tsc --noEmit
+      - name: Lint
+        run: npm run lint
+
   frontend-lint-and-type:
+    name: frontend (lint, build, test)
+    needs: changes
+    if: needs.changes.outputs.client == 'true'
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Frontend Checks
-        working-directory: ./client
-        run: |
-          npm ci
-          npm run lint
-          npm run build
-          npm test
-  
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Build
+        run: npm run build
+      - name: Test
+        run: npm test
+
   security-audit-frontend:
+    name: audit (frontend)
+    needs: changes
+    if: needs.changes.outputs.client == 'true'
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
     steps:
       - uses: actions/checkout@v4
-
-      - name: Create dummy env file
-        run: touch server/.env
-
-      - name: Build Frontend (Dev)
-        # We need .dev.yaml because "frontend" is defined there
-        run: docker compose --env-file server/.env -f docker-compose.yml -f docker-compose.dev.yml build frontend
-
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       # Blocking: high/critical advisories in production dependencies only.
-      # `npm audit` reads package-lock.json, not the installed tree, so even though the dev image
-      # has devDependencies installed, --omit=dev is what limits the scope to production packages.
-      - name: Audit Frontend (production, high+)
-        run: docker compose --env-file server/.env -f docker-compose.yml -f docker-compose.dev.yml run --rm frontend npm audit --omit=dev --audit-level=high
-
-      # Non-blocking: the full report (dev tooling, every severity) stays visible in the logs.
-      - name: Audit Frontend (full, informational)
+      - name: Audit frontend (production, high+)
+        run: npm audit --omit=dev --audit-level=high
+      # Non-blocking: full report stays visible in logs.
+      - name: Audit frontend (full, informational)
         continue-on-error: true
-        run: docker compose --env-file server/.env -f docker-compose.yml -f docker-compose.dev.yml run --rm frontend npm audit
-  
+        run: npm audit
+
   security-audit-backend:
+    name: audit (backend)
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
     steps:
       - uses: actions/checkout@v4
-
-      - name: Create dummy env file
-        run: touch server/.env
-        
-      - name: Build Backend (Prod)
-        run: docker compose --env-file server/.env -f docker-compose.yml build backend
-
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       # Blocking: high/critical advisories in production dependencies only.
-      # The production image installs with --omit=dev, but `npm audit` reads package-lock.json, so
-      # --omit=dev is what decides the scope (dev packages are in the lockfile either way).
-      # --no-deps: Don't start the database
-      - name: Audit Backend (production, high+)
-        run: docker compose --env-file server/.env -f docker-compose.yml run --rm --no-deps backend npm audit --omit=dev --audit-level=high
-
-      # Non-blocking: the full report (dev tooling, every severity) stays visible in the logs.
-      - name: Audit Backend (full, informational)
+      - name: Audit backend (production, high+)
+        run: npm audit --omit=dev --audit-level=high
+      # Non-blocking: full report stays visible in logs.
+      - name: Audit backend (full, informational)
         continue-on-error: true
-        run: docker compose --env-file server/.env -f docker-compose.yml run --rm --no-deps backend npm audit
+        run: npm audit
 
   test:
+    name: backend (tests on Postgres & Valkey)
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
     runs-on: ubuntu-latest
 
     services:
@@ -135,31 +177,18 @@ jobs:
       # Enables the BullMQ contract tests
       REDIS_URL_TEST: redis://localhost:6379
 
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+    defaults:
+      run:
+        working-directory: server
 
-      - name: Install Node
-        uses: actions/setup-node@v4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
-
+          cache: npm
+          cache-dependency-path: server/package-lock.json
       - name: Install backend dependencies
-        working-directory: ./server
         run: npm ci
-        
-      - name: Generate Prisma Client
-        working-directory: ./server
-        run: npx prisma generate
-
-      - name: Type Check
-        working-directory: ./server
-        run: npx tsc --noEmit
-
-      - name: Run Migrations
-        working-directory: ./server
-        run: npx prisma migrate deploy
-
-      - name: Run Tests
-        working-directory: ./server
+      - name: Build & run tests
         run: npm run test

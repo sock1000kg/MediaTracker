@@ -33,7 +33,8 @@ The user's host machine runs out of memory when running suites concurrently.
 - **Test Database:** Tests expect the test PostgreSQL instance on `localhost:5433` (as defined in `server/.env.test` and spun up via `docker-compose.test-db.yml`).
 - **Server test command:**
   ```bash
-  cd server && NODE_ENV=test NODE_OPTIONS=--experimental-vm-modules npx jest --runInBand
+  cd server && npm run test:unit        # DB-free, parallel
+  cd server && npm run test:integration # DB-backed, --runInBand
   ```
 
 ---
