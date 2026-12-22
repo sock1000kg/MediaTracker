@@ -4,6 +4,7 @@ import {
     buildTmdbTvSearchUrl,
     buildTmdbTvDetailsUrl,
     mapTmdbShow,
+    resolveTmdbEpisodeDurationSec,
     TmdbSearchService,
     TMDB_TV_GENRES,
 } from '@/services/search/tmdbSearchService.js'
@@ -181,6 +182,7 @@ describe('fetchTvSeasons mapping logic', () => {
         })
         expect(result.show.details).toMatchObject({
             seasonCount: 7,
+            episodeCount: 71,
             networks: ['Adult Swim'],
         })
 
@@ -239,5 +241,107 @@ describe('tvSearchQuerySchema', () => {
         })
         expect(parsed.id).toBe(1)
         expect(parsed.name).toBe('Test Show')
+    })
+})
+
+describe('resolveTmdbEpisodeDurationSec and TV durationSec extraction', () => {
+    let service: TmdbSearchService
+    let fetchSpy: SpiedFunction<typeof fetch>
+
+    beforeEach(() => {
+        service = new TmdbSearchService()
+        service.getUserApiKey = async () => V3
+        fetchSpy = jest.spyOn(globalThis, 'fetch') as SpiedFunction<typeof fetch>
+    })
+
+    afterEach(() => {
+        fetchSpy.mockRestore()
+    })
+
+    it('averages positive finite episode_run_time entries and ignores non-positive values', () => {
+        expect(resolveTmdbEpisodeDurationSec({ episode_run_time: [42, 48, 0, -5] })).toBe(45 * 60)
+    })
+
+    it('falls back to last_episode_to_air.runtime when episode_run_time is empty or missing', () => {
+        expect(resolveTmdbEpisodeDurationSec({
+            episode_run_time: [],
+            last_episode_to_air: { runtime: 52 },
+        })).toBe(52 * 60)
+        expect(resolveTmdbEpisodeDurationSec({
+            last_episode_to_air: { runtime: 22 },
+        })).toBe(22 * 60)
+    })
+
+    it('returns null when neither runtime source is positive', () => {
+        expect(resolveTmdbEpisodeDurationSec({ episode_run_time: [], last_episode_to_air: null })).toBeNull()
+        expect(resolveTmdbEpisodeDurationSec({ last_episode_to_air: { runtime: 0 } })).toBeNull()
+    })
+
+    it('populates durationSec and episodeCount on getShow, fetchTvSeasons, and getSeason', async () => {
+        const showPayload = {
+            id: 1396,
+            name: 'Breaking Bad',
+            original_name: 'Breaking Bad',
+            first_air_date: '2008-01-20',
+            overview: 'A chemistry teacher.',
+            number_of_seasons: 5,
+            number_of_episodes: 62,
+            episode_run_time: [45, 49],
+            seasons: [
+                {
+                    id: 1,
+                    name: 'Season 1',
+                    season_number: 1,
+                    episode_count: 7,
+                    air_date: '2008-01-20',
+                },
+            ],
+        }
+
+        fetchSpy
+            .mockResolvedValueOnce({ ok: true, status: 200, json: async () => showPayload } as Response)
+            .mockResolvedValueOnce({ ok: true, status: 200, json: async () => showPayload } as Response)
+            .mockResolvedValueOnce({ ok: true, status: 200, json: async () => showPayload } as Response)
+
+        const show = await service.getShow(1396, { apiKey: V3 })
+        expect(show.details).toMatchObject({ durationSec: 47 * 60, episodeCount: 62 })
+
+        const tvSeasons = await service.fetchTvSeasons('018f0000-0000-7000-8000-000000000001', 1396)
+        expect(tvSeasons.show.details).toMatchObject({ durationSec: 47 * 60, episodeCount: 62 })
+        expect(tvSeasons.seasons[0].details).toMatchObject({ durationSec: 47 * 60 })
+
+        const season = await service.getSeason(1396, 1, { apiKey: V3 })
+        expect(season.details).toMatchObject({ durationSec: 47 * 60 })
+    })
+
+    it('uses last_episode_to_air.runtime fallback on getShow and prefers season episode runtimes on getSeason', async () => {
+        const showPayload = {
+            id: 95396,
+            name: 'Severance',
+            original_name: 'Severance',
+            first_air_date: '2022-02-18',
+            number_of_seasons: 2,
+            episode_run_time: [],
+            last_episode_to_air: { runtime: 50 },
+            seasons: [
+                {
+                    id: 2,
+                    name: 'Season 1',
+                    season_number: 1,
+                    episode_count: 9,
+                    episodes: [{ runtime: 40 }, { runtime: 60 }, { runtime: 0 }],
+                },
+            ],
+        }
+
+        fetchSpy
+            .mockResolvedValueOnce({ ok: true, status: 200, json: async () => showPayload } as Response)
+            .mockResolvedValueOnce({ ok: true, status: 200, json: async () => showPayload } as Response)
+
+        const show = await service.getShow(95396, { apiKey: V3 })
+        expect(show.details).toMatchObject({ durationSec: 50 * 60 })
+
+        const season = await service.getSeason(95396, 1, { apiKey: V3 })
+        expect(season.details).toMatchObject({ durationSec: 50 * 60 })
     })
 })

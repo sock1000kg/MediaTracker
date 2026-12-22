@@ -13,18 +13,23 @@ import { findMediaTypeForUserOrGlobal } from "@/repositories/mediaTypeRepository
 import { findOrCreateCatalogMedia, withCatalogEnrichment } from "@/api/domain/media.js"
 import { mergeUserLogInto, transferImportExternalIds } from "@/services/mediaMergeService.js"
 import { tagService } from "@/services/tagService.js"
-import { createLogSchema, updateLogSchema, deleteLogSchema, reassignLogMediaSchema, rejectEntryKeys, rejectLogTitle, LogEntriesChange } from "@/schemas/logSchemas.js"
-import { entryInputSchema, updateEntrySchema } from "@/schemas/entrySchemas.js"
+import {
+    CreateLogInput,
+    UpdateLogInput,
+    DeleteLogInput,
+    ReassignLogMediaInput,
+    LogEntriesChange,
+} from "@/schemas/logSchemas.js"
+import { EntryInput, UpdateEntryInput } from "@/schemas/entrySchemas.js"
 import { LIMITS } from "@/config/limits.js"
 import { createEntry, updateEntry, deleteEntry, findEntriesOfLog, findEntry, countEntriesOfLog } from "@/repositories/logEntryRepository.js"
 import { newestEntry, isOpenEntry } from "@/services/logEntries.js"
+import { enqueueChildCompletionForLog } from "@/services/childCompletionService.js"
 import { AppError } from "@/api/domain/error.js"
-import { validateSchema, toDayPrecision } from "@/utilities.js"
+import { dayKey, toDayPrecision } from "@/utilities.js"
 import { DbClient } from "@/db.js"
 
 const MAX_ENTRIES = LIMITS.logs.maxEntriesPerLog
-
-const dayKey = (d: Date) => d.toISOString().slice(0, 10)
 
 /** Throws when adding `adding` more entries would pass the per-log cap. */
 export async function assertRoomForEntries(logId: string, adding: number, client: DbClient) {
@@ -63,12 +68,10 @@ export class LogService {
         return getAllLogs(userId)
     }
 
-    async create(userId: string, payload: unknown) {
-        rejectEntryKeys(payload)
-        rejectLogTitle(payload)
+    async create(userId: string, input: CreateLogInput) {
         // Use a transaction because we might create a MediaType AND a Log
-        return await prisma.$transaction(async (tx: DbClient) => {
-            const { mediaId, status, rating, notes, tags, entry } = validateSchema(createLogSchema, payload)
+        const created = await prisma.$transaction(async (tx: DbClient) => {
+            const { mediaId, status, rating, notes, tags, entry } = input
 
             // Ownership check
             const media = await findMediaForUserById(mediaId, userId, tx)
@@ -97,7 +100,7 @@ export class LogService {
                 if (tags !== undefined) {
                     await tagService.resolveAndSyncTags(userId, log.id, tags, tx)
                 }
-                return await findLogById(log.id, tx)
+                return { log: await findLogById(log.id, tx), status, entry }
             } catch (error: unknown) {
                 handlePrismaError(error, {
                     uniqueMessage: "Your log of this media already exists",
@@ -105,14 +108,16 @@ export class LogService {
                 })
             }
         })
+
+        await enqueueChildCompletionForLog(userId, created?.log, created?.entry ?? undefined)
+
+        return created?.log
     }
 
-    async update(userId: string, logId: string, payload: unknown) {
-        rejectEntryKeys(payload)
-        rejectLogTitle(payload)
-        const { status, rating, notes, tags, entries } = validateSchema(updateLogSchema, payload)
+    async update(userId: string, logId: string, input: UpdateLogInput) {
+        const { status, rating, notes, tags, entries } = input
 
-        return await prisma.$transaction(async (tx: DbClient) => {
+        const updated = await prisma.$transaction(async (tx: DbClient) => {
             // Ownership check
             const existingLog = await findLogById(logId, tx)
             if (!existingLog) {
@@ -136,13 +141,17 @@ export class LogService {
                 if (tags !== undefined) {
                     await tagService.resolveAndSyncTags(userId, logId, tags, tx)
                 }
-                return await findLogById(logId, tx)
+                return { log: await findLogById(logId, tx), statusChanged }
             } catch (error: unknown) {
                 handlePrismaError(error, {
                     notFoundMessage: "Log not found"
                 })
             }
         })
+
+        if (updated?.statusChanged) await enqueueChildCompletionForLog(userId, updated.log)
+
+        return updated?.log
     }
 
     /**
@@ -150,8 +159,8 @@ export class LogService {
      * tags, collections, sealed letters) follows. If the user already has a log on the target item the two logs are
      * merged. Letterboxd external ids move to the target so future re-imports match the corrected item.
      */
-    async reassignMedia(userId: string, logId: string, payload: unknown) {
-        const { mediaData } = validateSchema(reassignLogMediaSchema, payload)
+    async reassignMedia(userId: string, logId: string, input: ReassignLogMediaInput) {
+        const { mediaData } = input
 
         const existingLog = await prisma.userLogs.findUnique({
             where: { id: logId },
@@ -254,9 +263,8 @@ export class LogService {
         return log
     }
 
-    async addEntry(userId: string, logId: string, payload: unknown) {
-        const input = validateSchema(entryInputSchema, payload ?? {})
-        return await prisma.$transaction(async (tx: DbClient) => {
+    async addEntry(userId: string, logId: string, input: EntryInput) {
+        const result = await prisma.$transaction(async (tx: DbClient) => {
             await this.ownLogOrThrow(userId, logId, tx)
             await assertRoomForEntries(logId, 1, tx)
 
@@ -268,12 +276,15 @@ export class LogService {
 
             // A new open entry means you're in it; a finished one (re-read last month) is completed
             await updateLog(logId, data.finishedAt ? "completed" : "in progress", undefined, undefined, tx)
-            return await findLogById(logId, tx)
+            return { log: await findLogById(logId, tx), data }
         })
+
+        if (result.data.finishedAt) await enqueueChildCompletionForLog(userId, result.log, result.data)
+
+        return result.log
     }
 
-    async updateEntry(userId: string, logId: string, entryId: string, payload: unknown) {
-        const input = validateSchema(updateEntrySchema, payload ?? {})
+    async updateEntry(userId: string, logId: string, entryId: string, input: UpdateEntryInput) {
         return await prisma.$transaction(async (tx: DbClient) => {
             await this.ownLogOrThrow(userId, logId, tx)
             const existing = await findEntry(logId, entryId, tx)
@@ -300,8 +311,8 @@ export class LogService {
         })
     }
 
-    async delete(userId: string, logId: string, payload: unknown) {
-        const { confirm } = validateSchema(deleteLogSchema, payload)
+    async delete(userId: string, logId: string, input: DeleteLogInput) {
+        const { confirm } = input
 
         const existingLog = await findLogById(logId)
         if (!existingLog) {

@@ -4,8 +4,11 @@ import { demoResetHandler } from "@/queue/handlers/demoReset.js"
 import { tmdbRefreshHandler } from "@/queue/handlers/tmdbRefresh.js"
 import { goodreadsImportHandler } from "@/queue/handlers/goodreadsImport.js"
 import { malImportHandler } from "@/queue/handlers/malImport.js"
+import { anilistImportHandler } from "@/queue/handlers/anilistImport.js"
+import { steamImportHandler } from "@/queue/handlers/steamImport.js"
 import { letterboxdImportHandler } from "@/queue/handlers/letterboxdImport.js"
 import { openLibrarySyncHandler } from "@/queue/handlers/openLibrarySync.js"
+import { completeChildrenHandler } from "@/queue/handlers/completeChildren.js"
 import type { JobQueue } from "@/queue/types.js"
 
 let instance: JobQueue | null = null
@@ -46,6 +49,9 @@ export function registerAllHandlers(queue: JobQueue = getQueue()): void {
     queue.registerHandler("tmdb.refresh", tmdbRefreshHandler)
     queue.registerHandler("import.goodreads", goodreadsImportHandler)
     queue.registerHandler("import.mal", malImportHandler)
+    queue.registerHandler("import.anilist", anilistImportHandler)
+    queue.registerHandler("import.steam", steamImportHandler)
     queue.registerHandler("import.letterboxd", letterboxdImportHandler)
     queue.registerHandler("openlibrary.sync", openLibrarySyncHandler)
+    queue.registerHandler("children.complete", completeChildrenHandler)
 }

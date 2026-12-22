@@ -1,8 +1,10 @@
 import { createImportedMedia, withCatalogEnrichment } from "@/api/domain/media.js"
+import { enqueueChildCompletionIfEligible } from "@/services/childCompletionService.js"
 import { handlePrismaError } from "@/middleWare/errorHandlerMiddleware.js"
 import prisma from "@/prismaClient.js"
 import {
     findMediaById,
+    findMediaForUserById,
     createMediaRecord,
     updateMediaForUser,
     deleteMedia,
@@ -10,35 +12,55 @@ import {
     findMediaChildren,
 } from "@/repositories/mediaRepository.js"
 
-import { findMediaTypeForUserOrGlobal } from "@/repositories/mediaTypeRepository.js" 
+import { findMediaTypeForUserOrGlobal } from "@/repositories/mediaTypeRepository.js"
 
 import {
-    createMediaSchema,
-    updateMediaSchema,
-    deleteMediaSchema,
-} from "@/schemas/mediaSchemas.js" 
-import { rejectEntryKeys, rejectLogTitle } from "@/schemas/logSchemas.js"
-import { createMediaAndLogSchema } from "@/schemas/search/searchSchemas.js"
+    CreateMediaDto,
+    UpdateMediaDto,
+    DeleteMediaDto,
+} from "@/schemas/mediaSchemas.js"
+import { CreateMediaAndLogDto } from "@/schemas/search/searchSchemas.js"
 import { AppError } from "@/api/domain/error.js"
-
-import { validateSchema } from "@/utilities.js" 
 import { DbClient } from "@/db.js"
+
+/**
+ * For creator, year, description and imageUrl: undefined keeps the stored value, null clears it.
+ * The controller computes this distinction from the raw request body before calling the service.
+ */
+export type UpdateMediaServiceInput = Omit<UpdateMediaDto, "creator" | "year" | "description" | "imageUrl"> & {
+    creator: string | null | undefined
+    year: number | null | undefined
+    description: string | null | undefined
+    imageUrl: string | null | undefined
+}
+
+/**
+ * For an existing log, only fields explicitly present in the request body may change (undefined preserves them).
+ */
+export type CreateMediaAndLogServiceInput = Omit<CreateMediaAndLogDto, "logData"> & {
+    logData: {
+        status: string | null | undefined
+        rating: number | null | undefined
+        notes: string | null | undefined
+        tags: CreateMediaAndLogDto["logData"]["tags"]
+    }
+}
 
 export class MediaService {
     async getAll(userId: string) {
-        return getAllMediasUserCreated(userId) 
+        return getAllMediasUserCreated(userId)
     }
 
     async getChildren(mediaId: string, userId: string) {
+        const parent = await findMediaForUserById(mediaId, userId, prisma)
+        if (!parent) {
+            throw new AppError("Media not found", 404)
+        }
         return findMediaChildren(mediaId, userId, prisma)
     }
 
     // Create new media for an userId
-    async create(userId: string, payload: unknown) {
-        const raw = typeof payload === "object" && payload !== null ? (payload as Record<string, unknown>) : null
-        if (raw?.provider != null || raw?.source != null) {
-            throw new AppError("Custom media can't have a provider", 400)
-        }
+    async create(userId: string, input: CreateMediaDto) {
         const {
             title,
             mediaType,
@@ -49,14 +71,14 @@ export class MediaService {
             imageUrl,
             subtype,
             releaseDate,
-        } = validateSchema(createMediaSchema, payload) 
+        } = input
 
-        const type = await findMediaTypeForUserOrGlobal(mediaType.name, userId, prisma) 
+        const type = await findMediaTypeForUserOrGlobal(mediaType.name, userId, prisma)
         if (!type) {
             throw new AppError("Media Type does not exist", 404)
         }
-    
-        try{
+
+        try {
             return await createMediaRecord(
                 {
                     title,
@@ -74,19 +96,15 @@ export class MediaService {
                 },
                 prisma
             )
-        } catch(error: unknown) {
-            handlePrismaError(error, { 
+        } catch (error: unknown) {
+            handlePrismaError(error, {
                 uniqueMessage: "Media already exists"
             })
         }
     }
 
-    // Upadte media for userId using mediaId
-    async update(userId: string, mediaId: string, payload: unknown) {
-        const raw = typeof payload === "object" && payload !== null ? (payload as Record<string, unknown>) : null
-        if (raw?.provider != null || raw?.source != null) {
-            throw new AppError("Custom media can't have a provider", 400)
-        }
+    // Update media for userId using mediaId
+    async update(userId: string, mediaId: string, input: UpdateMediaServiceInput) {
         const {
             title,
             mediaType,
@@ -97,99 +115,85 @@ export class MediaService {
             imageUrl,
             subtype,
             releaseDate,
-        } = validateSchema(updateMediaSchema, payload) 
+        } = input
 
-        // The schema turns missing, emptied and invalid fields all into null, but only an emptied one should be
-        // cleared. undefined keeps the stored value. Same rules as the update schemas in logSchemas.ts.
-        const sent = <T extends string | number>(key: string, value: T | null): T | null | undefined => {
-            if (value !== null && value !== "") return value
-            const input = raw?.[key]
-            const emptied = input === null || (typeof input === "string" && input.trim() === "")
-            return emptied ? null : undefined
-        }
+        try {
+            return await prisma.$transaction(async (tx: DbClient) => {
+                const existing = await findMediaById(mediaId, tx)
+                if (!existing) {
+                    throw new AppError("Media not found", 404)
+                }
 
-        const existing = await findMediaById(mediaId) 
-        if (!existing) {
-            throw new AppError("Media not found", 404)
-        }
+                if (existing.userId !== userId) {
+                    throw new AppError("You can only edit medias that you created", 403)
+                }
 
-        if (existing.userId !== userId) {
-            throw new AppError("You can only edit medias that you created", 403)
-        }
+                const type = await findMediaTypeForUserOrGlobal(mediaType.name, userId, tx)
+                if (!type) {
+                    throw new AppError("Media Type does not exist", 404)
+                }
 
-        const type = await findMediaTypeForUserOrGlobal(mediaType.name, userId, prisma) 
-        if (!type) {
-            throw new AppError("Media Type does not exist", 404)
-        }
-
-        try{
-            return await updateMediaForUser(
-                title,
-                type,
-                sent("creator", creator),
-                sent("year", year),
-                null,
-                null,
-                sent("description", description),
-                details,
-                sent("imageUrl", imageUrl),
-                userId,
-                mediaId,
-                subtype,
-                releaseDate
-            ) 
-        } catch(error: unknown) {
-            handlePrismaError(error, { 
+                return await updateMediaForUser(
+                    title,
+                    type,
+                    creator,
+                    year,
+                    null,
+                    null,
+                    description,
+                    details,
+                    imageUrl,
+                    userId,
+                    mediaId,
+                    subtype,
+                    releaseDate,
+                    null,
+                    tx
+                )
+            })
+        } catch (error: unknown) {
+            handlePrismaError(error, {
                 uniqueMessage: "Media already exists, please enter new information",
                 notFoundMessage: "Media not found"
             })
-        } 
+        }
     }
 
-    async delete(userId: string, mediaId: string, payload: unknown) {
-        const { confirm } = validateSchema(deleteMediaSchema, payload) 
-
-        const media = await findMediaById(mediaId) 
-        if (!media) {
-            throw new AppError("Media not found", 404)
-        }
-
-        if (media.userId !== userId) {
-            throw new AppError("You can only delete medias that you created", 403)
-        }
-
-        if (!confirm) {
-            return {
-                message: `Deleting ${media.title} will also delete your Log of it. Confirm deletion?`,
-                logsCount: media.logs.length,
-            } 
-        }
+    async delete(userId: string, mediaId: string, input: DeleteMediaDto) {
+        const { confirm } = input
 
         try {
-            await deleteMedia(mediaId) 
-            return { message: "Media deleted" } 
-        } catch(error: unknown) {
+            return await prisma.$transaction(async (tx: DbClient) => {
+                const media = await findMediaById(mediaId, tx)
+                if (!media) {
+                    throw new AppError("Media not found", 404)
+                }
+
+                if (media.userId !== userId) {
+                    throw new AppError("You can only delete medias that you created", 403)
+                }
+
+                if (!confirm) {
+                    return {
+                        message: `Deleting ${media.title} will also delete your Log of it. Confirm deletion?`,
+                        logsCount: media.logs.length,
+                    }
+                }
+
+                await deleteMedia(mediaId, tx)
+                return { message: "Media deleted" }
+            })
+        } catch (error: unknown) {
             handlePrismaError(error, {
                 notFoundMessage: "Media not found"
             })
         }
     }
 
-    async createMediaAndLog(userId: string, payload: unknown) {
-        const body = typeof payload === "object" && payload !== null ? (payload as Record<string, unknown>) : {}
-        rejectEntryKeys(body.logData)
-        rejectLogTitle(body.logData)
-        const { mediaData, logData: parsedLog, entry, parent } = validateSchema(createMediaAndLogSchema, payload)
-        // The schema fills unsent fields with null; for an existing log only the fields that were sent may change
-        const sent = new Set(Object.keys((body.logData ?? {}) as Record<string, unknown>))
-        const logData = {
-            status: sent.has("status") ? parsedLog.status : undefined,
-            rating: sent.has("rating") ? parsedLog.rating : undefined,
-            notes: sent.has("notes") ? parsedLog.notes : undefined,
-            tags: parsedLog.tags,
-        }
+    async createMediaAndLog(userId: string, input: CreateMediaAndLogServiceInput) {
+        const { mediaData, logData, entry, parent } = input
         try {
-            return await withCatalogEnrichment(
+            const result = await withCatalogEnrichment(
                 userId,
                 mediaData,
                 parent ?? null,
@@ -209,7 +213,9 @@ export class MediaService {
                         )
                     )
             )
-        } catch(error: unknown) {
+            if (result.media) await enqueueChildCompletionIfEligible(userId, result.media, logData.status, entry ?? undefined)
+            return result
+        } catch (error: unknown) {
             handlePrismaError(error, {
                 notFoundMessage: "Media or log not found",
                 uniqueMessage: "Media or log already exists"
@@ -218,4 +224,4 @@ export class MediaService {
     }
 }
 
-export const mediaService = new MediaService() 
+export const mediaService = new MediaService()

@@ -2232,7 +2232,8 @@
         "subtype": "season",
         "releaseDate": "2013-12-02",
         "details": {
-          "episodeCount": 11
+          "episodeCount": 11,
+          "durationSec": 1320
         },
         "externalIds": [
           {
@@ -2312,7 +2313,8 @@
         "subtype": "season",
         "releaseDate": "2017-04-01",
         "details": {
-          "episodeCount": 10
+          "episodeCount": 10,
+          "durationSec": 1320
         },
         "externalIds": [
           {
@@ -2390,7 +2392,8 @@
         "subtype": "season",
         "releaseDate": "2022-12-30",
         "details": {
-          "episodeCount": 16
+          "episodeCount": 16,
+          "durationSec": 3000
         },
         "externalIds": [
           {
@@ -2472,7 +2475,8 @@
         "subtype": "season",
         "releaseDate": "2022-02-17",
         "details": {
-          "episodeCount": 9
+          "episodeCount": 9,
+          "durationSec": 3000
         },
         "externalIds": [
           {
@@ -2553,7 +2557,8 @@
         "subtype": "season",
         "releaseDate": "2021-11-06",
         "details": {
-          "episodeCount": 9
+          "episodeCount": 9,
+          "durationSec": 2520
         },
         "externalIds": [
           {
@@ -2636,6 +2641,8 @@
         "releaseDate": "2008-01-20",
         "details": {
           "seasonCount": 5,
+          "episodeCount": 62,
+          "durationSec": 2700,
           "networks": [
             "AMC"
           ],

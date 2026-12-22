@@ -11,7 +11,7 @@ interface ProviderSearchOptions<T> {
   queryKey: QueryKey
   /** The submitted query; nothing is fetched while it is empty. */
   query: string
-  fetchPage: (page: number) => Promise<SearchPageData<T>>
+  fetchPage: (page: number, signal?: AbortSignal) => Promise<SearchPageData<T>>
   hideLogged: boolean
 }
 
@@ -23,7 +23,7 @@ export function useProviderSearch<T extends MediaResult>({ queryKey, query, fetc
   const search = useInfiniteQuery<SearchPageData<T>, Error, InfiniteData<SearchPageData<T>, number>, QueryKey, number>({
     queryKey,
     ...SEARCH_QUERY_OPTIONS,
-    queryFn: ({ pageParam }) => fetchPage(pageParam),
+    queryFn: ({ pageParam, signal }) => fetchPage(pageParam, signal),
     getNextPageParam: (lastPage) => lastPage.nextStartIndex,
     initialPageParam: 1,
     enabled: !!query,

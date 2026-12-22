@@ -142,6 +142,7 @@ export const createLogSchema = z.object({
     tags: tagsSchema,
     entry: entryInputSchema.optional(),
 })
+export type CreateLogInput = z.infer<typeof createLogSchema>
 
 /** The entries a log save adds, changes and removes together with the log fields. */
 export const logEntriesChangeSchema = z.object({
@@ -158,13 +159,16 @@ export const updateLogSchema = z.object({
     tags: tagsSchema,
     entries: logEntriesChangeSchema.optional(),
 })
+export type UpdateLogInput = z.infer<typeof updateLogSchema>
 
 // schema for deletion (optional confirm flag)
 export const deleteLogSchema = z.object({
     confirm: z.boolean()
 })
+export type DeleteLogInput = z.infer<typeof deleteLogSchema>
 
 /** Reassign a log to another catalogue item, described as a search result. */
 export const reassignLogMediaSchema = z.object({
     mediaData: searchMediaSchema,
 })
+export type ReassignLogMediaInput = z.infer<typeof reassignLogMediaSchema>

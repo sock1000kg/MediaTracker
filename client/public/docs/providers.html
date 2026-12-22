@@ -65,7 +65,7 @@ a { color: var(--accent); }
       <div class="gap ok"><b>No AI or machine learning on provider data.</b> Never train, fine-tune or embed provider text (descriptions, reviews, keywords) and never feed it to a chatbot. Recommendation features may use the user's own notes, tags and ratings, and open data (Wikidata, Wikipedia, Open Library, MusicBrainz).</div>
       <div class="gap ok"><b>No redistribution.</b> No exports of provider catalogues, no public API or feed that serves their data, no dataset downloads. A user's export of their own journal is fine.</div>
       <div class="gap ok"><b>On-demand only.</b> Search when a person searches; fetch details when they log. Background jobs only fill in data for items users have already logged, never background catalogue sync.</div>
-      <div class="gap ok"><b>Bring your own key for everything that needs one.</b> One key or token identifies the app, not the person searching. Each user provides their own key for keyed providers (TMDB, RAWG, BGG); there is no shared server key or fallback. Keys are stored encrypted and never shown again.</div>
+      <div class="gap ok"><b>Bring your own key for everything that needs one.</b> One key or token identifies the app, not the person searching. Each user provides their own key for keyed providers (TMDB, RAWG, Steam, BGG); there is no shared server key or fallback. Keys are stored encrypted and never shown again.</div>
     </div>
   </section>
 
@@ -161,6 +161,7 @@ a { color: var(--accent); }
         <tr data-provider="anilist"><td>AniList</td><td><code>providerFetch</code></td><td class="num">≈85/min</td><td><code>stored</code></td><td>Yes</td><td>Retry-After, pauses limiter, retries once</td></tr>
         <tr data-provider="tmdb"><td>TMDB</td><td><code>providerFetch</code></td><td class="num">4/s</td><td><code>refresh-after-days: 180</code></td><td>Yes</td><td>Retry-After, pauses limiter, retries once</td></tr>
         <tr data-provider="rawg"><td>RAWG</td><td><code>providerFetch</code></td><td class="num">2/s</td><td><code>stored</code></td><td>Yes</td><td>Retry-After, pauses limiter, retries once</td></tr>
+        <tr data-provider="steam"><td>Steam</td><td><code>providerFetch</code></td><td class="num">2/s</td><td><code>stored</code></td><td>Yes (BYO key)</td><td>Retry-After, pauses limiter, retries once</td></tr>
         <tr data-provider="bgg"><td>BoardGameGeek</td><td><code>providerFetch</code></td><td class="num">1/s</td><td><code>as-received</code></td><td>Yes</td><td>Retry-After, pauses limiter, retries once</td></tr>
       </tbody>
     </table></div>

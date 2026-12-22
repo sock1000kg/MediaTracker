@@ -217,6 +217,7 @@ export class MusicBrainzClient {
             return await res.json()
         } catch (err) {
             if (err instanceof MusicBrainzHttpError) throw err
+            console.warn(`MusicBrainz request failed for ${url}:`, err)
             throw new MusicBrainzHttpError(503)
         }
     }
@@ -227,8 +228,11 @@ export class MusicBrainzClient {
             const parsed = mbReleaseDetailSchema.parse(data)
             return parsed as MusicBrainzRelease
         } catch (error) {
+            if (error instanceof MusicBrainzHttpError && error.status === 404) {
+                return null
+            }
             console.warn(`MusicBrainz release lookup failed for mbid ${mbid}:`, error)
-            return null
+            throw error
         }
     }
 
@@ -245,8 +249,11 @@ export class MusicBrainzClient {
             }
             return null
         } catch (error) {
+            if (error instanceof MusicBrainzHttpError && error.status === 404) {
+                return null
+            }
             console.warn(`MusicBrainz search failed for ${artist} - ${album}:`, error)
-            return null
+            throw error
         }
     }
 
@@ -273,8 +280,11 @@ export class MusicBrainzClient {
             if (!chosen?.id) return null
             return this.getRelease(chosen.id)
         } catch (error) {
+            if (error instanceof MusicBrainzHttpError && error.status === 404) {
+                return null
+            }
             console.warn(`MusicBrainz release-group lookup failed for ${releaseGroupId}:`, error)
-            return null
+            throw error
         }
     }
 

@@ -18,6 +18,7 @@ const HOST_NAMES: Record<string, string> = {
   "letterboxd.com": "Letterboxd",
   "myanimelist.net": "MyAnimeList",
   "musicbrainz.org": "MusicBrainz",
+  "store.steampowered.com": "Steam",
 }
 
 function linkFor(href: unknown): ProviderLink | null {
@@ -69,6 +70,11 @@ export function providerLinks(media: LinkMedia): ProviderLink[] {
     if (href) links.push({ label: "View on RAWG", href })
   }
 
+  if (source === "steam") {
+    const href = CLIENT_PROVIDERS.steam.buildLink(media)
+    if (href) links.push({ label: "View on Steam", href })
+  }
+
   if (source === "bgg" || source === "boardgamegeek") {
     const href = CLIENT_PROVIDERS.bgg.buildLink(media)
     if (href) links.push({ label: "View on BoardGameGeek", href })
@@ -98,6 +104,7 @@ export function providerLinks(media: LinkMedia): ProviderLink[] {
     const builders = [
       CLIENT_PROVIDERS.tmdb,
       CLIENT_PROVIDERS.rawg,
+      CLIENT_PROVIDERS.steam,
       CLIENT_PROVIDERS.bgg,
       CLIENT_PROVIDERS.anilist,
       CLIENT_PROVIDERS.openlibrary,

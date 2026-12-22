@@ -16,7 +16,12 @@ type EntryRow = EntryLike & {
 
 /** What every log read includes. */
 export const LOG_INCLUDE = {
-    media: { include: MEDIA_INCLUDE },
+    media: {
+        include: {
+            ...MEDIA_INCLUDE,
+            parent: { select: { id: true, details: true } },
+        },
+    },
     tags: { include: { tag: true } },
     collectionItems: { select: { collectionId: true } },
     entries: true,

@@ -2,7 +2,7 @@ import { useState, useMemo, useCallback } from "react"
 import { useQuery } from "@tanstack/react-query"
 import type { Log } from "@/types/mainTypes"
 import type { MediaResult } from "@/types/search"
-import { LogJournalDialog, type JournalSave } from "@/components/logs/LogJournalDialog"
+import { LogJournalDialog, type JournalSave } from "@/features/logs"
 import { initialEntryOfResult, journalMediaOfResult } from "@/lib/journalDraft"
 import { useCreateMediaAndLogMutation } from "@/hooks/useLogMutations"
 import { fetchMediaChildrenQueryOptions } from "@/queryOptions/fetchMediaChildrenQueryOptions"
@@ -50,7 +50,12 @@ export function useExpandedChildren({ log, expanded, childrenLogs }: UseExpanded
   )
 
   // 1. Fetch logged children from DB (if not passed as childrenLogs prop)
-  const { data: fetchedChildren = [], isLoading: queryLoading } = useQuery({
+  const {
+    data: fetchedChildren = [],
+    isLoading: queryLoading,
+    isError: childrenError,
+    refetch: refetchChildren,
+  } = useQuery({
     ...fetchMediaChildrenQueryOptions(media.id),
     enabled: expanded && !childrenLogs,
   })
@@ -65,6 +70,7 @@ export function useExpandedChildren({ log, expanded, childrenLogs }: UseExpanded
     data: tracklistData,
     isLoading: tracklistLoading,
     isError: tracklistError,
+    refetch: refetchTracklist,
   } = useQuery({
     ...fetchAlbumTracksQueryOptions({
       releaseGroupId: mbIds.mbReleaseGroupId,
@@ -72,7 +78,7 @@ export function useExpandedChildren({ log, expanded, childrenLogs }: UseExpanded
       artist: media.creator ?? undefined,
       album: media.title,
     }),
-    staleTime: 1000 * 60 * 60 * 24, // long staleTime
+    staleTime: (query) => (query.state.data?.tracks?.length ? 1000 * 60 * 60 * 24 : 0),
     enabled: expanded && isMusicAlbum,
   })
 
@@ -81,15 +87,17 @@ export function useExpandedChildren({ log, expanded, childrenLogs }: UseExpanded
     data: tvSeasonsData,
     isLoading: tvSeasonsLoading,
     isError: tvSeasonsError,
+    refetch: refetchTvSeasons,
   } = useQuery({
     ...fetchTvSeasonsQueryOptions(tmdbId),
-    staleTime: 1000 * 60 * 60 * 24,
+    staleTime: (query) => (query.state.data?.seasons?.length ? 1000 * 60 * 60 * 24 : 0),
     enabled: expanded && isTvShow && tmdbId > 0,
   })
 
   // 3. Merging logic
   const { items, isLoading, errorNote, emptyMessage } = useMemo(() => {
     const childrenLoading = childrenLogs ? false : queryLoading
+    const dbChildrenFailed = !childrenLogs && childrenError
 
     if (isMusicAlbum) {
       if (tracklistLoading || childrenLoading) {
@@ -106,8 +114,8 @@ export function useExpandedChildren({ log, expanded, childrenLogs }: UseExpanded
             log: c.log,
           })),
           isLoading: false,
-          errorNote: "Couldn't load the full tracklist",
-          emptyMessage: loggedOnly.length === 0 ? "No tracks logged yet." : null,
+          errorNote: dbChildrenFailed ? "Couldn't load tracks" : "Couldn't load the full tracklist",
+          emptyMessage: null,
         }
       }
 
@@ -119,8 +127,8 @@ export function useExpandedChildren({ log, expanded, childrenLogs }: UseExpanded
       return {
         items: merged,
         isLoading: false,
-        errorNote: null,
-        emptyMessage: merged.length === 0 ? "No tracks logged yet." : null,
+        errorNote: dbChildrenFailed ? "Couldn't load logged tracks" : null,
+        emptyMessage: !dbChildrenFailed && merged.length === 0 ? "No tracks logged yet." : null,
       }
     }
 
@@ -131,11 +139,25 @@ export function useExpandedChildren({ log, expanded, childrenLogs }: UseExpanded
 
       const tmdbSeasons = !tvSeasonsError && tvSeasonsData?.seasons ? tvSeasonsData.seasons : null
       const merged = mergeTvSeasons({ media, parentDetails, tmdbId, dbChildren, tmdbSeasons, parentShowResult })
-      return { items: merged, isLoading: false, errorNote: null, emptyMessage: merged.length === 0 ? "No seasons" : null }
+      const note = tvSeasonsError
+        ? "Couldn't load seasons from TMDB"
+        : dbChildrenFailed
+          ? "Couldn't load logged seasons"
+          : null
+      return {
+        items: merged,
+        isLoading: false,
+        errorNote: note,
+        emptyMessage: !note && merged.length === 0 ? "No seasons" : null,
+      }
     }
 
     if (childrenLoading) {
       return { items: [], isLoading: true, errorNote: null, emptyMessage: null }
+    }
+
+    if (dbChildrenFailed) {
+      return { items: [], isLoading: false, errorNote: "Couldn't load items", emptyMessage: null }
     }
 
     const merged = dbChildren.map((c) => ({
@@ -159,6 +181,7 @@ export function useExpandedChildren({ log, expanded, childrenLogs }: UseExpanded
     dbChildren,
     childrenLogs,
     queryLoading,
+    childrenError,
     media,
     parentAlbumResult,
     parentShowResult,
@@ -167,6 +190,25 @@ export function useExpandedChildren({ log, expanded, childrenLogs }: UseExpanded
     tvSeasonsData,
     tvSeasonsLoading,
     tvSeasonsError,
+  ])
+
+  const retry = useCallback(() => {
+    if (!childrenLogs && childrenError) void refetchChildren()
+    if (isMusicAlbum && (tracklistError || !tracklistData?.tracks?.length)) void refetchTracklist()
+    if (isTvShow && tmdbId > 0 && (tvSeasonsError || !tvSeasonsData?.seasons?.length)) void refetchTvSeasons()
+  }, [
+    childrenLogs,
+    childrenError,
+    refetchChildren,
+    isMusicAlbum,
+    tracklistError,
+    tracklistData,
+    refetchTracklist,
+    isTvShow,
+    tmdbId,
+    tvSeasonsError,
+    tvSeasonsData,
+    refetchTvSeasons,
   ])
 
   // 4. Dialog state for unlogged tracks/seasons
@@ -206,6 +248,7 @@ export function useExpandedChildren({ log, expanded, childrenLogs }: UseExpanded
     isLoading,
     errorNote,
     emptyMessage,
+    retry,
     handleEditItem,
     dialog,
     isMusicAlbum,

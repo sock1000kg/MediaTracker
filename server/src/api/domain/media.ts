@@ -52,6 +52,7 @@ export type CreateImportedMediaInput = {
         syncedAt?: Date | string | null
         syncCheckedAt?: Date | string | null
         imageUrl?: string | null
+        externalIds?: Array<{ provider: string; id?: string; externalId?: string }>
     }
     logData: {
         status?: string | null

@@ -141,5 +141,6 @@ export const openLibraryLimiter = new RateLimiter(500)   // ~2 req/s (under iden
 export const tmdbLimiter = new RateLimiter(250)          // 4 req/s (under TMDB 40 req / 10s guidance)
 export const anilistLimiter = new RateLimiter(700)       // ~85 req/min (under AniList 90 req/min limit)
 export const rawgLimiter = new RateLimiter(500)          // 2 req/s (under RAWG 20k/month quota)
+export const steamLimiter = new RateLimiter(500)         // 2 req/s (Steam Web API library import)
 export const bggLimiter = new RateLimiter(1000)          // 1 req/s (respectful pacing per BGG terms)
 export const musicBrainzLimiter = new RateLimiter(1000)  // 1 req/s (MusicBrainz strict 1 req/s rule)

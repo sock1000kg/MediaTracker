@@ -92,6 +92,7 @@ export type EntryWithId = z.infer<typeof entryWithIdSchema>
 
 /** Fields of an existing entry to change; absent keys stay as they are. */
 export const updateEntrySchema = entryInputSchema
+export type UpdateEntryInput = z.infer<typeof updateEntrySchema>
 
 /** The date-or-progress keys that now belong to an entry, not to a log. */
 export const ENTRY_ONLY_KEYS = [

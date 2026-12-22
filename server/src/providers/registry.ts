@@ -7,6 +7,7 @@ import {
     anilistLimiter,
     tmdbLimiter,
     rawgLimiter,
+    steamLimiter,
     bggLimiter,
 } from "@/services/search/rateLimiter.js"
 
@@ -45,6 +46,7 @@ export type ProviderName =
     | "anilist"
     | "tmdb"
     | "rawg"
+    | "steam"
     | "bgg"
 
 export const PROVIDER_REGISTRY: Record<ProviderName, ProviderEntry> = {
@@ -129,6 +131,20 @@ export const PROVIDER_REGISTRY: Record<ProviderName, ProviderEntry> = {
         auth: { scheme: "query", param: "key" },
         keyService: "rawg",
         missingKeyMessage: "Missing Game API Key",
+        storageRule: "stored",
+        rateDisplay: "2/s",
+    },
+    steam: {
+        name: "steam",
+        displayName: "Steam",
+        host: "api.steampowered.com",
+        limiter: steamLimiter,
+        batchSize: null,
+        timeoutMs: 10000,
+        retryPolicy: { retries: 1, onStatus: [429, 503] },
+        auth: { scheme: "query", param: "key" },
+        keyService: "steam",
+        missingKeyMessage: "Add a Steam Web API key in Settings → API Keys to import your Steam library.",
         storageRule: "stored",
         rateDisplay: "2/s",
     },

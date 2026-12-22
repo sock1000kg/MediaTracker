@@ -1,7 +1,7 @@
 export type DialogName = "mediaForm" | "mediaTypeForm" | "logForm" | "deleteConfirm" | null //Dialogs in homepage tabs
 export type EditableEntity = Log | Media | MediaType
 
-export const allowedSources = ["tmdb", "rawg", "bgg"] as const
+export const allowedSources = ["tmdb", "rawg", "bgg", "steam"] as const
 export type AllowedSource = (typeof allowedSources)[number]
 
 
@@ -49,6 +49,7 @@ export interface Media {
     id: string
     title: string
     creator?: string | null
+    details?: MediaDetails | null
   } | null
   childSummary?: ChildSummary
 }

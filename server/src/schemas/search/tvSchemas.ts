@@ -6,6 +6,7 @@ const nl = <T extends z.ZodTypeAny>(s: T) => s.nullable().optional()
 export const tvShowDetailsSchema = z.object({
     seasonCount: z.number().nullable().optional(),
     episodeCount: z.number().nullable().optional(),
+    durationSec: z.number().nullable().optional(),
     networks: z.array(z.string()).nullable().optional(),
     country: z.union([z.string(), z.array(z.string())]).nullable().optional(),
     airingStatus: z.string().nullable().optional(),
@@ -18,6 +19,7 @@ export type TvShowDetails = z.infer<typeof tvShowDetailsSchema>
 
 export const tvSeasonDetailsSchema = z.object({
     episodeCount: z.number().nullable().optional(),
+    durationSec: z.number().nullable().optional(),
 }).strict()
 
 export type TvSeasonDetails = z.infer<typeof tvSeasonDetailsSchema>
@@ -50,6 +52,7 @@ export const tmdbTvSeasonItemSchema = z.object({
     air_date: nl(z.string()),
     overview: nl(z.string()),
     poster_path: nl(z.string()),
+    episodes: nl(z.array(z.object({ runtime: nl(z.number()) }))),
 })
 
 export const tmdbTvShowDetailsSchema = z.object({
@@ -63,6 +66,8 @@ export const tmdbTvShowDetailsSchema = z.object({
     poster_path: nl(z.string()),
     number_of_seasons: nl(z.number()),
     number_of_episodes: nl(z.number()),
+    episode_run_time: nl(z.array(z.number())),
+    last_episode_to_air: nl(z.object({ runtime: nl(z.number()) })),
     status: nl(z.string()),
     networks: nl(z.array(z.object({ name: nl(z.string()) }))),
     created_by: nl(z.array(z.object({ name: nl(z.string()) }))),

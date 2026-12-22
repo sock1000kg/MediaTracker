@@ -4,8 +4,11 @@ export interface JobPayloads {
     "demo.reset": Record<string, never>
     "tmdb.refresh": Record<string, never>
     "openlibrary.sync": Record<string, never>
+    "children.complete": { parentMediaId: string; startedAt?: string | null; finishedAt?: string | null }
     "import.goodreads": { csv: string }
     "import.mal": { xml: string }
+    "import.anilist": { username: string }
+    "import.steam": { steamId: string; includeUnplayed: boolean }
     "import.letterboxd": {
         files: {
             watched?: string
@@ -20,6 +23,15 @@ export interface JobPayloads {
 }
 
 export type JobName = keyof JobPayloads
+
+export const USER_IMPORT_JOB_NAMES = [
+    "import.goodreads",
+    "import.mal",
+    "import.letterboxd",
+    "import.anilist",
+    "import.steam",
+] as const
+export type UserImportJobName = (typeof USER_IMPORT_JOB_NAMES)[number]
 
 export type JobStatus = "queued" | "active" | "completed" | "failed"
 

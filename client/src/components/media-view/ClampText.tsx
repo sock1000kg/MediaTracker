@@ -32,7 +32,7 @@ export function ClampText({ text, lines = 3, italic = false }: ClampTextProps) {
     <div className="mt-2">
       <p
         ref={ref}
-        className={"max-w-prose whitespace-pre-line break-words text-foreground" + (italic ? " italic" : "") + (expanded ? "" : " " + (CLAMP[lines] ?? "line-clamp-3"))}
+        className={"whitespace-pre-line break-words text-foreground" + (italic ? " italic" : "") + (expanded ? "" : " " + (CLAMP[lines] ?? "line-clamp-3"))}
       >
         {text}
       </p>

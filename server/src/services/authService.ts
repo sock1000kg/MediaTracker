@@ -1,6 +1,6 @@
 import bcrypt from "bcryptjs"
 import jwt from "jsonwebtoken"
-import { randomUUID } from "node:crypto"
+import { randomUUID, timingSafeEqual } from "node:crypto"
 import { createUser, deleteRefreshToken, findRefreshToken, findUserByUsername, saveRefreshToken } from "@/repositories/authRepository.js"
 import { findFirstMediaByTitle } from "@/repositories/mediaRepository.js"
 import { createLog } from "@/repositories/logsRepository.js"
@@ -14,6 +14,13 @@ import { handlePrismaError } from "@/middleWare/errorHandlerMiddleware.js"
 /** The only user fields a response may carry. Never return the row itself: it holds the password hash. */
 function toPublicUser({ id, username, displayName }: User) {
     return { id, username, displayName }
+}
+
+function safeEqual(a: string, b: string): boolean {
+    const bufA = Buffer.from(a)
+    const bufB = Buffer.from(b)
+    if (bufA.length !== bufB.length) return false
+    return timingSafeEqual(bufA, bufB)
 }
 
 export class AuthService {
@@ -38,7 +45,7 @@ export class AuthService {
         if (!process.env.REGISTER_KEY) {
             throw new AppError("Registration key env is missing", 403)
         }
-        if (process.env.REGISTER_KEY !== registerKey) {
+        if (typeof registerKey !== "string" || !safeEqual(process.env.REGISTER_KEY, registerKey)) {
             throw new AppError("Invalid Registration Key", 403)
         }
 
@@ -50,7 +57,7 @@ export class AuthService {
                 throw new AppError("Username already taken", 400)
             }
             
-            const hashedPassword = bcrypt.hashSync(password, 12)
+            const hashedPassword = await bcrypt.hash(password, 12)
 
             try {
                 const user = await createUser(username, displayName, hashedPassword, tx)
@@ -93,7 +100,7 @@ export class AuthService {
             throw new AppError("Cannot find user", 404)
         }
 
-        const passwordIsValid = bcrypt.compareSync(password, user.password)
+        const passwordIsValid = await bcrypt.compare(password, user.password)
         if (!passwordIsValid) {
             throw new AppError("Invalid password", 401)
         }

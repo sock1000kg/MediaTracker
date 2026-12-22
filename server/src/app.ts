@@ -1,6 +1,7 @@
 import '@/env.js'
 import express, { Application } from 'express'
 import cors from 'cors'
+import compression from 'compression'
 import helmet from "helmet"
 
 // Middleware
@@ -31,6 +32,7 @@ const app: Application = express()
 app.set('trust proxy', true)
 
 app.use(helmet())
+app.use(compression())
 app.use(cookieParser())
 
 const allowedOrigins = process.env.ALLOWED_CORS ? process.env.ALLOWED_CORS.split(',') : []

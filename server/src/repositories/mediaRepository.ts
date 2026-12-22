@@ -88,8 +88,8 @@ export async function findMediaForUserById(
     return formatMedia(m)
 }
 
-export async function findMediaById(id: string) {
-    const m = await prisma.media.findUnique({
+export async function findMediaById(id: string, client: DbClient = prisma) {
+    const m = await client.media.findUnique({
         where: { id },
         include: { 
             ...MEDIA_INCLUDE, 
@@ -609,7 +609,8 @@ export async function updateMediaForUser(
     mediaId: string,
     subtype?: MediaSubtype | string | null,
     releaseDate?: Date | null,
-    originalTitle?: string | null
+    originalTitle?: string | null,
+    client: DbClient = prisma
 ) {
     const normalized = normalizeMediaDetailsInput({
         details,
@@ -634,7 +635,7 @@ export async function updateMediaForUser(
         detailsUpdate = (normalized.validatedDetails ?? {}) as Prisma.InputJsonValue
     }
 
-    const existing = await prisma.media.findUnique({
+    const existing = await client.media.findUnique({
         where: { id: mediaId },
         select: { creator: true },
     })
@@ -642,7 +643,7 @@ export async function updateMediaForUser(
     const prov = provider !== null && provider !== undefined ? toIdSource(provider) : undefined
     const provId = providerId !== null && providerId !== undefined ? providerId : undefined
 
-    await prisma.media.update({
+    await client.media.update({
         where: { id: mediaId },
         data: {
             title,
@@ -662,15 +663,15 @@ export async function updateMediaForUser(
     })
 
     if (genresToSet !== undefined) {
-        await setMediaGenres(mediaId, genresToSet, type.name, prisma)
+        await setMediaGenres(mediaId, genresToSet, type.name, client)
     }
 
     // Only rebuild creator links when the display string actually changed
     if (creator !== undefined && creator !== (existing?.creator ?? null)) {
-        await setMediaCreators(mediaId, null, type.name, creator, prisma)
+        await setMediaCreators(mediaId, null, type.name, creator, client)
     }
 
-    const updated = await prisma.media.findUnique({
+    const updated = await client.media.findUnique({
         where: { id: mediaId },
         include: { ...MEDIA_INCLUDE, logs: true },
     })
@@ -678,8 +679,8 @@ export async function updateMediaForUser(
     return formatMedia(updated)!
 }
 
-export async function deleteMedia(id: string): Promise<void> {
-    await prisma.media.delete({ where: { id } })
+export async function deleteMedia(id: string, client: DbClient = prisma): Promise<void> {
+    await client.media.delete({ where: { id } })
 }
 
 export async function deleteAllMediasForUser(userId: string, client: DbClient): Promise<void> {

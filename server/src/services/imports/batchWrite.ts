@@ -38,7 +38,11 @@ export function makeProgressReporter(total: number, report: ImportProgressCallba
     }
 }
 
-export function defaultFindExistingMediaMatch(item: BatchRowItem, bySourceKey: Map<string, Media>): Media | null {
+export function defaultFindExistingMediaMatch(
+    item: BatchRowItem,
+    bySourceKey: Map<string, Media>,
+    byIdMal?: Map<number, Media>
+): Media | null {
     if (item.externalIds) {
         for (const ext of item.externalIds) {
             const m = bySourceKey.get(`${ext.provider.toLowerCase()}:${ext.id}`)
@@ -55,6 +59,14 @@ export function defaultFindExistingMediaMatch(item: BatchRowItem, bySourceKey: M
         const key = `null-source:${prov.toLowerCase()}:${item.mediaData.title.toLowerCase()}:${item.mediaData.year ?? ""}`
         const m = bySourceKey.get(key)
         if (m) return m
+    }
+    if (typeof item.idMal === "number") {
+        return (
+            (item.kind ? bySourceKey.get(`mal:${item.kind}-${item.idMal}`) : undefined) ??
+            bySourceKey.get(`mal:${item.idMal}`) ??
+            byIdMal?.get(item.idMal) ??
+            null
+        )
     }
     return null
 }

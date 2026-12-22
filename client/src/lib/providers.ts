@@ -245,4 +245,23 @@ export const CLIENT_PROVIDERS = {
     },
     buildLink: (): string | null => null,
   },
+
+  steam: {
+    id: "steam",
+    displayName: "Steam",
+    attribution: {
+      href: "https://store.steampowered.com",
+      text: "Data from Steam",
+    },
+    buildLink: (media: LinkMedia): string | null => {
+      const appId =
+        (media.provider === "steam" ? media.providerId : null) ??
+        media.externalIds?.find((e) => e.provider === "steam")?.externalId ??
+        null
+      if (appId && /^\d+$/.test(appId)) {
+        return `https://store.steampowered.com/app/${appId}`
+      }
+      return null
+    },
+  },
 } as const

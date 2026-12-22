@@ -29,6 +29,7 @@ enum IdSource {
   rawg
   bgg
   google_books
+  steam
 }
 
 enum MediaSubtype {
@@ -49,6 +50,7 @@ enum ApiKeyService {
   tmdb
   rawg
   bgg
+  steam
 }
 
 model User {
