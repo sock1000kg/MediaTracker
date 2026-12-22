@@ -1,6 +1,6 @@
 import { useState } from "react"
 import type { QueryKey } from "@tanstack/react-query"
-import { LogJournalDialog, type JournalSave } from "@/features/logs/LogJournalDialog"
+import { LogJournalDialog, type JournalSave } from "@/features/logs"
 import { initialEntryOfResult, journalMediaOfResult } from "@/lib/journalDraft"
 import { useCreateMediaAndLogMutation, useEditLogMutation, useLiveLog } from "@/hooks/useLogMutations"
 import { findLogForResult } from "@/lib/utils"

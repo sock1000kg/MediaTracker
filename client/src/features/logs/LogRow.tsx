@@ -8,7 +8,7 @@ import { ClampText } from "@/components/media-view/ClampText"
 import { ExpandableChildren } from "@/components/media-view/ExpandableChildren"
 import { useExpandedChildren } from "@/hooks/useExpandedChildren"
 import { LogActions } from "./LogActions"
-import { LetterChip } from "@/features/letters/LetterChip"
+import { LetterChip } from "@/features/letters"
 
 interface LogRowProps {
   log: Log

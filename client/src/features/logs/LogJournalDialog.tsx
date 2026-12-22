@@ -1,5 +1,4 @@
-import { useCallback, useState, useSyncExternalStore } from "react"
-import { useQueryClient } from "@tanstack/react-query"
+import { useState, useSyncExternalStore } from "react"
 import { X } from "lucide-react"
 import type { EntriesChange, EntryInput, Log, LogStatus } from "@/types/mainTypes"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
@@ -12,23 +11,15 @@ import { Button } from "@/components/ui/button"
 import { SegmentedControl } from "@/components/ui/segmented-control"
 import { TagInput } from "@/components/tags/TagInput"
 import { Cover } from "@/components/media-view/Cover"
-import { AddToCollectionDialog } from "@/features/collections/AddToCollectionDialog"
+import { AddToCollectionDialog } from "@/features/collections"
 import { ReassignMediaDialog } from "./ReassignMediaDialog"
 import { useLiveLog } from "@/hooks/useLogMutations"
 import { EntryCard, type EntryMediaInfo } from "./EntryCard"
-import { WriteLetterDialog } from "@/features/letters/WriteLetterDialog"
-import { RelogPrompt } from "@/features/letters/RelogPrompt"
-import { lettersBaseKey, lettersQueryOptions } from "@/queryOptions/letterQueryOptions"
-import type { Letter } from "@/types/letters"
+import { RelogPrompt, WriteLetterDialog } from "@/features/letters"
 import { aspectForMedia } from "@/lib/mediaView"
-import { cleanEntry, hasEntryContent } from "@/lib/logStatus"
 import { formatLogDate } from "@/lib/logView"
-import { getTodayString } from "@/lib/logEntries"
-import {
-  applyStatusToCards, cardsFromEntries, entriesChange, firstEntryError, isLongNote, liveCards, newCard, type EntryCard as Card,
-} from "@/lib/journalDraft"
-import { useLimits } from "@/hooks/useLimits"
 import { cn } from "@/lib/utils"
+import { useJournalDialogState } from "./useJournalDialogState"
 
 export interface JournalMedia extends EntryMediaInfo {
   id: string
@@ -57,14 +48,6 @@ interface LogJournalDialogProps {
   /** Create mode: what the first entry starts with (e.g. the edition a book search matched). */
   initialEntry?: EntryInput
   onSave: (save: JournalSave) => Promise<unknown>
-}
-
-const tagNames = (log?: Log | null) => (log?.tags ?? []).map((t) => t.name)
-const sameTags = (a: string[], b: string[]) => {
-  if (a.length !== b.length) return false
-  const x = a.map((s) => s.toLowerCase()).sort()
-  const y = b.map((s) => s.toLowerCase()).sort()
-  return x.every((v, i) => v === y[i])
 }
 
 function useIsPhone(): boolean {
@@ -98,120 +81,61 @@ export function LogJournalDialog(props: LogJournalDialogProps) {
 }
 
 function JournalBook({ open, onOpenChange, media, log, initialEntry, onSave }: LogJournalDialogProps) {
-  const limits = useLimits()
-  const queryClient = useQueryClient()
   const isPhone = useIsPhone()
-  const isEdit = Boolean(log)
   const isMovie = log?.media?.mediaType?.name?.toLowerCase() === "movie"
   const liveCollectionIds = useLiveLog(log)?.collectionIds ?? []
-  const today = getTodayString()
 
-  const [status, setStatus] = useState<LogStatus | "">(() => log?.status ?? "")
-  const [rating, setRating] = useState(() => (log?.rating != null ? String(log.rating) : ""))
-  const [notes, setNotes] = useState(() => log?.notes ?? "")
-  const [tags, setTags] = useState<string[]>(() => tagNames(log))
-  const [cards, setCards] = useState<Card[]>(() => (log ? cardsFromEntries(log.entries) : [newCard({ ...initialEntry })]))
+  // Pure presentation and sub-dialog UI state
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
   const [tab, setTab] = useState<"log" | "entries">("log")
-  const [saving, setSaving] = useState(false)
-  const [saveError, setSaveError] = useState<string | null>(null)
-  const [confirmDiscard, setConfirmDiscard] = useState(false)
   const [collectionsOpen, setCollectionsOpen] = useState(false)
   const [reassignOpen, setReassignOpen] = useState(false)
   const [writingLetter, setWritingLetter] = useState(false)
-  const [relogLetter, setRelogLetter] = useState<Letter | null>(null)
 
-  const snapshot = useCallback(
-    () => JSON.stringify({
-      status, rating, notes, tags: [...tags].map((t) => t.toLowerCase()).sort(),
-      cards: cards.map((c) => ({ k: c.key, d: cleanEntry(c.draft), x: c.deleted })),
-    }),
-    [status, rating, notes, tags, cards]
-  )
-  const [initialSnapshot] = useState(snapshot)
-  const dirty = snapshot() !== initialSnapshot
+  const {
+    limits,
+    isEdit,
+    status,
+    rating,
+    setRating,
+    notes,
+    setNotes,
+    tags,
+    setTags,
+    cards,
+    saving,
+    saveError,
+    validationError,
+    ratingError,
+    blocker,
+    live,
+    atCap,
+    createAddBlocked,
+    longCards,
+    confirmDiscard,
+    setConfirmDiscard,
+    relogLetter,
+    setRelogLetter,
+    requestClose,
+    updateCardDraft,
+    editCard,
+    doneCard,
+    discardCard,
+    deleteCard,
+    undoCard,
+    changeStatus,
+    addEntry,
+    save,
+  } = useJournalDialogState({ log, initialEntry, onSave, onOpenChange })
 
-  const live = liveCards(cards)
-  const atCap = live.length >= limits.logs.maxEntriesPerLog
-  const createAddBlocked = !isEdit && cards.length >= 1
-  const validationError = firstEntryError(cards)
-  const ratingError = rating !== "" && (Number(rating) < 0 || Number(rating) > 100 || Number.isNaN(Number(rating)))
-    ? "Rating must be between 0 and 100" : null
-  const blocker = validationError ?? ratingError
-  const longCards = live.filter((c) => isLongNote(c.draft.note))
   const allExpanded = longCards.length > 0 && longCards.every((c) => expanded[c.key])
-
-  const requestClose = () => {
-    if (saving) return
-    if (dirty) setConfirmDiscard(true)
-    else onOpenChange(false)
-  }
-
-  const patchCard = (key: string, patch: (c: Card) => Card) =>
-    setCards((prev) => prev.map((c) => (c.key === key ? patch(c) : c)))
-
-  const changeStatus = (next: LogStatus) => {
-    setStatus(next)
-    setCards((prev) => applyStatusToCards(prev, next, today, { cap: limits.logs.maxEntriesPerLog, single: !isEdit }))
-  }
-
-  const addEntry = () => {
-    setCards((prev) => [newCard({ startedAt: today }), ...prev])
-    setStatus("in progress")
+  const toggleCardExpanded = (key: string) =>
+    setExpanded((prev) => ({ ...prev, [key]: !prev[key] }))
+  const toggleAllExpanded = () =>
+    setExpanded(allExpanded ? {} : Object.fromEntries(longCards.map((c) => [c.key, true])))
+  const handleAddEntry = () => {
+    addEntry()
     setTab("entries")
-  }
-
-  /** After a save that added an entry: was a letter waiting for exactly that? */
-  const lookForRelogLetter = async (logId: string) => {
-    try {
-      await queryClient.invalidateQueries({ queryKey: lettersBaseKey })
-      const letters = await queryClient.fetchQuery({ ...lettersQueryOptions(), staleTime: 0 })
-      const waiting = Array.isArray(letters)
-        ? letters.find((l) => l.logId === logId && l.opensOnRelog && l.state === "ready")
-        : undefined
-      if (waiting) setRelogLetter(waiting)
-    } catch {
-      // The save went through; the letter stays ready and the chip will say so
-    }
-  }
-
-  const save = async () => {
-    if (blocker || saving) return
-    setSaving(true)
-    setSaveError(null)
-    try {
-      if (log) {
-        const changed: Partial<Log> = {}
-        if (status && status !== log.status) changed.status = status
-        if (rating !== (log.rating != null ? String(log.rating) : "")) {
-          changed.rating = rating === "" ? null : Number(rating)
-        }
-        if (notes !== (log.notes ?? "")) changed.notes = notes
-        if (!sameTags(tags, tagNames(log))) changed.tags = tags.map((name, i) => ({ id: `new-${i}`, name }))
-        const entries = entriesChange(cards)
-        if (Object.keys(changed).length > 0 || entries) {
-          await onSave({ log: changed, ...(entries ? { entries } : {}) })
-          // The page that saved refetches the logs; the letters are refreshed here
-          if (entries?.create?.length) void lookForRelogLetter(log.id)
-        }
-      } else {
-        const first = cards[0]?.draft
-        await onSave({
-          log: {
-            ...(status ? { status } : {}),
-            ...(rating !== "" ? { rating: Number(rating) } : {}),
-            ...(notes !== "" ? { notes } : {}),
-            ...(tags.length > 0 ? { tags: tags.map((name, i) => ({ id: `new-${i}`, name })) } : {}),
-          },
-          entry: hasEntryContent(first) ? cleanEntry(first) : null,
-        })
-      }
-      onOpenChange(false)
-    } catch (e: unknown) {
-      setSaveError(e instanceof Error ? e.message : "Failed to save")
-    } finally {
-      setSaving(false)
-    }
   }
 
   const aspect = aspectForMedia({
@@ -370,7 +294,7 @@ function JournalBook({ open, onOpenChange, media, log, initialEntry, onSave }: L
               type="button"
               size="sm"
               variant="ghost"
-              onClick={() => setExpanded(allExpanded ? {} : Object.fromEntries(longCards.map((c) => [c.key, true])))}
+              onClick={toggleAllExpanded}
             >
               {allExpanded ? "Collapse all" : "Expand all"}
             </Button>
@@ -381,7 +305,7 @@ function JournalBook({ open, onOpenChange, media, log, initialEntry, onSave }: L
             variant="outline"
             className="rounded-full border-primary text-primary hover:bg-primary/10"
             disabled={atCap || createAddBlocked}
-            onClick={addEntry}
+            onClick={handleAddEntry}
             aria-label="Add entry"
           >
             <span aria-hidden="true">+ </span>Add entry
@@ -414,7 +338,7 @@ function JournalBook({ open, onOpenChange, media, log, initialEntry, onSave }: L
               variant="outline"
               className="mt-4 rounded-full border-primary text-primary hover:bg-primary/10"
               disabled={atCap}
-              onClick={addEntry}
+              onClick={handleAddEntry}
               aria-label="Add entry"
             >
               <span aria-hidden="true">+ </span>Add entry
@@ -428,17 +352,13 @@ function JournalBook({ open, onOpenChange, media, log, initialEntry, onSave }: L
                 card={c}
                 media={media}
                 expanded={Boolean(expanded[c.key])}
-                onToggleExpanded={() => setExpanded((prev) => ({ ...prev, [c.key]: !prev[c.key] }))}
-                onChange={(draft) => patchCard(c.key, (x) => ({ ...x, draft }))}
-                onEdit={() => patchCard(c.key, (x) => ({ ...x, editing: true }))}
-                onDone={() => patchCard(c.key, (x) => ({ ...x, editing: false }))}
-                onDiscard={() => patchCard(c.key, (x) => ({ ...x, editing: false, draft: cardsFromEntries([x.saved!])[0].draft }))}
-                onDelete={() =>
-                  c.isNew
-                    ? setCards((prev) => prev.filter((x) => x.key !== c.key))
-                    : patchCard(c.key, (x) => ({ ...x, deleted: true, editing: false }))
-                }
-                onUndo={() => patchCard(c.key, (x) => ({ ...x, deleted: false }))}
+                onToggleExpanded={() => toggleCardExpanded(c.key)}
+                onChange={(draft) => updateCardDraft(c.key, draft)}
+                onEdit={() => editCard(c.key)}
+                onDone={() => doneCard(c.key)}
+                onDiscard={() => discardCard(c.key)}
+                onDelete={() => deleteCard(c.key)}
+                onUndo={() => undoCard(c.key)}
                 canDelete={isEdit}
               />
             ))}
