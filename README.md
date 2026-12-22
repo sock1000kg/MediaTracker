@@ -9,27 +9,30 @@ A self-hostable media journal: books, music, anime, manga, movies, TV, video gam
 
 ## Features
 
-- **One log for everything:** status, a 0–100 rating and notes for any media type, including your own custom types.
+- **One log for everything:** status, a 0–100 rating, notes, and dated journal entries (for re-reads, re-watches, editions, and progress) for any media type, including your own custom types. Completing a TV show or music album can automatically log its seasons or tracks.
 - **Search built in:**
   - Books ([Open Library](https://openlibrary.org)), with author, subject, language, year and sort filters
   - Music ([MusicBrainz](https://musicbrainz.org/doc/MusicBrainz_API)): albums and tracks, with MusicBrainz genres saved as categories and covers from the Cover Art Archive
   - Anime and manga ([AniList](https://anilist.co))
-  - Movies ([TMDB](https://www.themoviedb.org/documentation/api))
+  - Movies and TV ([TMDB](https://www.themoviedb.org/documentation/api)), with expandable seasons
   - Games ([RAWG](https://rawg.io/apidocs)): video games and board games ([BoardGameGeek](https://boardgamegeek.com))
-- **Stats:** activity over time, ratings, top categories, top tags and creators, and type-specific stats.
+- **Stats:** activity over time, ratings, top categories, top tags and creators, interactive cover pile, and type-specific stats (including movie & TV hours watched).
 - **Personal tags:** private tags per user with autocomplete, set semantics on logs, and management in Settings.
 - **Collections:** private collections (ordered lists) with optional ranking.
+- **Sealed letters:** time-locked or re-log-triggered notes attached to any log, kept sealed until their unlock condition is met.
 - **Imports**:
-  - **Goodreads import:** upload your Goodreads CSV export
-  - **MyAnimeList import:** upload your MAL anime or manga export (`.xml` or `.xml.gz`)
-  - **Letterboxd import:** upload your Letterboxd ZIP export (ratings, diary, watchlist, likes, and lists as collections)
+  - **Goodreads:** upload your Goodreads CSV export
+  - **MyAnimeList:** upload your MAL anime or manga export (`.xml` or `.xml.gz`)
+  - **AniList:** import public anime and manga lists by username (deduplicates against MAL)
+  - **Steam:** import your Steam library and playtime by SteamID64, profile URL, or vanity name (with optional RAWG metadata enrichment)
+  - **Letterboxd:** upload your Letterboxd ZIP export (ratings, diary, watchlist, likes, and lists as collections)
 - **Browsing:**
-  - list or cover-grid views
+  - list or cover-grid views with cover-overlay quick actions
   - grouping by month or type, with Load more / Load all per group
-  - filters by type, status, category, tag, source and rating
+  - URL-synced tabs, filters (type, status, category, tag, source, rating), search queries, and collections
   - multi-key sorting
 - **Settings:** profile and password, preferences synced across devices, JSON/CSV export, account deletion.
-- **Security:** short-lived JWT access tokens plus rotating HttpOnly refresh cookies, Zod validation, Helmet, rate limiting, and encrypted per-user API keys.
+- **Security:** short-lived JWT access tokens plus rotating HttpOnly refresh cookies, Zod validation, Helmet, rate limiting, gzip compression, and encrypted per-user API keys.
 
 ## Tech stack
 
@@ -60,7 +63,7 @@ docker compose --env-file server/.env -f docker-compose.yml -f docker-compose.de
 
 On start, the backend runs the database migrations and seeds the system and demo users. Registering a new account needs the `REGISTER_KEY` from your `.env`.
 
-Searching movies, video games, and board games needs your own free API keys or tokens: TMDB, RAWG, and BoardGameGeek (application token from [boardgamegeek.com/applications](https://boardgamegeek.com/applications)). These are per-user keys configured in the app under **Settings → API Keys**. Books and anime/manga need no key. Music search needs no key.
+Searching movies/TV, video games, and board games — and importing from Steam — needs your own free API keys or tokens: TMDB, RAWG, BoardGameGeek (application token from [boardgamegeek.com/applications](https://boardgamegeek.com/applications)), and Steam. These are per-user keys configured in the app under **Settings → API Keys**. Books, music, and anime/manga need no key.
 
 See **[docs/setup.md](docs/setup.md)** for running tests, production builds and running without Docker.
 
@@ -84,8 +87,9 @@ See **[docs/setup.md](docs/setup.md)** for running tests, production builds and 
 .
 ├── client/               React app (Vite)
 │   ├── src/api/          API client (auth refresh, typed endpoints)
-│   ├── src/components/   UI components (media-view, logs, media, search, ui)
-│   ├── src/pages/        Pages and sections
+│   ├── src/features/     Feature modules (logs, media, collections, stats, search, settings, letters)
+│   ├── src/components/   Shared UI primitives (ui, layout, media-view, dialogs, tags)
+│   ├── src/pages/        Route shells (Homepage, Landing, auth)
 │   └── DESIGN.md         Design system
 ├── server/               Express API
 │   ├── src/api/          Routes and controllers
@@ -100,13 +104,13 @@ See **[docs/setup.md](docs/setup.md)** for running tests, production builds and 
 
 ## Roadmap
 
-- Cross-media recommendations (somehow)
-- More importers (e.g. MyAnimeList lists)
-- Recommendations across media types
+- Pagination and server-side caching for large libraries and external providers
+- Optional sync with external scrobble/tracking databases (e.g. ListenBrainz)
+- Cross-media recommendations
 
 ## Acknowledgements
 
-Search data comes from Open Library, AniList, RAWG, TMDB, BoardGameGeek, and MusicBrainz / Cover Art Archive. This product uses the TMDB API but is not endorsed or certified by TMDB.
+Search and import data comes from Open Library, AniList, RAWG, Steam, TMDB, BoardGameGeek, and MusicBrainz / Cover Art Archive. This product uses the TMDB API but is not endorsed or certified by TMDB.
 
 ## License
 
