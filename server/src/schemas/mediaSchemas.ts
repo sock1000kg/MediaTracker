@@ -137,6 +137,7 @@ export const createMediaSchema = z.object({
         sourceId: null,
     }
 })
+export type CreateMediaDto = z.infer<typeof createMediaSchema>
 
 export const updateMediaSchema = z.object({
     title: titleSchema,
@@ -170,11 +171,13 @@ export const updateMediaSchema = z.object({
         sourceId: null,
     }
 })
+export type UpdateMediaDto = z.infer<typeof updateMediaSchema>
 
 // Delete schema with optional confirm flag
 export const deleteMediaSchema = z.object({
     confirm: z.boolean()
 })
+export type DeleteMediaDto = z.infer<typeof deleteMediaSchema>
 
 // Create schema specifically for searched up medias (due to missing info)
 export const searchMediaSchema = z.object({ 

@@ -1,9 +1,9 @@
-import { usePreferences } from "@/hooks/usePreferences"
-import { sortPrefsToCriteria } from "@/lib/preferences"
+import { useSyncedDefaultSort } from "@/hooks/useSyncedDefaultSort"
 import EmptyState from "@/components/EmptyState"
 import { QueryErrorNotice } from "@/components/QueryErrorNotice"
+import { PageShell } from "@/components/layout/PageShell"
 import { EMPTY_LINES, pickLoadingLine } from "@/lib/whimsy"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useMemo, useState } from "react"
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import type { DialogName, Log } from "@/types/mainTypes"
@@ -30,7 +30,7 @@ import { unionCI } from "@/lib/filterValues"
 import { MediaForm } from "./MediaForm"
 import { ConfirmDeleteDialog } from "@/components/dialogs/ConfirmDeleteDialog"
 import EntityDialog from "@/components/dialogs/EntityDialog"
-import { LogJournalDialog } from "@/features/logs/LogJournalDialog"
+import { LogJournalDialog } from "@/features/logs"
 import { AVAILABLE_SORT_FIELDS_MEDIAS, type SortCriterion, type SortField } from "@/types/sort"
 import { useDataFilter } from "@/hooks/useDataFilter"
 import { DataControls } from "@/components/ui/DataControls"
@@ -125,24 +125,12 @@ export default function MediasSection() {
       initialSorts: INITIAL_SORTS,
       searchFields: SEARCH_FIELDS,
       filterableFields: filterConfig,
-      getSortValue: getMediaSortValue
+      getSortValue: getMediaSortValue,
+      syncUrl: true,
     })
 
     // Saved default sort: applied once when prefs load, unless the user already changed sorts
-    const { prefs, isLoaded: prefsLoaded } = usePreferences()
-    const sortsTouched = useRef(false)
-    const defaultSortApplied = useRef(false)
-    const markSorted = <A extends unknown[]>(fn: (...a: A) => void) => (...a: A) => {
-      sortsTouched.current = true
-      fn(...a)
-    }
-    useEffect(() => {
-      if (!prefsLoaded || defaultSortApplied.current) return
-      defaultSortApplied.current = true
-      const criteria = sortPrefsToCriteria(prefs.defaultSort?.medias)
-      if (criteria && !sortsTouched.current) replaceSorts(criteria)
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [prefsLoaded, prefs.defaultSort?.medias])
+    const { markSorted } = useSyncedDefaultSort((p) => p.defaultSort?.medias, replaceSorts)
   
     // Calculate options for the dropdowns (Type, Status)
     // Every available type (system + user), not only the ones that appear in the loaded media
@@ -250,15 +238,11 @@ export default function MediasSection() {
   )
 
   return (
-    <div className="flex flex-col h-full">
-      {/* Header */}
-      <div className="flex flex-col gap-4 px-4 sm:px-6 pt-4 sm:pt-6 pb-4">
-        <div>
-          <h1 className="font-display text-3xl sm:text-4xl font-semibold">Your media</h1>
-        </div>
-
+    <PageShell
+      title="Your media"
+      controls={
         <div className="flex flex-col items-start gap-3 w-full">
-        <DataControls
+          <DataControls
             leadingControls={
               <Button size="default" variant="amber" className="h-10 rounded-full" onClick={() => handleCreateClick()}>
                 + Add Media
@@ -275,9 +259,9 @@ export default function MediasSection() {
             toggleFilter={toggleFilter}
             clearAll={clearAll}
             filterOptions={[
-                { id: "type", label: "Type", values: uniqueMediaTypes, badgeColor: "stone" },
-                { id: "logged", label: "Logged", values: loggedValues, badgeColor: "blue" },
-                { id: "status", label: "Status", values: statusValues, badgeColor: "amber" },
+              { id: "type", label: "Type", values: uniqueMediaTypes, badgeColor: "stone" },
+              { id: "logged", label: "Logged", values: loggedValues, badgeColor: "blue" },
+              { id: "status", label: "Status", values: statusValues, badgeColor: "amber" },
             ]}
             extraControls={
               <ViewControls
@@ -289,16 +273,17 @@ export default function MediasSection() {
                 groupOptions={[{ value: "type", label: "Type" }, { value: "none", label: "None" }]}
               />
             }
-        />
+          />
         </div>
-      </div>
-
-      {pending && <p className="font-hand text-lg text-muted-foreground m-4 animate-pulse">{loadingLine}</p>}
+      }
+      contentClassName="scrollbar-hide"
+    >
+      {pending && <p className="font-hand text-lg text-muted-foreground my-4 animate-pulse">{loadingLine}</p>}
 
       {/* Error message */}
       {errorMessage && (
         <QueryErrorNotice
-          className="mx-4 sm:mx-6 mb-3"
+          className="mb-3"
           message={errorMessage}
           stale={medias.length > 0}
           isRetrying={isRetrying}
@@ -306,54 +291,50 @@ export default function MediasSection() {
         />
       )}
 
-      {/* Media list */}
-      <div className="flex-1 overflow-y-auto min-h-0 scrollbar-hide">
-        {!(medias.length > 0) && !pending && !errorMessage &&
-          <EmptyState line={EMPTY_LINES.noMedias}>
-            <p>Create one!</p>
-          </EmptyState>
-        }
+      {!(medias.length > 0) && !pending && !errorMessage &&
+        <EmptyState line={EMPTY_LINES.noMedias}>
+          <p>Create one!</p>
+        </EmptyState>
+      }
 
-        {!pending && medias.length > 0 && !(processedMedias.length > 0) && (
-             <EmptyState line={EMPTY_LINES.noMatch}>
-                 <p>No medias match your filters.</p>
-             </EmptyState>
-        )}
+      {!pending && medias.length > 0 && !(processedMedias.length > 0) && (
+        <EmptyState line={EMPTY_LINES.noMatch}>
+          <p>No medias match your filters.</p>
+        </EmptyState>
+      )}
 
-
-        {!pending && (processedMedias.length > 0) && (
-          <div className="px-4 sm:px-6 pb-10 pt-2">
-            {sections.map((section) => {
-              const { visible, remaining } = reveal.slice(section.key, section.items)
-              return (
-                <section key={section.key} className="mb-6">
-                  <GroupHeading label={section.label} expanded={reveal.isExpanded(section.key)} onCollapse={() => reveal.collapse(section.key)} headingRef={reveal.headingRef(section.key)} />
-                  {view === "list" ? (
-                    <ul ref={reveal.listRef(section.key)} className="flex flex-col gap-3">
-                      {visible.map((media) => (
-                        <MediaRow key={media.id} media={media} log={logByMediaId.get(media.id)} onEdit={handleEditClick} onDelete={handleDeleteClick} onLog={handleLogClick} />
-                      ))}
-                    </ul>
-                  ) : (
-                    <ul ref={reveal.listRef(section.key)} className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] sm:grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-x-5 gap-y-7">
-                      {visible.map((media) => (
-                        <MediaTile key={media.id} media={media} log={logByMediaId.get(media.id)} onEdit={handleEditClick} onDelete={handleDeleteClick} onLog={handleLogClick} />
-                      ))}
-                    </ul>
-                  )}
-                  <GroupFooter
-                    total={section.items.length} remaining={remaining} step={step(view, groupBy)}
-                    expanded={reveal.isExpanded(section.key)} groupLabel={section.label}
-                    onLoadMore={() => reveal.loadMore(section.key)}
-                    onLoadAll={() => reveal.loadAll(section.key, section.items.length)}
-                    onCollapse={() => reveal.collapse(section.key)}
-                  />
-                </section>
-              )
-            })}
-          </div>
-        )}
-      </div>
+      {!pending && (processedMedias.length > 0) && (
+        <div className="pt-2">
+          {sections.map((section) => {
+            const { visible, remaining } = reveal.slice(section.key, section.items)
+            return (
+              <section key={section.key} className="mb-6">
+                <GroupHeading label={section.label} expanded={reveal.isExpanded(section.key)} onCollapse={() => reveal.collapse(section.key)} headingRef={reveal.headingRef(section.key)} />
+                {view === "list" ? (
+                  <ul ref={reveal.listRef(section.key)} className="flex flex-col gap-3">
+                    {visible.map((media) => (
+                      <MediaRow key={media.id} media={media} log={logByMediaId.get(media.id)} onEdit={handleEditClick} onDelete={handleDeleteClick} onLog={handleLogClick} />
+                    ))}
+                  </ul>
+                ) : (
+                  <ul ref={reveal.listRef(section.key)} className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] sm:grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-x-5 gap-y-7">
+                    {visible.map((media) => (
+                      <MediaTile key={media.id} media={media} log={logByMediaId.get(media.id)} onEdit={handleEditClick} onDelete={handleDeleteClick} onLog={handleLogClick} />
+                    ))}
+                  </ul>
+                )}
+                <GroupFooter
+                  total={section.items.length} remaining={remaining} step={step(view, groupBy)}
+                  expanded={reveal.isExpanded(section.key)} groupLabel={section.label}
+                  onLoadMore={() => reveal.loadMore(section.key)}
+                  onLoadAll={() => reveal.loadAll(section.key, section.items.length)}
+                  onCollapse={() => reveal.collapse(section.key)}
+                />
+              </section>
+            )
+          })}
+        </div>
+      )}
 
       <ConfirmDeleteDialog
         open={openDialog === "deleteConfirm"}
@@ -387,6 +368,6 @@ export default function MediasSection() {
               : createLogMutation.mutateAsync({ media: targetMediaForLog, save })}
         />
       )}
-    </div>
+    </PageShell>
   )
 }

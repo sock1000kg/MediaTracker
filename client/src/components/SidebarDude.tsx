@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query"
 
 import BlueDude from "@/components/BlueDude"
 import SpeechBubble from "@/components/SpeechBubble"
-import { LettersDialog } from "@/features/letters/LettersDialog"
+import { LettersDialog } from "@/features/letters"
 import { PixelEnvelope } from "@/features/letters/PixelEnvelope"
 import { fetchLogsQueryOptions } from "@/queryOptions/fetchLogsQueryOptions"
 import { letterSummaryQueryOptions } from "@/queryOptions/letterQueryOptions"

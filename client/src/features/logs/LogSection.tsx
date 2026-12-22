@@ -1,9 +1,9 @@
-import { usePreferences } from "@/hooks/usePreferences"
-import { sortPrefsToCriteria } from "@/lib/preferences"
+import { useSyncedDefaultSort } from "@/hooks/useSyncedDefaultSort"
 import EmptyState from "@/components/EmptyState"
 import { QueryErrorNotice } from "@/components/QueryErrorNotice"
+import { PageShell } from "@/components/layout/PageShell"
 import { EMPTY_LINES, pickLoadingLine } from "@/lib/whimsy"
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useMemo, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 
 import { deleteWarningLog } from "@/api/logs"
@@ -22,8 +22,7 @@ import { useGroupReveal } from "@/hooks/useGroupReveal"
 import { step } from "@/lib/logView"
 import { LogJournalDialog } from "./LogJournalDialog"
 import { ConfirmDeleteDialog } from "@/components/dialogs/ConfirmDeleteDialog"
-import { LettersDialog } from "@/features/letters/LettersDialog"
-import { WaxSeal } from "@/features/letters/WaxSeal"
+import { LettersDialog, WaxSeal } from "@/features/letters"
 import { letterSummaryQueryOptions } from "@/queryOptions/letterQueryOptions"
 
 // --- NEW IMPORTS ---
@@ -144,24 +143,12 @@ export default function LogsSection() {
     initialSorts: INITIAL_SORTS,
     searchFields: SEARCH_FIELDS,
     filterableFields: filterConfig,
-    getSortValue: getLogSortValue
+    getSortValue: getLogSortValue,
+    syncUrl: true,
   })
 
   // Saved default sort: applied once when prefs load, unless the user already changed sorts
-  const { prefs, isLoaded: prefsLoaded } = usePreferences()
-  const sortsTouched = useRef(false)
-  const defaultSortApplied = useRef(false)
-  const markSorted = <A extends unknown[]>(fn: (...a: A) => void) => (...a: A) => {
-    sortsTouched.current = true
-    fn(...a)
-  }
-  useEffect(() => {
-    if (!prefsLoaded || defaultSortApplied.current) return
-    defaultSortApplied.current = true
-    const criteria = sortPrefsToCriteria(prefs.defaultSort?.logs)
-    if (criteria && !sortsTouched.current) replaceSorts(criteria)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [prefsLoaded, prefs.defaultSort?.logs])
+  const { markSorted } = useSyncedDefaultSort((p) => p.defaultSort?.logs, replaceSorts)
 
   // Calculate options for the dropdowns (Type, Status)
   // Every available type (system + user), not only the ones that appear in the loaded logs. If the query is
@@ -238,137 +225,131 @@ export default function LogsSection() {
   const liveTargetLog = useLiveLog(targetLog, logs)
 
   return (
-    <div className="relative isolate flex flex-col h-full overflow-hidden">
-      <PageBackdrop page="logs" />
-      {/* Header & Controls */}
-      <div className="relative w-full px-4 sm:px-6 pt-4 sm:pt-6 pb-4">
-        <div className="flex flex-col gap-4">
-          
-          {/* Title. Letters stays at the right of the title at every width; the count sits under the title */}
-          <div>
-            <div className="flex items-center justify-between gap-4">
-              <h1 className="font-display text-3xl sm:text-4xl font-semibold">Your logs</h1>
-              <button
-                 type="button"
-                 onClick={() => setLettersOpen(true)}
-                 className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-border-strong bg-card px-3 text-sm font-medium hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-               >
-                 <WaxSeal />
-                 Letters
-                 {readyLetters > 0 && (
-                   <span className="min-w-5 rounded-full bg-primary px-1.5 text-xs leading-5 text-primary-foreground tabular-nums">
-                     {readyLetters}<span className="sr-only"> ready</span>
-                   </span>
-                 )}
-               </button>
-            </div>
-            {logs.length > 0 && (
-                 <p className="mt-1 text-sm text-muted-foreground">
-                   {logs.length} {logs.length === 1 ? "log" : "logs"} · {logsThisYear} this year
-                 </p>
-               )}
-          </div>
-
-          {/* Controls Area */}
-          <div className="flex flex-col items-start gap-3">
-            <div className="flex flex-wrap gap-2 items-center">
-                <DataControls 
-                    searchQuery={searchQuery}
-                    setSearchQuery={setSearchQuery}
-                    addSort={markSorted(addSort)}
-                    activeSorts={activeSorts}
-                    toggleSortDirection={markSorted(toggleSortDirection)}
-                    removeSort={markSorted(removeSort)}
-                    availableSorts={AVAILABLE_SORT_FIELDS_LOGS}
-                    activeFilters={activeFilters}
-                    toggleFilter={toggleFilter}
-                    clearAll={clearAll}
-                    filterOptions={[
-                        { id: "type", label: "Type", values: uniqueMediaTypes, badgeColor: "stone" },
-                        { id: "status", label: "Status", values: uniqueStatuses, badgeColor: "amber" },
-                        ...(uniqueCategories.length > 0
-                          ? [{ id: "category", label: "Category", values: uniqueCategories, badgeColor: "amber" as const, searchable: true }]
-                          : []),
-                        ...(tagFilterValues.length > 0
-                          ? [{ id: "tag", label: "Tag", values: tagFilterValues, badgeColor: "stone" as const, searchable: true }]
-                          : []),
-                        { id: "source", label: "Source", values: uniqueSources, badgeColor: "blue" },
-                        { id: "rating", label: "Rating", values: [...presentRatings], badgeColor: "stone" }
-                    ]}
-                    extraControls={
-                      <ViewControls
-                        view={view}
-                        onView={setView}
-                        group={groupBy}
-                        onGroup={(g) => setGroupBy(g as GroupMode)}
-                        groupAriaLabel="Group logs"
-                        groupOptions={[{ value: "month", label: "Month" }, { value: "type", label: "Type" }, { value: "none", label: "None" }]}
-                      />
-                    }
+    <PageShell
+      className="isolate"
+      backdrop={<PageBackdrop page="logs" />}
+      title={
+        <div>
+          <h1 className="font-display text-3xl sm:text-4xl font-semibold">Your logs</h1>
+          {logs.length > 0 && (
+            <p className="mt-1 text-sm text-muted-foreground">
+              {logs.length} {logs.length === 1 ? "log" : "logs"} · {logsThisYear} this year
+            </p>
+          )}
+        </div>
+      }
+      actions={
+        <button
+          type="button"
+          onClick={() => setLettersOpen(true)}
+          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-border-strong bg-card px-3 text-sm font-medium hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <WaxSeal />
+          Letters
+          {readyLetters > 0 && (
+            <span className="min-w-5 rounded-full bg-primary px-1.5 text-xs leading-5 text-primary-foreground tabular-nums">
+              {readyLetters}<span className="sr-only"> ready</span>
+            </span>
+          )}
+        </button>
+      }
+      controls={
+        <div className="flex flex-col items-start gap-3">
+          <div className="flex flex-wrap gap-2 items-center">
+            <DataControls
+              searchQuery={searchQuery}
+              setSearchQuery={setSearchQuery}
+              addSort={markSorted(addSort)}
+              activeSorts={activeSorts}
+              toggleSortDirection={markSorted(toggleSortDirection)}
+              removeSort={markSorted(removeSort)}
+              availableSorts={AVAILABLE_SORT_FIELDS_LOGS}
+              activeFilters={activeFilters}
+              toggleFilter={toggleFilter}
+              clearAll={clearAll}
+              filterOptions={[
+                { id: "type", label: "Type", values: uniqueMediaTypes, badgeColor: "stone" },
+                { id: "status", label: "Status", values: uniqueStatuses, badgeColor: "amber" },
+                ...(uniqueCategories.length > 0
+                  ? [{ id: "category", label: "Category", values: uniqueCategories, badgeColor: "amber" as const, searchable: true }]
+                  : []),
+                ...(tagFilterValues.length > 0
+                  ? [{ id: "tag", label: "Tag", values: tagFilterValues, badgeColor: "stone" as const, searchable: true }]
+                  : []),
+                { id: "source", label: "Source", values: uniqueSources, badgeColor: "blue" },
+                { id: "rating", label: "Rating", values: [...presentRatings], badgeColor: "stone" }
+              ]}
+              extraControls={
+                <ViewControls
+                  view={view}
+                  onView={setView}
+                  group={groupBy}
+                  onGroup={(g) => setGroupBy(g as GroupMode)}
+                  groupAriaLabel="Group logs"
+                  groupOptions={[{ value: "month", label: "Month" }, { value: "type", label: "Type" }, { value: "none", label: "None" }]}
                 />
-            </div>
+              }
+            />
           </div>
         </div>
-      </div>
+      }
+      contentClassName="relative scrollbar-hide"
+    >
+      {isPending && <p className="font-hand text-lg text-muted-foreground my-4 animate-pulse">{loadingLine}</p>}
+      {error && (
+        <QueryErrorNotice
+          className="my-4"
+          message={error.message}
+          stale={logs.length > 0}
+          isRetrying={isFetching}
+          onRetry={() => void refetch()}
+        />
+      )}
 
-      {/* List Content */}
-      <div className="relative flex-1 overflow-y-auto min-h-0 scrollbar-hide">
-        {isPending && <p className="font-hand text-lg text-muted-foreground m-4 animate-pulse">{loadingLine}</p>}
-        {error && (
-          <QueryErrorNotice
-            className="m-4"
-            message={error.message}
-            stale={logs.length > 0}
-            isRetrying={isFetching}
-            onRetry={() => void refetch()}
-          />
-        )}
+      {!isPending && !error && !(logs.length > 0) && (
+        <EmptyState line={EMPTY_LINES.noLogs}>
+          <p>Search for a media and create one!</p>
+        </EmptyState>
+      )}
 
-        {!isPending && !error && !(logs.length > 0) && (
-            <EmptyState line={EMPTY_LINES.noLogs}>
-              <p>Search for a media and create one!</p>
-            </EmptyState>
-        )}
+      {!isPending && logs.length > 0 && !(processedLogs.length > 0) && (
+        <EmptyState line={EMPTY_LINES.noMatch}>
+          <p>No logs match your filters.</p>
+        </EmptyState>
+      )}
 
-        {!isPending && logs.length > 0 && !(processedLogs.length > 0) && (
-             <EmptyState line={EMPTY_LINES.noMatch}>
-                 <p>No logs match your filters.</p>
-             </EmptyState>
-        )}
-
-        {!isPending && processedLogs.length > 0 && (
-          <div className="px-4 sm:px-6 pb-10 pt-2">
-            {groups.map((group) => {
-              const { visible, remaining } = reveal.slice(group.key, group.logs)
-              return (
-                <section key={group.key} className="mb-6">
-                  <GroupHeading label={group.label} expanded={reveal.isExpanded(group.key)} onCollapse={() => reveal.collapse(group.key)} headingRef={reveal.headingRef(group.key)} />
-                  {view === "list" ? (
-                    <ul ref={reveal.listRef(group.key)} className="flex flex-col gap-3">
-                      {visible.map((log) => (
-                        <LogRow key={log.id} log={log} onEdit={handleEditClick} onDelete={handleDeleteClick} onTagClick={handleTagClick} />
-                      ))}
-                    </ul>
-                  ) : (
-                    <ul ref={reveal.listRef(group.key)} className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] sm:grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-x-5 gap-y-7">
-                      {visible.map((log) => (
-                        <LogTile key={log.id} log={log} onEdit={handleEditClick} onDelete={handleDeleteClick} onTagClick={handleTagClick} />
-                      ))}
-                    </ul>
-                  )}
-                  <GroupFooter
-                    total={group.logs.length} remaining={remaining} step={step(view, groupBy)}
-                    expanded={reveal.isExpanded(group.key)} groupLabel={group.label}
-                    onLoadMore={() => reveal.loadMore(group.key)}
-                    onLoadAll={() => reveal.loadAll(group.key, group.logs.length)}
-                    onCollapse={() => reveal.collapse(group.key)}
-                  />
-                </section>
-              )
-            })}
-          </div>
-        )}
-      </div>
+      {!isPending && processedLogs.length > 0 && (
+        <div className="pt-2">
+          {groups.map((group) => {
+            const { visible, remaining } = reveal.slice(group.key, group.logs)
+            return (
+              <section key={group.key} className="mb-6">
+                <GroupHeading label={group.label} expanded={reveal.isExpanded(group.key)} onCollapse={() => reveal.collapse(group.key)} headingRef={reveal.headingRef(group.key)} />
+                {view === "list" ? (
+                  <ul ref={reveal.listRef(group.key)} className="flex flex-col gap-3">
+                    {visible.map((log) => (
+                      <LogRow key={log.id} log={log} onEdit={handleEditClick} onDelete={handleDeleteClick} onTagClick={handleTagClick} />
+                    ))}
+                  </ul>
+                ) : (
+                  <ul ref={reveal.listRef(group.key)} className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] sm:grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-x-5 gap-y-7">
+                    {visible.map((log) => (
+                      <LogTile key={log.id} log={log} onEdit={handleEditClick} onDelete={handleDeleteClick} onTagClick={handleTagClick} />
+                    ))}
+                  </ul>
+                )}
+                <GroupFooter
+                  total={group.logs.length} remaining={remaining} step={step(view, groupBy)}
+                  expanded={reveal.isExpanded(group.key)} groupLabel={group.label}
+                  onLoadMore={() => reveal.loadMore(group.key)}
+                  onLoadAll={() => reveal.loadAll(group.key, group.logs.length)}
+                  onCollapse={() => reveal.collapse(group.key)}
+                />
+              </section>
+            )
+          })}
+        </div>
+      )}
 
       {/* Dialogs */}
       {liveTargetLog && (
@@ -390,6 +371,6 @@ export default function LogsSection() {
         onWarning={deleteWarningLog}
         onDelete={deleteMutation.mutateAsync}
       />
-    </div>
+    </PageShell>
   )
 }

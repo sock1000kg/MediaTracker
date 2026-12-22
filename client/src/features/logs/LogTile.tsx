@@ -7,7 +7,7 @@ import { ExpandableChildren } from "@/components/media-view/ExpandableChildren"
 import { useExpandedChildren } from "@/hooks/useExpandedChildren"
 import { newestEntry, entryDate } from "@/lib/logEntries"
 import { LogActions } from "./LogActions"
-import { LetterChip } from "@/features/letters/LetterChip"
+import { LetterChip } from "@/features/letters"
 
 interface LogTileProps {
   log: Log

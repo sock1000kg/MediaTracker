@@ -42,6 +42,7 @@ export const createMediaAndLogSchema = z.object({
     if (data.parent) data.parent.description = normalizeDescription(data.parent.source, data.parent.description)
     return data
 })
+export type CreateMediaAndLogDto = z.infer<typeof createMediaAndLogSchema>
 
 const mediaDetailsSchema = z.union([
     albumDetailsSchema.strict(),
