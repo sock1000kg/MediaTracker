@@ -251,6 +251,7 @@ describe("steamImportService", () => {
             expect(enriched?.year).toBe(2022)
             expect(enriched?.creator).toBe("Test Studio")
             expect(enriched?.description).toBe("A great game")
+            expect(enriched?.imageUrl).toBe("https://example.com/rawg-cover.jpg")
             expect(enriched?.externalIds.some((e) => e.provider === "rawg" && e.externalId === "game-424242")).toBe(true)
             expect(enriched?.genres.map((g) => g.genre.name)).toEqual(expect.arrayContaining(["Action", "RPG"]))
         } finally {
