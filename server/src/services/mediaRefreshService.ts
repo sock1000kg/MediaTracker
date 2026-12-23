@@ -166,18 +166,29 @@ export class MediaRefreshService {
         await refreshSingleTmdbItem(media, userApiKey, prisma)
     }
 
-    private async refreshRawg(userId: string, media: RefreshableMedia, _details: Record<string, unknown>) {
-        const gameId = parseRawgGameId(media.providerId)
-        if (!gameId) throw new AppError("The provider no longer has this item", 404)
-
+    private async applyRawgGame(
+        userId: string,
+        media: RefreshableMedia,
+        gameId: number,
+        recordRawgExternalId = false
+    ) {
         const game = await rawgSearchService.getGame(gameId, { userId })
         await applySearchResultToMedia(media, game, {
             mediaTypeName: "game",
             keepDetails: ["score", "scoreScale", "metacritic", "avgPlaytimeHours", "publishers", "platforms"],
+            externalIds: recordRawgExternalId && game.sourceId
+                ? [{ provider: "rawg", externalId: game.sourceId }]
+                : undefined,
         })
     }
 
-    private async refreshSteam(userId: string, media: RefreshableMedia, details: Record<string, unknown>) {
+    private async refreshRawg(userId: string, media: RefreshableMedia, _details: Record<string, unknown>) {
+        const gameId = parseRawgGameId(media.providerId)
+        if (!gameId) throw new AppError("The provider no longer has this item", 404)
+        await this.applyRawgGame(userId, media, gameId)
+    }
+
+    private async refreshSteam(userId: string, media: RefreshableMedia, _details: Record<string, unknown>) {
         const rawgExt = media.externalIds?.find(e => e.provider === "rawg")
         let gameId = parseRawgGameId(rawgExt?.externalId)
 
@@ -190,22 +201,7 @@ export class MediaRefreshService {
             }
         }
 
-        const game = await rawgSearchService.getGame(gameId, { userId })
-        const gameToApply: SearchResult = details.avgPlaytimeHours != null
-            ? {
-                ...game,
-                details: {
-                    ...(game.details ?? {}),
-                    avgPlaytimeHours: details.avgPlaytimeHours,
-                },
-            }
-            : game
-
-        await applySearchResultToMedia(media, gameToApply, {
-            mediaTypeName: "game",
-            keepDetails: ["score", "scoreScale", "metacritic", "avgPlaytimeHours", "publishers", "platforms"],
-            externalIds: game.sourceId ? [{ provider: "rawg", externalId: game.sourceId }] : undefined,
-        })
+        await this.applyRawgGame(userId, media, gameId, true)
     }
 
     private async refreshAniList(_userId: string, media: RefreshableMedia, details: Record<string, unknown>) {

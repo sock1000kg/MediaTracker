@@ -126,15 +126,10 @@ export function mapSteamGameToImportItem(
     }
 
     const isPlayed = playtimeMin > 0
-    const avgPlaytimeHours = isPlayed ? Math.round((playtimeMin / 60) * 10) / 10 : null
     const startedAt = isPlayed && typeof game.rtime_last_played === "number" && game.rtime_last_played > 0
         ? toDayPrecision(new Date(game.rtime_last_played * 1000))
         : null
     const appIdStr = String(game.appid)
-
-    const details = gameDetailsSchema.parse({
-        avgPlaytimeHours,
-    })
 
     return {
         appId: game.appid,
@@ -145,7 +140,7 @@ export function mapSteamGameToImportItem(
             source: "steam",
             sourceId: appIdStr,
             imageUrl: `https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${game.appid}/library_600x900.jpg`,
-            details,
+            details: {},
             externalIds: [{ provider: "steam", id: appIdStr }],
         },
         logData: {
@@ -233,6 +228,14 @@ async function enrichSteamItemsWithRawg(
             }
             if (match.imageUrl) {
                 item.mediaData.imageUrl = match.imageUrl
+            }
+            if (match.details && typeof match.details === "object") {
+                const parsedDetails = gameDetailsSchema.safeParse(match.details)
+                if (parsedDetails.success) {
+                    item.mediaData.details = parsedDetails.data
+                } else {
+                    console.warn(`Ignoring invalid RAWG details for Steam game "${item.mediaData.title}" (${item.appId}):`, parsedDetails.error.issues)
+                }
             }
             if (match.sourceId && !item.mediaData.externalIds.some((e) => e.provider === "rawg")) {
                 item.mediaData.externalIds.push({ provider: "rawg", id: String(match.sourceId) })

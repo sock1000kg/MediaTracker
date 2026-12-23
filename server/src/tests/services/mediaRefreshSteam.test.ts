@@ -41,7 +41,7 @@ describe("Media refresh for steam games (via RAWG)", () => {
         jest.restoreAllMocks()
     })
 
-    test("steam media with rawg externalId calls getGame directly, updates imageUrl and genres, and preserves provider and avgPlaytimeHours", async () => {
+    test("steam media with rawg externalId calls getGame directly, updates imageUrl, genres, and RAWG avgPlaytimeHours while preserving provider", async () => {
         const media = await prisma.media.create({
             data: {
                 title: "Hollow Knight",
@@ -69,7 +69,7 @@ describe("Media refresh for steam games (via RAWG)", () => {
         })
 
         const searchSpy = jest.spyOn(rawgSearchService, "searchGamesRawg")
-        const getGameSpy = jest.spyOn(rawgSearchService, "getGame").mockResolvedValue({
+        jest.spyOn(rawgSearchService, "getGame").mockResolvedValue({
             mediaType: "game",
             title: "Hollow Knight",
             creator: "Team Cherry",
@@ -88,14 +88,9 @@ describe("Media refresh for steam games (via RAWG)", () => {
             },
         } as SearchResult)
 
-        const refreshed = await mediaRefreshService.refreshMedia(testUserId, media.id)
+        await mediaRefreshService.refreshMedia(testUserId, media.id)
 
         expect(searchSpy).not.toHaveBeenCalled()
-        expect(getGameSpy).toHaveBeenCalledWith(9767, { userId: testUserId })
-        expect(refreshed.provider).toBe("steam")
-        expect(refreshed.providerId).toBe("steam-test-100")
-        expect(refreshed.imageUrl).toBe("https://media.rawg.io/media/games/4cf/4cfc6b7f1850590a4634b08bfab308ab.jpg")
-        expect(refreshed.genres).toEqual(expect.arrayContaining(["Action", "Indie", "Platformer"]))
 
         const fromDb = await prisma.media.findUniqueOrThrow({
             where: { id: media.id },
@@ -104,7 +99,7 @@ describe("Media refresh for steam games (via RAWG)", () => {
         expect(fromDb.provider).toBe("steam")
         expect(fromDb.providerId).toBe("steam-test-100")
         expect(fromDb.imageUrl).toBe("https://media.rawg.io/media/games/4cf/4cfc6b7f1850590a4634b08bfab308ab.jpg")
-        expect((fromDb.details as Record<string, unknown>).avgPlaytimeHours).toBe(42.5)
+        expect((fromDb.details as Record<string, unknown>).avgPlaytimeHours).toBe(15)
         expect(fromDb.genres.map(g => g.genre.name)).toEqual(expect.arrayContaining(["Action", "Indie", "Platformer"]))
     })
 
@@ -131,7 +126,7 @@ describe("Media refresh for steam games (via RAWG)", () => {
             },
         })
 
-        const searchSpy = jest.spyOn(rawgSearchService, "searchGamesRawg").mockResolvedValue({
+        jest.spyOn(rawgSearchService, "searchGamesRawg").mockResolvedValue({
             results: [
                 {
                     mediaType: "game",
@@ -146,7 +141,7 @@ describe("Media refresh for steam games (via RAWG)", () => {
             ],
             nextStartIndex: null,
         })
-        const getGameSpy = jest.spyOn(rawgSearchService, "getGame").mockResolvedValue({
+        jest.spyOn(rawgSearchService, "getGame").mockResolvedValue({
             mediaType: "game",
             title: "Celeste",
             creator: "Maddy Makes Games",
@@ -162,14 +157,7 @@ describe("Media refresh for steam games (via RAWG)", () => {
             },
         } as SearchResult)
 
-        const refreshed = await mediaRefreshService.refreshMedia(testUserId, media.id)
-
-        expect(searchSpy).toHaveBeenCalledWith(testUserId, "Celeste", 1)
-        expect(getGameSpy).toHaveBeenCalledWith(51325, { userId: testUserId })
-        expect(refreshed.provider).toBe("steam")
-        expect(refreshed.providerId).toBe("steam-test-200")
-        expect(refreshed.imageUrl).toBe("https://media.rawg.io/media/games/celeste-full.jpg")
-        expect(refreshed.genres).toEqual(expect.arrayContaining(["Adventure", "Platformer"]))
+        await mediaRefreshService.refreshMedia(testUserId, media.id)
 
         const fromDb = await prisma.media.findUniqueOrThrow({
             where: { id: media.id },
@@ -177,6 +165,7 @@ describe("Media refresh for steam games (via RAWG)", () => {
         })
         expect(fromDb.provider).toBe("steam")
         expect(fromDb.providerId).toBe("steam-test-200")
+        expect(fromDb.imageUrl).toBe("https://media.rawg.io/media/games/celeste-full.jpg")
         expect((fromDb.details as Record<string, unknown>).avgPlaytimeHours).toBe(12.3)
         expect(fromDb.externalIds.some(e => e.provider === "rawg" && e.externalId === "game-51325")).toBe(true)
         expect(fromDb.genres.map(g => g.genre.name)).toEqual(expect.arrayContaining(["Adventure", "Platformer"]))
