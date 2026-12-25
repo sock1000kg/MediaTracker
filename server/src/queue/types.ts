@@ -5,6 +5,7 @@ export interface JobPayloads {
     "tmdb.refresh": Record<string, never>
     "openlibrary.sync": Record<string, never>
     "children.complete": { parentMediaId: string; startedAt?: string | null; finishedAt?: string | null }
+    "media.bulkRefresh": { mediaType?: string; force: boolean }
     "import.goodreads": { csv: string }
     "import.mal": { xml: string }
     "import.anilist": { username: string }
@@ -32,6 +33,12 @@ export const USER_IMPORT_JOB_NAMES = [
     "import.steam",
 ] as const
 export type UserImportJobName = (typeof USER_IMPORT_JOB_NAMES)[number]
+
+export const USER_LISTABLE_JOB_NAMES = [
+    ...USER_IMPORT_JOB_NAMES,
+    "media.bulkRefresh",
+] as const
+export type UserListableJobName = (typeof USER_LISTABLE_JOB_NAMES)[number]
 
 export type JobStatus = "queued" | "active" | "completed" | "failed"
 

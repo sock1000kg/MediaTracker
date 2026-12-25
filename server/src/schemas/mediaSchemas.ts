@@ -207,3 +207,23 @@ export const searchMediaSchema = z.object({
         externalId: z.string().optional(),
     })).optional(),
 })
+
+export const BULK_REFRESH_MEDIA_TYPES = [
+    "book",
+    "movie",
+    "tv",
+    "anime",
+    "manga",
+    "game",
+    "boardgame",
+    "music",
+] as const
+
+export const bulkRefreshMediaSchema = z.object({
+    mediaType: z.preprocess(
+        (val) => (val === "" || val === null ? undefined : typeof val === "string" ? normalizeTypeName(val) : val),
+        z.enum(BULK_REFRESH_MEDIA_TYPES).optional()
+    ),
+    force: z.boolean().optional().default(false),
+})
+export type BulkRefreshMediaDto = z.infer<typeof bulkRefreshMediaSchema>

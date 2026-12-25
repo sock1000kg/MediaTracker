@@ -12,7 +12,7 @@ const TABS: readonly [Tab, string][] = [
     ["user", "User"],
     ["tags", "Tags"],
     ["apiKeys", "API Keys"],
-    ["imports", "Data Imports"],
+    ["imports", "Data"],
 ]
 
 const VALID_TABS = new Set<Tab>(TABS.map(([tab]) => tab))

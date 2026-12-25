@@ -1,14 +1,7 @@
-import { ApiError, apiFetch } from "./clientWrapper";
+import { JobAlreadyRunningError, rethrowIfAlreadyRunning } from "@/lib/jobs"
+import { apiFetch } from "./clientWrapper"
 
-/** Thrown when an import is already running; `jobId` is the running job to attach to. */
-export class ImportAlreadyRunningError extends ApiError {
-    jobId: string
-    constructor(message: string, jobId: string) {
-        super(message, 409, { message, jobId })
-        this.name = "ImportAlreadyRunningError"
-        this.jobId = jobId
-    }
-}
+export { JobAlreadyRunningError, JobAlreadyRunningError as ImportAlreadyRunningError }
 
 async function postImport(path: string, body: FormData | Record<string, unknown>): Promise<{ jobId: string }> {
     const isFormData = body instanceof FormData
@@ -19,10 +12,7 @@ async function postImport(path: string, body: FormData | Record<string, unknown>
             ...(isFormData ? {} : { headers: { 'Content-Type': 'application/json' } }),
         })
     } catch (e) {
-        if (e instanceof ApiError && e.status === 409) {
-            const jobId = (e.data as { jobId?: unknown } | undefined)?.jobId
-            if (typeof jobId === "string") throw new ImportAlreadyRunningError(e.message, jobId)
-        }
+        rethrowIfAlreadyRunning(e, "An import is already running")
         throw e
     }
 }

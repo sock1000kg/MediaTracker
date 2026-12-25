@@ -7,6 +7,7 @@ import {
   createMediaAndLog,
   getMediaChildren,
   refreshMedia,
+  bulkRefreshMedia,
 } from '@/api/controllers/mediaController.js'
 
 const router = express.Router()
@@ -22,6 +23,9 @@ router.put('/media-log', createMediaAndLog)
 
 // get children of media
 router.get('/:id/children', getMediaChildren)
+
+// bulk refresh media from providers (must precede /:id routes)
+router.post('/refresh', bulkRefreshMedia)
 
 // refresh media from provider
 router.post('/:id/refresh', refreshMedia)

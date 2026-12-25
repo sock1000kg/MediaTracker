@@ -25,6 +25,9 @@ describe("status helpers", () => {
     expect(importStatusLabel(job("completed", 100))).toBe("")
     expect(importStatusLabel(job("failed"))).toBe("")
   })
+  it("importStatusLabel supports custom verb", () => {
+    expect(importStatusLabel(job("active", 42), "Refreshing")).toBe("Refreshing… 42%")
+  })
   it("announceStep picks the highest step reached", () => {
     expect([0, 24, 25, 49, 50, 74, 75, 99, 100].map(announceStep)).toEqual([0, 0, 25, 25, 50, 50, 75, 75, 100])
   })
