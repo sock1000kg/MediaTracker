@@ -1,0 +1,9 @@
+# Processes Catalog
+
+End-to-end movements that actually run across backend and frontend.
+
+- [auth-session.md](auth-session.md) — login, hashed refresh token rotation, logout, and `APP_DOMAIN` cookie scoping
+- [log-journal-save.md](log-journal-save.md) — staged journal dialog → atomic `PUT /logs/:id` with entries & status rules
+- [search-and-log.md](search-and-log.md) — provider search (URL-synced, abortable) → `PUT /media/media-log`
+- [provider-import.md](provider-import.md) — file/API imports → BullMQ job → `batchWrite` dedupe → polling UI
+- [provider-refresh.md](provider-refresh.md) — single & bulk provider refresh, Steam→RAWG, Goodreads→Open Library merge
