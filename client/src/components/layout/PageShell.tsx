@@ -44,7 +44,7 @@ export function PageShell({
         </div>
       </div>
 
-      <div className={cn("min-h-0 flex-1 overflow-y-auto px-4 sm:px-6 pb-10", contentClassName)}>
+      <div className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 sm:px-6 pb-[calc(2.5rem+env(safe-area-inset-bottom,0px))]", contentClassName)}>
         {children}
       </div>
     </div>

@@ -50,7 +50,7 @@ export default function Login() {
   }
 
   return (
-    <div className="relative flex min-h-screen flex-col items-center justify-center p-4 pt-20 sm:pt-24">
+    <div className="relative flex min-h-svh flex-col items-center justify-center p-4 pt-20 sm:pt-24">
       {/* Demo credentials card pinned top-right, or under the login card below 640px (above it, it covers the dude) */}
       {demo && (
         <aside

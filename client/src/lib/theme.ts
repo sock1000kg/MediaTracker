@@ -1,5 +1,8 @@
 export type ThemePref = "light" | "dark" | "system"
 
+export const THEME_COLOR_LIGHT = "#ebe3d5"
+export const THEME_COLOR_DARK = "#171411"
+
 const STORAGE_KEY = "theme"
 const DARK_QUERY = "(prefers-color-scheme: dark)"
 
@@ -42,6 +45,9 @@ export function applyTheme(pref: ThemePref): void {
   const changed = root.classList.contains("dark") !== dark
   root.classList.toggle("dark", dark)
   root.style.colorScheme = dark ? "dark" : "light"
+  document
+    .querySelector('meta[name="theme-color"]')
+    ?.setAttribute("content", dark ? THEME_COLOR_DARK : THEME_COLOR_LIGHT)
   // Lets the sidebar dude react (slow blink on dark). Only fires on a real change,
   // so the initial applyTheme on mount doesn't make him blink.
   if (changed) window.dispatchEvent(new CustomEvent("themechange", { detail: { dark } }))

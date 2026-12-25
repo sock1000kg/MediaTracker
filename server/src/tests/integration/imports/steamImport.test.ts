@@ -1,6 +1,5 @@
 import { jest } from "@jest/globals"
 import { AppError } from "@/api/domain/error.js"
-import { gameDetailsSchema } from "@/schemas/detailsSchemas.js"
 import { addApiKeyForUser } from "@/repositories/apiKeyRepository.js"
 import { encryptKey } from "@/utilities.js"
 import { prisma } from "@/tests/jest.setup.js"
@@ -75,13 +74,12 @@ describe("steamImportService", () => {
         expect(mapped!.mediaData.imageUrl).toBe(
             "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/440/library_600x900.jpg"
         )
-        expect(() => gameDetailsSchema.parse(mapped!.mediaData.details)).not.toThrow()
-        expect(mapped!.mediaData.details).toEqual({ avgPlaytimeHours: null })
+        expect(mapped!.mediaData.details).toEqual({})
         expect(mapped!.logData.status).toBe("wishlist")
         expect(mapped!.entry).toBeNull()
     })
 
-    test("mapSteamGameToImportItem maps played games to in progress with avgPlaytimeHours, cover URL, and startedAt", () => {
+    test("mapSteamGameToImportItem maps played games to in progress with cover URL and startedAt (without storing personal playtime in details)", () => {
         const lastPlayedSec = Math.floor(Date.UTC(2025, 2, 15, 18, 30, 0) / 1000)
         const mapped = mapSteamGameToImportItem(
             {
@@ -101,8 +99,7 @@ describe("steamImportService", () => {
         expect(mapped!.mediaData.imageUrl).toBe(
             "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/620/library_600x900.jpg"
         )
-        expect(() => gameDetailsSchema.parse(mapped!.mediaData.details)).not.toThrow()
-        expect(mapped!.mediaData.details).toEqual({ avgPlaytimeHours: 12.6 })
+        expect(mapped!.mediaData.details).toEqual({})
         expect(mapped!.logData.status).toBe("in progress")
         expect(mapped!.entry).toEqual({
             startedAt: new Date(Date.UTC(2025, 2, 15, 12)),
@@ -211,7 +208,7 @@ describe("steamImportService", () => {
                             sourceId: "game-424242",
                             imageUrl: "https://example.com/rawg-cover.jpg",
                             genres: ["Action", "RPG"],
-                            details: {},
+                            details: { avgPlaytimeHours: 14, metacritic: 88 },
                         },
                     ],
                     nextStartIndex: null,
@@ -252,6 +249,8 @@ describe("steamImportService", () => {
             expect(enriched?.creator).toBe("Test Studio")
             expect(enriched?.description).toBe("A great game")
             expect(enriched?.imageUrl).toBe("https://example.com/rawg-cover.jpg")
+            expect((enriched?.details as Record<string, unknown>)?.avgPlaytimeHours).toBe(14)
+            expect((enriched?.details as Record<string, unknown>)?.metacritic).toBe(88)
             expect(enriched?.externalIds.some((e) => e.provider === "rawg" && e.externalId === "game-424242")).toBe(true)
             expect(enriched?.genres.map((g) => g.genre.name)).toEqual(expect.arrayContaining(["Action", "RPG"]))
         } finally {
