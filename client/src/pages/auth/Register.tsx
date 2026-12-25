@@ -48,7 +48,7 @@ export default function Register() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center pt-24">
+    <div className="flex min-h-svh items-center justify-center pt-24">
       <div className="relative w-full max-w-sm">
         <div className="absolute -top-[72px] left-1/2 z-0 -translate-x-1/2">
           <BlueDude size={96} />

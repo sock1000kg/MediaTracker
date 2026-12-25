@@ -5,6 +5,9 @@
 
 html {
   font-size: 100%;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior: none;
 }
 
 @theme inline {
@@ -195,6 +198,25 @@ html {
       var(--grain);
     background-blend-mode: normal, multiply;
     background-attachment: fixed;
+    overscroll-behavior: none;
+  }
+  @media (pointer: coarse) {
+    input,
+    textarea,
+    select {
+      font-size: 16px;
+    }
+  }
+  button,
+  a,
+  [role="button"] {
+    touch-action: manipulation;
+  }
+  button,
+  [role="button"] {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
   }
   .dark img {
     opacity: 0.92;
@@ -233,8 +255,10 @@ html {
     border: 3px solid transparent;
     border-radius: 9999px;
   }
-  ::-webkit-scrollbar-thumb:hover {
-    background-color: var(--border-strong);
+  @media (hover: hover) and (pointer: fine) {
+    ::-webkit-scrollbar-thumb:hover {
+      background-color: var(--border-strong);
+    }
   }
 }
 
@@ -274,8 +298,10 @@ html {
   cursor: pointer;
   transition: background-color var(--dur-fast, 150ms) ease, color var(--dur-fast, 150ms) ease;
 }
-button.user-tag:hover {
-  background: var(--muted);
+@media (hover: hover) and (pointer: fine) {
+  button.user-tag:hover {
+    background: var(--muted);
+  }
 }
 
 /* Speech bubble: 2px pixel border with notched corners, no border-radius */
@@ -412,8 +438,10 @@ button.user-tag:hover {
   border-bottom: 1px solid var(--input);
   transition: border-color var(--dur-fast, 150ms) ease;
 }
-.journal-field:hover {
-  border-bottom-color: var(--foreground);
+@media (hover: hover) and (pointer: fine) {
+  .journal-field:hover {
+    border-bottom-color: var(--foreground);
+  }
 }
 /* Focus shows as a thicker amber underline instead of a ring (text fields match :focus-visible on click too) */
 .journal-field:focus,
@@ -426,7 +454,12 @@ button.user-tag:hover {
   border-bottom: 2px dashed var(--input);
   transition: border-color var(--dur-fast, 150ms) ease, border-style var(--dur-fast, 150ms) ease;
 }
-.journal-rating-input:hover,
+@media (hover: hover) and (pointer: fine) {
+  .journal-rating-input:hover {
+    border-bottom-style: solid;
+    border-bottom-color: var(--primary);
+  }
+}
 .journal-rating-input:focus {
   border-bottom-style: solid;
   border-bottom-color: var(--primary);

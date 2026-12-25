@@ -134,7 +134,7 @@ export default function Homepage() {
   }
 
   const navList = (
-    <nav aria-label="Main" className="-mr-2 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto pr-2">
+    <nav aria-label="Main" className="-mr-2 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain pr-2">
       {NAV_ITEMS.map(renderItem)}
       <p className="mt-4 mb-1 px-2.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Find something</p>
       {FIND_ITEMS.map(renderItem)}
@@ -177,14 +177,14 @@ export default function Homepage() {
       ) : (
         <>
           {/* Top bar (< 1024px) */}
-          <header className="flex shrink-0 items-center justify-between border-b border-border bg-sidebar px-4 py-2">
+          <header className="flex shrink-0 items-center justify-between border-b border-border bg-sidebar px-4 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]">
             {logo}
             <Button variant="ghost" size="icon" aria-label="Open menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}>
               <Menu />
             </Button>
           </header>
           <Dialog open={menuOpen} onOpenChange={setMenuOpen}>
-            <DialogContent className="top-0 left-0 flex h-dvh max-h-dvh w-72 max-w-[85vw] translate-x-0 translate-y-0 flex-col gap-4 rounded-none rounded-r-lg bg-sidebar p-4 data-[state=open]:slide-in-from-left data-[state=closed]:slide-out-to-left data-[state=open]:zoom-in-100 data-[state=closed]:zoom-out-100 sm:max-w-[85vw]">
+            <DialogContent className="top-0 left-0 flex h-dvh max-h-dvh w-72 max-w-[85vw] translate-x-0 translate-y-0 flex-col gap-4 rounded-none rounded-r-lg bg-sidebar p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] data-[state=open]:slide-in-from-left data-[state=closed]:slide-out-to-left data-[state=open]:zoom-in-100 data-[state=closed]:zoom-out-100 sm:max-w-[85vw]">
               <DialogTitle className="font-display">Menu</DialogTitle>
               <DialogDescription className="sr-only">Navigate between pages</DialogDescription>
               {navList}
