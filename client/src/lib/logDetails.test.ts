@@ -41,6 +41,36 @@ describe("formatLogDetails", () => {
     expect(fmt({ durationSec: 0 }, "anime")).toEqual([])
   })
 
+  it("manga and anime progress: shows read/total only when in-progress and skips zero counts", () => {
+    expect(formatLogDetails(
+      { subtype: "manga", details: { chapterCount: 100, volumeCount: 10 } } as never,
+      { entries: [{ progressChapters: 12, progressVolumes: 2 }] }
+    )).toEqual(["12/100 ch · 2/10 vol"])
+    expect(formatLogDetails(
+      { subtype: "manga", details: { chapterCount: 249, volumeCount: 22 } } as never,
+      { entries: [{ progressChapters: 249, progressVolumes: 22 }] }
+    )).toEqual(["249 ch · 22 vol"])
+    expect(formatLogDetails(
+      { subtype: "manga", details: { chapterCount: 92, volumeCount: 0 } } as never,
+      { entries: [{ progressChapters: 92, progressVolumes: 0 }] }
+    )).toEqual(["92 ch"])
+    expect(formatLogDetails(
+      { subtype: "manga", details: { chapterCount: 100, volumeCount: 10 } } as never,
+      { entries: [{ progressChapters: 105 }] }
+    )).toEqual(["105 ch · 10 vol"])
+    expect(formatLogDetails(
+      { subtype: "anime", details: { episodeCount: 12 } } as never,
+      { entries: [{ progressEpisodes: 5 }] }
+    )).toEqual(["5/12 eps"])
+    expect(formatLogDetails(
+      { subtype: "anime", details: { episodeCount: 12 } } as never,
+      { entries: [{ progressEpisodes: 12 }] }
+    )).toEqual(["12 eps"])
+    expect(formatLogDetails(
+      { subtype: "anime", details: { episodeCount: 1 } } as never
+    )).toEqual(["1 ep"])
+  })
+
   it("movies, including TMDB's 0 for unrated", () => {
     expect(fmt({ durationSec: 148 * 60, language: "fr", score: 7.8 }, "movie")).toEqual(["148 min", "FR", "TMDB 7.8"])
     expect(fmt({ durationSec: 0, score: 0 }, "movie")).toEqual([])
@@ -75,7 +105,11 @@ describe("formatLogDetails", () => {
     expect(fmt({ seasonCount: 3 }, "show")).toEqual(["3 seasons"])
     expect(fmt({ seasonCount: 1 }, "show")).toEqual(["1 season"])
     expect(fmt({ seasonCount: 0 }, "show")).toEqual([])
-    expect(fmt({ seasonNumber: 2, episodeCount: 10 }, "season")).toEqual(["Season 2 · 10 episodes"])
+    expect(fmt({ seasonCount: 2, episodeCount: 24, durationSec: 45 * 60, language: "en", score: 8.6 }, "show"))
+      .toEqual(["2 seasons", "24 eps", "45 min/ep", "EN", "TMDB 8.6"])
+    expect(fmt({ seasonCount: 1, episodeCount: 0, durationSec: 0, score: 0 }, "show"))
+      .toEqual(["1 season"])
+    expect(fmt({ seasonNumber: 2, episodeCount: 10, durationSec: 2700 }, "season")).toEqual(["Season 2 · 10 episodes"])
     expect(fmt({ seasonNumber: 1, episodeCount: 1 }, "season")).toEqual(["Season 1 · 1 episode"])
     expect(fmt({ seasonNumber: 3 }, "season")).toEqual(["Season 3"])
   })

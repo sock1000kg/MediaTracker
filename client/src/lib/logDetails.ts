@@ -1,7 +1,7 @@
 import type { Media } from "@/types/mainTypes"
 import { newestEntry, type EntryLike } from "@/lib/logEntries"
 import type { AnimeResult } from "@/types/search"
-import { formatRuntime, formatMovieScore } from "@/lib/movieFormat"
+import { formatRuntime, movieMetaParts } from "@/lib/movieFormat"
 import { formatGamePlatforms, formatMetacritic, formatRawgScore } from "@/lib/gameFormat"
 import { formatAnimeScore } from "@/lib/animeFormat"
 import { boardGameMetaParts } from "@/lib/boardGameFormat"
@@ -17,8 +17,30 @@ const ALWAYS_HIDDEN = new Set([
 
 type Meta = Record<string, unknown>
 interface Branch { parts: string[]; used: Set<string> }
+interface EntryProgress {
+  progressEpisodes?: number | null
+  progressChapters?: number | null
+  progressVolumes?: number | null
+  progress?: unknown
+}
 
 const compact = (parts: (string | null)[]): string[] => parts.filter((p): p is string => !!p)
+
+function formatCountOrProgress(
+  progress: number | null | undefined,
+  total: number | null | undefined,
+  unit: string,
+  singularUnit = unit
+): string | null {
+  const hasTotal = total != null && total > 0
+  const hasProgress = progress != null && progress > 0
+  if (hasProgress && hasTotal && progress < total) return `${progress}/${total} ${unit}`
+  if (hasProgress && (!hasTotal || progress > total)) {
+    return `${progress} ${progress === 1 ? singularUnit : unit}`
+  }
+  if (hasTotal) return `${total} ${total === 1 ? singularUnit : unit}`
+  return null
+}
 
 function bookBranch(meta: Meta): Branch {
   const used = new Set<string>()
@@ -36,7 +58,7 @@ function animeBranch(
   meta: Meta,
   subtype: "anime" | "manga",
   source?: string,
-  entryProgress?: { progressEpisodes?: number | null; progressChapters?: number | null; progressVolumes?: number | null; progress?: unknown } | null
+  entryProgress?: EntryProgress | null
 ): Branch {
   const cleanEpisodes = num(meta.episodeCount ?? meta["episodes"])
   const cleanChapters = num(meta.chapterCount ?? meta["chapters"])
@@ -79,18 +101,15 @@ function animeBranch(
   if (subtype === "anime") {
     const rawProg = entryProgress?.progress as Record<string, unknown> | null | undefined
     const watched = num(entryProgress?.progressEpisodes ?? rawProg?.watchedEpisodes ?? meta["watchedEpisodes"])
-    if (watched != null && watched > 0) {
-      parts.push(clean.episodeCount ? `${watched}/${clean.episodeCount} eps` : `${watched} eps`)
-    } else if (clean.episodeCount) {
-      parts.push(`${clean.episodeCount} eps`)
-    }
+    const eps = formatCountOrProgress(watched, clean.episodeCount, "eps", "ep")
+    if (eps) parts.push(eps)
     if (epMinutes != null && epMinutes > 0) parts.push(`${epMinutes} min/ep`)
   } else {
     const rawProg = entryProgress?.progress as Record<string, unknown> | null | undefined
     const readCh = num(entryProgress?.progressChapters ?? rawProg?.readChapters ?? meta["readChapters"])
     const readVol = num(entryProgress?.progressVolumes ?? rawProg?.readVolumes ?? meta["readVolumes"])
-    const ch = readCh != null ? (clean.chapterCount ? `${readCh}/${clean.chapterCount} ch` : `${readCh} ch`) : (clean.chapterCount ? `${clean.chapterCount} ch` : null)
-    const vol = readVol != null ? (clean.volumeCount ? `${readVol}/${clean.volumeCount} vol` : `${readVol} vol`) : (clean.volumeCount ? `${clean.volumeCount} vol` : null)
+    const ch = formatCountOrProgress(readCh, clean.chapterCount, "ch")
+    const vol = formatCountOrProgress(readVol, clean.volumeCount, "vol")
     const both = [ch, vol].filter(Boolean).join(" · ")
     if (both) parts.push(both)
   }
@@ -108,18 +127,26 @@ function movieBranch(meta: Meta): Branch {
   const cleanScore = num(meta.score)
 
   const runtime = formatRuntime(runtimeMin)
-  const language = cleanLang?.toUpperCase() ?? null
-  const score = formatMovieScore(cleanScore)
   const used = new Set<string>()
   if (runtimeMin != null) used.add("runtime")
   if (durSec != null) used.add("durationSec")
-  if (language) {
+  if (cleanLang) {
     used.add("language")
     used.add("originalLanguage")
   }
   if (cleanScore != null) used.add("score")
   if (meta.scoreScale != null) used.add("scoreScale")
-  return { parts: compact([runtime, language, score]), used }
+  return {
+    parts: compact([
+      runtime,
+      ...movieMetaParts({
+        language: str(meta.language),
+        originalLanguage: str(meta["originalLanguage"]),
+        score: cleanScore,
+      }),
+    ]),
+    used,
+  }
 }
 
 function gameBranch(meta: Meta): Branch {
@@ -152,8 +179,9 @@ function gameBranch(meta: Meta): Branch {
 
 function tvBranch(meta: Meta, position?: number | null, isSeason?: boolean): Branch {
   const used = new Set<string>([
-    "tmdbId", "firstAirDate", "airDate", "originCountry",
-    "networks", "genres", "status", "creator", "showTitle", "country", "airingStatus", "language", "score", "scoreScale"
+    "tmdbId", "firstAirDate", "airDate", "originCountry", "originalLanguage",
+    "networks", "genres", "status", "creator", "showTitle", "country", "airingStatus",
+    "language", "score", "scoreScale", "durationSec",
   ])
   if (isSeason || meta.subtype === "season") {
     if (meta.seasonNumber != null) used.add("seasonNumber")
@@ -172,7 +200,20 @@ function tvBranch(meta: Meta, position?: number | null, isSeason?: boolean): Bra
   if (meta.seasonCount != null) used.add("seasonCount")
   if (meta.episodeCount != null) used.add("episodeCount")
   const sCount = num(meta.seasonCount)
-  const parts = sCount != null && sCount > 0 ? [`${sCount} ${sCount === 1 ? "season" : "seasons"}`] : []
+  const epCount = num(meta.episodeCount)
+  const durationSec = num(meta.durationSec)
+  const epMinutes = durationSec != null && durationSec > 0 ? Math.round(durationSec / 60) : null
+
+  const parts = compact([
+    sCount != null && sCount > 0 ? `${sCount} ${sCount === 1 ? "season" : "seasons"}` : null,
+    epCount != null && epCount > 0 ? `${epCount} ${epCount === 1 ? "ep" : "eps"}` : null,
+    epMinutes != null && epMinutes > 0 ? `${epMinutes} min/ep` : null,
+    ...movieMetaParts({
+      language: str(meta.language),
+      originalLanguage: str(meta["originalLanguage"]),
+      score: num(meta.score),
+    }),
+  ])
   return { parts, used }
 }
 
@@ -246,7 +287,7 @@ function branchFor(
   meta: Meta,
   subtype?: string | null,
   source?: string,
-  entryProgress?: { progressEpisodes?: number | null; progressChapters?: number | null; progressVolumes?: number | null; progress?: unknown } | null,
+  entryProgress?: EntryProgress | null,
   position?: number | null
 ): Branch {
   switch (subtype) {
@@ -287,7 +328,7 @@ export function formatLogDetails(
     mediaType?: { name?: string | null } | string | null
     position?: number | null
   }) | null | undefined,
-  log?: { entries?: EntryLike[] | null } | null
+  log?: { entries?: Array<EntryLike & EntryProgress> | null } | null
 ): string[] {
   try {
     const raw = media?.details
@@ -303,7 +344,7 @@ export function formatLogDetails(
     const effectiveMeta: Meta = effectiveSubtype ? { ...meta, subtype: effectiveSubtype } : meta
     if (Object.keys(effectiveMeta).length === 0) return []
     // Progress is per entry: the log shows the newest entry's
-    const newest = newestEntry(log?.entries) as { progressEpisodes?: number | null; progressChapters?: number | null; progressVolumes?: number | null } | null
+    const newest = newestEntry(log?.entries)
     const { parts, used } = branchFor(effectiveMeta, effectiveSubtype, media?.provider ?? undefined, newest, media?.position)
     const out = [...parts]
     // Leftover "key: value" text is only for custom media
