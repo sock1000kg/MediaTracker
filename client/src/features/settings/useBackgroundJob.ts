@@ -56,7 +56,7 @@ export function useBackgroundJob<TInput>({
     const jobQuery = useQuery({
         ...fetchJobQueryOptions(jobId),
         retry: (count, err) => !(err instanceof ApiError && err.status === 404) && count < 3,
-        refetchInterval: (q) => (isTerminal(q.state.data?.status) ? false : 1000),
+        refetchInterval: (q) => (isTerminal(q.state.data?.status) ? false : 3000),
     })
     const job = jobId ? jobQuery.data : undefined
     const notFound = jobQuery.error instanceof ApiError && jobQuery.error.status === 404

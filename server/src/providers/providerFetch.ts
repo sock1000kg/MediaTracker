@@ -122,7 +122,7 @@ export async function providerFetch(
         let res = await attempt()
         const policy = entry.retryPolicy
         for (let i = 0; policy && i < policy.retries && policy.onStatus.includes(res.status); i++) {
-            const delay = parseRetryAfter(res, 1000, 30000)
+            const delay = parseRetryAfter(res, 1000, 65000)
             if (entry.limiter) {
                 entry.limiter.pause(delay)
                 await entry.limiter.sleep(delay)

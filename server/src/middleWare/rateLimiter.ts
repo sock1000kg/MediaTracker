@@ -11,7 +11,7 @@ const createLimiter = (options: Parameters<typeof rateLimit>[0]): RequestHandler
 
 export const globalLimiter = createLimiter({
     windowMs: 60 * 1000,
-    max: 30,
+    max: 100,
     keyGenerator: (req) => {
         if (req.userId !== undefined) return `user-${req.userId}`
 
