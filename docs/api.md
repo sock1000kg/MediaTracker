@@ -58,7 +58,8 @@ The preferences shape (every key is optional):
   "theme": "light | dark | system",
   "defaultTab": "logs | medias | collections | mediaTypes | stats | settings | bookSearch | musicSearch | animeSearch | movieSearch | tvSearch | gameSearch",
   "hideLogged": { "books": true, "music": false, "anime": false, "movies": false, "tv": false, "games": false },
-  "defaultSort": { "logs": [{ "field": "date", "direction": "desc" }], "medias": [] }
+  "defaultSort": { "logs": [{ "field": "date", "direction": "desc" }], "medias": [] },
+  "hideCategories": false
 }
 ```
 
@@ -80,6 +81,8 @@ The preferences shape (every key is optional):
 | PUT | `/media/:id` | Update your own media. `creator`, `year`, `description` and `imageUrl` are kept if not sent and cleared if sent empty or `null`. Specifying `provider` or `providerId` returns `400`. |
 | DELETE | `/media/:id` | `{ confirm }`. Without `confirm: true` it returns a warning with the number of logs that would be deleted. |
 | GET | `/media/:id/children` | Direct children of an album or show (tracks or seasons). Each child's `log` includes `entryCount` and its newest entry. |
+| GET | `/media/image-proxy?url=<encoded>` | Fetches an allowlisted HTTPS cover image for canvas PNG export. Validates host allowlist, public DNS resolution, redirect targets, `image/*` content type (blocks SVG), and a 5 MB cap. Returns image bytes with `Cache-Control: private, max-age=86400` and `X-Content-Type-Options: nosniff`. |
+| POST | `/media/refresh` | `{ mediaType?, force? }`. Queues a `media.bulkRefresh` job for the current user's provider-backed logged items, ordered stalest first. Returns `202 { jobId }`, or `409 { message, jobId }` when a bulk refresh is already queued or active. When `force` is `false` (default), items refreshed within 10 minutes are skipped. |
 | POST | `/media/:id/refresh` | Re-fetches provider details using the requesting user's key where required, updating only provider fields (title, original title, year, creator, description, image, details, subtype, releaseDate, genres, external ids). Allowed when the user has logged the item (or its parent/child). Rate-limited to once per 10 minutes per item (`429`). Custom media returns `400`. For Goodreads items, if the matched Open Library work is already held by another row, merges into it and returns `200` with `{ media, mergedInto: string }`. |
 | PUT | `/media/media-log` | `{ mediaData, logData, entry?, parent? }`. Logs a search result: it creates or reuses the media (matched through external id lookup). If the user has no log: creates the log with `entry` as its first entry. If they already do: updates the log fields sent and adds `entry` as a new entry if sent (never overwrites an existing entry). Returns `{ log, media, logCreated: boolean, entryCreated: boolean }`. Some sources are enriched the first time they're logged: TMDB director/runtime/genres, and RAWG developers/description. |
 
@@ -182,7 +185,9 @@ The `details` field varies by media type and provider. For example: `pageCount`,
 | POST | `/imports/goodreads` | `multipart/form-data` with `file` (a Goodreads CSV export, max 10 MB). It's checked up front, then queued: returns `202 { jobId }`. If an import is already running, returns `409 { message, jobId }`. Not available on the demo account. |
 | POST | `/imports/mal` | `multipart/form-data` with `file` (a MyAnimeList anime or manga export in `.xml` or `.xml.gz`, max 10 MB). It's checked up front, then queued: returns `202 { jobId }`. If an import is already running, returns `409 { message, jobId }`. Not available on the demo account. |
 | POST | `/imports/letterboxd` | `multipart/form-data` with `file` (a Letterboxd data export ZIP, max 10 MB). It's checked up front, then queued: returns `202 { jobId }`. If an import is already running, returns `409 { message, jobId }`. Not available on the demo account. |
-| GET | `/jobs?name=import.goodreads&limit=10` | Your recent jobs, newest first (`limit` 1–20). Filter by `import.goodreads`, `import.mal`, or `import.letterboxd`. |
+| POST | `/imports/anilist` | `{ username }`. Queues an `import.anilist` job to import public AniList anime and manga lists. Deduplicates against existing MAL items through `idMal`. Returns `202 { jobId }` or `409 { message, jobId }`. |
+| POST | `/imports/steam` | `{ steamId, includeUnplayed? }`. Queues an `import.steam` job using the user's Steam API key, with optional RAWG enrichment when a RAWG key is configured. Returns `202 { jobId }` or `409 { message, jobId }`. |
+| GET | `/jobs?name=import.goodreads&limit=10` | Your recent jobs, newest first (`limit` 1–20). Filter by `import.goodreads`, `import.mal`, `import.letterboxd`, `import.anilist`, `import.steam`, or `media.bulkRefresh`. |
 | GET | `/jobs/:id` | `{ id, name, status, progress, result, error, createdAt, finishedAt }`. `status` is `queued`, `active`, `completed` or `failed`, and `progress` is 0–100. Other users' jobs return `404`. |
 
 A finished import's `result` is `{ imported, updated, skipped, failures: [{ row, title, reason }], failuresTruncated, notes, unmatched, liked, lists }`. Failures are capped at 500. Entries that had no AniList match are imported as bare MAL entries without covers and reported in `notes`. Letterboxd films that couldn't be matched to TMDB are imported by title and reported in `unmatched` and `notes`. Letterboxd likes are imported into the "Letterboxd likes" collection; lists are imported as collections (with films not otherwise logged imported as wishlist).

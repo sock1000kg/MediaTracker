@@ -32,7 +32,7 @@ Every outbound provider call routes through `providerFetch`, which enforces the 
 
 ## If you change this
 
-- **Hits:** `server/src/providers/providerFetch.ts`, `server/src/services/search/*`, `server/src/services/mediaRefreshService.ts`, `client/public/docs/providers.html` (docs drift test), `client/src/lib/providers.ts`
+- **Hits:** `server/src/providers/providerFetch.ts`, `server/src/services/search/*`, `server/src/services/mediaRefreshService.ts`, `server/src/services/imageProxyService.ts` (cover host allowlist & limiters), `client/public/docs/providers.html` (docs drift test), `client/src/lib/providers.ts`
 - **Does not hit:** `UserLogs`, `Collection`, `SealedLetter`
 
 ## Surfaces

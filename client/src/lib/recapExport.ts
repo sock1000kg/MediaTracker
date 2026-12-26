@@ -1,3 +1,11 @@
+/**
+ * Pure Stats Recap data builder and Library Checkout Card Canvas 2D renderer.
+ *
+ * Supports All-Media Summary (cross-media totals, named media breakdown, pace,
+ * completion, top pick per shelf) and Per-Type cards (type-specific ledger,
+ * top 3 creators, top 3 categories, optional top 3 tags, music album/track filter)
+ * in Square (1080x1080) and Story (1080x1920) formats.
+ */
 import {
   EXPORT_PALETTES,
   FONT_DISPLAY,

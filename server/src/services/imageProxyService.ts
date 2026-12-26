@@ -1,3 +1,11 @@
+/**
+ * Authenticated cover image proxy for client-side Canvas PNG exports.
+ *
+ * Flow: validate HTTPS allowlist -> resolve DNS and reject non-public IPs ->
+ * schedule through provider rate limiter -> follow up to 3 validated redirects
+ * (upgrading http://archive.org redirects to https) -> enforce image/* (no SVG)
+ * and a 5 MB streaming cap.
+ */
 import { promises as dnsPromises } from "node:dns"
 import { isIP } from "node:net"
 import { AppError } from "@/api/domain/error.js"

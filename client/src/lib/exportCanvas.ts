@@ -1,3 +1,11 @@
+/**
+ * Shared Canvas 2D export kit for Stats Recap and Collection Poster PNGs.
+ *
+ * Renders directly onto HTML5 Canvas using DESIGN.md hex tokens (no DOM capture
+ * library, no Tailwind v4 oklch issues). Cover loading tries direct browser CORS
+ * first (crossOrigin="anonymous") and falls back to GET /media/image-proxy with
+ * bounded concurrency (4 requests at a time).
+ */
 import { apiFetchBlob } from "@/api/clientWrapper"
 import { DUDE_GRID } from "@/lib/dude"
 import { coverCandidates, coverToken } from "@/lib/mediaView"

@@ -14,13 +14,14 @@ Never commit real `.env` files; they're git-ignored.
 | `PORT` | no | API port (default `5000`). |
 | `DATABASE_URL` | yes | PostgreSQL connection string, e.g. `postgresql://user:pass@localhost:5432/mydb`. Compose overrides the host to `database` inside containers; use `localhost` on the host. |
 | `ALLOWED_CORS` | yes | Comma-separated list of browser origins allowed to call the API with credentials, e.g. `https://tracker.example.com`. The dev Compose file sets `http://localhost:5173`. |
-| `RATE_LIMIT_ENABLED` | no | `true` enables the global, login, sign-up and sensitive-action rate limiters. |
+| `APP_DOMAIN` | production only | Parent cookie domain for the `HttpOnly` refresh token cookie in production (for example, `example.com`). Leave unset in local development. |
+| `RATE_LIMIT_ENABLED` | no | `true` enables the global (100 req/min), login, sign-up and sensitive-action rate limiters. |
 | `REGISTER_KEY` | yes | A shared secret required to register an account (keeps public instances invite-only). |
 | `JWT_KEY_SECRET` | yes | Signs the 15-minute access tokens. |
 | `JWT_REFRESH_SECRET` | yes | Signs the 7-day refresh tokens. |
 | `API_KEY_SECRET` | yes | Encrypts the users' stored third-party API keys. **Changing it makes the stored keys unreadable.** |
 | `CONTACT_EMAIL` | recommended | Sent in the `User-Agent` to Open Library and other providers, as they ask. |
-| `VERSION` | no | App version, sent in the `User-Agent`. |
+| `VERSION` | no | App version sent in the `User-Agent`. Baked into the production Docker image at build time through `ARG VERSION` (defaults to `dev`). A runtime env variable overrides the baked value if set. |
 
 ## Job queue
 

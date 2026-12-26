@@ -1,3 +1,10 @@
+/**
+ * Collection Poster / Collage data builder and Canvas 2D renderer.
+ *
+ * Builds an ordered Topster-style cover grid (auto, 3x3, 4x4, or 5x5) inside the
+ * shared Library Checkout Card frame. Canvas width is fixed at 1080px and height
+ * scales dynamically from the visible row count and optional title captions.
+ */
 import {
   EXPORT_PALETTES,
   FONT_DISPLAY,
