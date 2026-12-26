@@ -27,6 +27,7 @@ const sortPref = z.object({ field: z.enum(SORT_FIELDS), direction: z.enum(["asc"
 export const preferencesSchema = z.object({
     theme: z.enum(THEMES),
     defaultTab: z.enum(TABS),
+    hideCategories: z.boolean(),
     hideLogged: z.object({ books: z.boolean(), music: z.boolean(), anime: z.boolean(), movies: z.boolean(), tv: z.boolean(), games: z.boolean() }).partial().strict(),
     defaultSort: z.object({ logs: z.array(sortPref).max(3), medias: z.array(sortPref).max(3) }).partial().strict(),
 }).partial().strict()
@@ -35,6 +36,7 @@ export const preferencesSchema = z.object({
 export const preferencesPatchSchema = z.object({
     theme: z.enum(THEMES).nullable(),
     defaultTab: z.enum(TABS).nullable(),
+    hideCategories: z.boolean().nullable(),
     hideLogged: z.object({ books: z.boolean(), music: z.boolean(), anime: z.boolean(), movies: z.boolean(), tv: z.boolean(), games: z.boolean() }).partial().strict().nullable(),
     defaultSort: z.object({ logs: z.array(sortPref).max(3), medias: z.array(sortPref).max(3) }).partial().strict().nullable(),
 }).partial().strict()
@@ -44,6 +46,7 @@ const lenientSort = z.array(sortPref).max(3).optional().catch(undefined)
 export const preferencesReadSchema = z.object({
     theme: z.enum(THEMES).optional().catch(undefined),
     defaultTab: z.enum(TABS).optional().catch(undefined),
+    hideCategories: z.boolean().optional().catch(undefined),
     hideLogged: z.object({
         books: z.boolean().optional().catch(undefined),
         music: z.boolean().optional().catch(undefined),

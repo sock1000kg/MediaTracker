@@ -1,4 +1,5 @@
 import { useSyncedDefaultSort } from "@/hooks/useSyncedDefaultSort"
+import { usePreferences } from "@/hooks/usePreferences"
 import EmptyState from "@/components/EmptyState"
 import { QueryErrorNotice } from "@/components/QueryErrorNotice"
 import { PageShell } from "@/components/layout/PageShell"
@@ -62,6 +63,7 @@ const INITIAL_SORTS: SortCriterion[] = [
 const SEARCH_FIELDS = ["title", "creator"]
 
 export default function MediasSection() {
+  const { prefs } = usePreferences()
   const [loadingLine] = useState(() => pickLoadingLine())
   const queryClient = useQueryClient()
 
@@ -313,7 +315,7 @@ export default function MediasSection() {
                 {view === "list" ? (
                   <ul ref={reveal.listRef(section.key)} className="flex flex-col gap-3">
                     {visible.map((media) => (
-                      <MediaRow key={media.id} media={media} log={logByMediaId.get(media.id)} onEdit={handleEditClick} onDelete={handleDeleteClick} onLog={handleLogClick} />
+                      <MediaRow key={media.id} media={media} log={logByMediaId.get(media.id)} onEdit={handleEditClick} onDelete={handleDeleteClick} onLog={handleLogClick} hideCategories={Boolean(prefs.hideCategories)} />
                     ))}
                   </ul>
                 ) : (

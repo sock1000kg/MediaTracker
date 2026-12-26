@@ -15,10 +15,12 @@ interface MediaRowProps {
   onEdit: (media: Media) => void
   onDelete: (media: Media) => void
   onLog: (media: Media) => void
+  hideCategories?: boolean
 }
 
-export function MediaRow({ media, log, onEdit, onDelete, onLog }: MediaRowProps) {
+export function MediaRow({ media, log, onEdit, onDelete, onLog, hideCategories = false }: MediaRowProps) {
   const categories = media.genres ?? (Array.isArray(media.details?.categories) ? (media.details.categories as string[]) : [])
+  const visibleCategories = hideCategories ? [] : categories
   const metaParts = formatLogDetails(media)
   const byline = [media.creator, media.year].filter(Boolean).join(" · ")
   const rating = log ? displayRating(log.rating) : null
@@ -66,9 +68,9 @@ export function MediaRow({ media, log, onEdit, onDelete, onLog }: MediaRowProps)
 
       <ClampText text={media.provider === "bgg" || media.mediaType?.name === "boardgame" ? formatBggDescription(media.description) : (media.description ?? "")} />
 
-      {categories.length > 0 && (
+      {visibleCategories.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-1">
-          {categories.map((cat) => <span key={cat} className="tag">{cat}</span>)}
+          {visibleCategories.map((cat) => <span key={cat} className="tag">{cat}</span>)}
         </div>
       )}
 

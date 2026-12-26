@@ -11,6 +11,7 @@ export interface SortPref {
 export interface Preferences {
   theme?: ThemePref
   defaultTab?: StartTab
+  hideCategories?: boolean
   hideLogged?: { books?: boolean; music?: boolean; anime?: boolean; movies?: boolean; tv?: boolean; games?: boolean }
   defaultSort?: { logs?: SortPref[]; medias?: SortPref[] }
 }
@@ -19,6 +20,7 @@ export interface Preferences {
 export interface PreferencesPatch {
   theme?: ThemePref | null
   defaultTab?: StartTab | null
+  hideCategories?: boolean | null
   hideLogged?: { books?: boolean; music?: boolean; anime?: boolean; movies?: boolean; tv?: boolean; games?: boolean }
   defaultSort?: { logs?: SortPref[]; medias?: SortPref[] }
 }

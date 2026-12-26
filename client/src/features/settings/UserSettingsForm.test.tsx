@@ -4,8 +4,9 @@ import { fireEvent, screen, within } from "@testing-library/react"
 import { renderWithProviders } from "@/test/render"
 import { UserSettingsForm } from "./UserSettingsForm"
 
-const { setPrefMock } = vi.hoisted(() => ({
+const { setPrefMock, updatePrefsMock } = vi.hoisted(() => ({
   setPrefMock: vi.fn(),
+  updatePrefsMock: vi.fn(),
 }))
 
 vi.mock("@/api/user", () => ({
@@ -25,7 +26,7 @@ vi.mock("@/hooks/usePreferences", () => ({
   PREFS_MUTATION_KEY: ["prefs"],
   usePreferences: () => ({
     prefs: {},
-    updatePrefs: vi.fn(),
+    updatePrefs: updatePrefsMock,
   }),
 }))
 
@@ -43,6 +44,7 @@ vi.mock("@/hooks/useLogsBackdrop", () => ({
 describe("UserSettingsForm", () => {
   beforeEach(() => {
     setPrefMock.mockClear()
+    updatePrefsMock.mockClear()
   })
 
   it("renders Theme group, Page backdrops switch, and Default sort without Start on or Hide logged results", async () => {
@@ -64,6 +66,11 @@ describe("UserSettingsForm", () => {
 
     const backdropSwitch = screen.getByRole("switch", { name: "Page backdrops (the giant blue dude)" })
     expect(backdropSwitch).toHaveAttribute("aria-checked", "true")
+
+    const hideCategoriesSwitch = screen.getByRole("switch", { name: "Hide categories" })
+    expect(hideCategoriesSwitch).toHaveAttribute("aria-checked", "false")
+    fireEvent.click(hideCategoriesSwitch)
+    expect(updatePrefsMock).toHaveBeenCalledWith({ hideCategories: true })
 
     expect(screen.getByText("Default sort")).toBeInTheDocument()
 

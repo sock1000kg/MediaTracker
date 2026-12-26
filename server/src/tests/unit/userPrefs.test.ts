@@ -65,16 +65,34 @@ describe("preferences merge", () => {
         expect(preferencesPatchSchema.safeParse({ defaultSort: { logs: four } }).success).toBe(false)
         expect(preferencesSchema.safeParse({ theme: null }).success).toBe(false)
     })
+
+    test("hideCategories accepts true, false, and null and merges cleanly", () => {
+        expect(preferencesSchema.safeParse({ hideCategories: true }).success).toBe(true)
+        expect(preferencesSchema.safeParse({ hideCategories: false }).success).toBe(true)
+        expect(preferencesSchema.safeParse({ hideCategories: null }).success).toBe(false)
+        expect(preferencesPatchSchema.parse({ hideCategories: true })).toEqual({ hideCategories: true })
+        expect(preferencesPatchSchema.parse({ hideCategories: false })).toEqual({ hideCategories: false })
+        expect(preferencesPatchSchema.parse({ hideCategories: null })).toEqual({ hideCategories: null })
+        expect(mergePreferences({}, { hideCategories: true })).toEqual({ hideCategories: true })
+        expect(mergePreferences({ hideCategories: true }, { hideCategories: null })).toEqual({})
+    })
 })
 
 describe("readPreferences (lenient)", () => {
     test("drops bad fields and unknown keys, keeps good ones", () => {
         const out = readPreferences({
             theme: "neon", defaultTab: "logs", junk: 1,
+            hideCategories: "yes",
             hideLogged: { books: "yes", music: true },
             defaultSort: { logs: [{ field: "nope", direction: "asc" }], medias: [sort("title")] },
         })
         expect(out).toEqual({ defaultTab: "logs", hideLogged: { music: true }, defaultSort: { medias: [sort("title")] } })
+    })
+
+    test("preserves valid hideCategories booleans", () => {
+        expect(readPreferences({ hideCategories: true })).toEqual({ hideCategories: true })
+        expect(readPreferences({ hideCategories: false })).toEqual({ hideCategories: false })
+        expect(readPreferences({ hideCategories: 1 })).toEqual({})
     })
 
     test("non-object stored data gives {}", () => {

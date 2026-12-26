@@ -19,14 +19,16 @@ interface LogRowProps {
   extraActions?: React.ReactNode
   extraMenuItems?: React.ReactNode
   childrenLogs?: Log[]
+  hideCategories?: boolean
   /** Opens the edit dialog on a new entry. */
 }
 
-export function LogRow({ log, onEdit, onDelete, onTagClick, leading, extraActions, extraMenuItems, childrenLogs }: LogRowProps) {
+export function LogRow({ log, onEdit, onDelete, onTagClick, leading, extraActions, extraMenuItems, childrenLogs, hideCategories = false }: LogRowProps) {
   const [expanded, setExpanded] = useState(false)
   const { media } = log
   const userTags = log.tags ?? []
   const categories = media.genres ?? (Array.isArray(media.details?.categories) ? (media.details.categories as string[]) : [])
+  const visibleCategories = hideCategories ? [] : categories
   const metaParts = formatLogDetails(media, log)
   const originalTitle = media.originalTitle ?? (typeof media.details?.originalTitle === "string" ? (media.details.originalTitle as string) : null)
   const isMusic = media.mediaType?.name?.toLowerCase() === "music"
@@ -122,7 +124,7 @@ export function LogRow({ log, onEdit, onDelete, onTagClick, leading, extraAction
 
       <ClampText text={log.notes ?? ""} italic />
 
-      {(userTags.length > 0 || categories.length > 0) && (
+      {(userTags.length > 0 || visibleCategories.length > 0) && (
         <div className="mt-2 flex flex-wrap gap-1">
           {userTags.map((tag) => (
             <button
@@ -135,7 +137,7 @@ export function LogRow({ log, onEdit, onDelete, onTagClick, leading, extraAction
               #{tag.name}
             </button>
           ))}
-          {categories.map((cat) => (
+          {visibleCategories.map((cat) => (
             <span key={cat} className="tag">{cat}</span>
           ))}
         </div>

@@ -387,6 +387,36 @@ function PreferencesSection() {
           </button>
         </div>
 
+        <div className="py-4 flex items-start justify-between gap-4">
+          <div className="space-y-1">
+            <Label htmlFor="pref-hide-categories" className="text-sm font-semibold text-foreground">
+              Hide categories
+            </Label>
+            <p className="text-xs text-muted-foreground">
+              Hide provider category chips on log and media cards. Filtering by category still works.
+            </p>
+          </div>
+          <button
+            id="pref-hide-categories"
+            type="button"
+            role="switch"
+            aria-checked={Boolean(prefs.hideCategories)}
+            onClick={() => updatePrefs({ hideCategories: !prefs.hideCategories })}
+            className={cn(
+              "relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border border-border-strong transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
+              prefs.hideCategories ? "bg-primary border-primary" : "bg-muted"
+            )}
+          >
+            <span
+              aria-hidden="true"
+              className={cn(
+                "pointer-events-none block size-4 rounded-full bg-card shadow-xs transition-transform",
+                prefs.hideCategories ? "translate-x-5" : "translate-x-0.5"
+              )}
+            />
+          </button>
+        </div>
+
         <div className="pt-4">
           <fieldset className="space-y-3">
             <legend className="text-sm font-semibold text-foreground">Default sort</legend>

@@ -29,6 +29,7 @@ import { AddLogsDialog } from "./AddLogsDialog"
 import { CollectionPosterDialog } from "./CollectionPosterDialog"
 import { ViewControls } from "@/components/media-view/ViewControls"
 import { useStoredView } from "@/hooks/useStoredView"
+import { usePreferences } from "@/hooks/usePreferences"
 import { LogRow } from "@/features/logs/LogRow"
 import { LogTile } from "@/features/logs/LogTile"
 import { LogJournalDialog } from "@/features/logs"
@@ -53,6 +54,7 @@ interface CollectionDetailViewProps {
 
 /** Detail view for a single collection: items, ranking, editing, and log membership. */
 export function CollectionDetailView({ collectionId, onBack }: CollectionDetailViewProps) {
+  const { prefs } = usePreferences()
   const queryClient = useQueryClient()
   const [editDialogOpen, setEditDialogOpen] = useState(false)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
@@ -311,6 +313,7 @@ export function CollectionDetailView({ collectionId, onBack }: CollectionDetailV
             <LogTile
               key={item.log.id}
               log={item.log}
+              hideCategories={Boolean(prefs.hideCategories)}
               badge={
                 activeCollection.ranked ? (
                   <RankInput
@@ -339,6 +342,7 @@ export function CollectionDetailView({ collectionId, onBack }: CollectionDetailV
             <LogRow
               key={item.log.id}
               log={item.log}
+              hideCategories={Boolean(prefs.hideCategories)}
               onEdit={handleEditClick}
               onDelete={handleDeleteClick}
               leading={

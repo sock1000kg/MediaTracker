@@ -609,6 +609,24 @@ describe("LogRow display title and entry count", () => {
     expect(await screen.findByRole("menuitem", { name: "Edit log" })).toBeInTheDocument()
   })
 
+  it("hides provider category chips when hideCategories is true while keeping user tags", () => {
+    const taggedBookLog: Log = {
+      ...baseLog({
+        tags: [{ id: "tag-1", name: "reread" }],
+      }),
+      media: {
+        ...baseLog({}).media,
+        title: "Dune",
+        genres: ["Science Fiction", "Space Opera"],
+      },
+    }
+
+    renderWithProviders(<LogRow log={taggedBookLog} hideCategories onEdit={vi.fn()} onDelete={vi.fn()} />)
+    expect(screen.getByRole("button", { name: "Filter by tag #reread" })).toBeInTheDocument()
+    expect(screen.queryByText("Science Fiction")).not.toBeInTheDocument()
+    expect(screen.queryByText("Space Opera")).not.toBeInTheDocument()
+  })
+
   it("shows the newest entry's dates in the status line", () => {
     const entries = [
       { id: "a", logId: "l", startedAt: "2020-01-01T00:00:00.000Z", finishedAt: "2020-01-09T00:00:00.000Z", progressEpisodes: null, progressChapters: null, progressVolumes: null, name: null, note: null, edition: null, created_at: "x" },

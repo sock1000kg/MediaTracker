@@ -1,4 +1,5 @@
 import { useSyncedDefaultSort } from "@/hooks/useSyncedDefaultSort"
+import { usePreferences } from "@/hooks/usePreferences"
 import EmptyState from "@/components/EmptyState"
 import { QueryErrorNotice } from "@/components/QueryErrorNotice"
 import { PageShell } from "@/components/layout/PageShell"
@@ -60,6 +61,7 @@ const INITIAL_SORTS: SortCriterion[] = [
 const SEARCH_FIELDS = ["media.title", "media.creator"]
 
 export default function LogsSection() {
+  const { prefs } = usePreferences()
   const [loadingLine] = useState(() => pickLoadingLine())
   const [openDialog, setOpenDialog] = useState<DialogName>(null)
   const [targetLog, setTargetLog] = useState<Log | null>(null)
@@ -328,13 +330,13 @@ export default function LogsSection() {
                 {view === "list" ? (
                   <ul ref={reveal.listRef(group.key)} className="flex flex-col gap-3">
                     {visible.map((log) => (
-                      <LogRow key={log.id} log={log} onEdit={handleEditClick} onDelete={handleDeleteClick} onTagClick={handleTagClick} />
+                      <LogRow key={log.id} log={log} onEdit={handleEditClick} onDelete={handleDeleteClick} onTagClick={handleTagClick} hideCategories={Boolean(prefs.hideCategories)} />
                     ))}
                   </ul>
                 ) : (
                   <ul ref={reveal.listRef(group.key)} className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] sm:grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-x-5 gap-y-7">
                     {visible.map((log) => (
-                      <LogTile key={log.id} log={log} onEdit={handleEditClick} onDelete={handleDeleteClick} onTagClick={handleTagClick} />
+                      <LogTile key={log.id} log={log} onEdit={handleEditClick} onDelete={handleDeleteClick} onTagClick={handleTagClick} hideCategories={Boolean(prefs.hideCategories)} />
                     ))}
                   </ul>
                 )}

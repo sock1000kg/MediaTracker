@@ -18,14 +18,16 @@ interface LogTileProps {
   extraActions?: React.ReactNode
   extraMenuItems?: React.ReactNode
   childrenLogs?: Log[]
+  hideCategories?: boolean
   /** Opens the edit dialog on a new entry. */
 }
 
-export function LogTile({ log, onEdit, onDelete, onTagClick, badge, extraActions, extraMenuItems, childrenLogs }: LogTileProps) {
+export function LogTile({ log, onEdit, onDelete, onTagClick, badge, extraActions, extraMenuItems, childrenLogs, hideCategories = false }: LogTileProps) {
   const [expanded, setExpanded] = useState(false)
   const { media } = log
   const userTags = log.tags ?? []
   const categories = media.genres ?? (Array.isArray(media.details?.categories) ? (media.details.categories as string[]) : [])
+  const visibleCategories = hideCategories ? [] : categories
   const rating = displayRating(log.rating)
   const status = statusLabel(log.status)
   const newest = newestEntry(log.entries)
@@ -89,7 +91,7 @@ export function LogTile({ log, onEdit, onDelete, onTagClick, badge, extraActions
       {fromSubtitle && <p className="truncate text-xs text-muted-foreground">{fromSubtitle}</p>}
       {byline && <p className="truncate text-xs text-muted-foreground">{byline}</p>}
 
-      {(userTags.length > 0 || categories.length > 0) && (
+      {(userTags.length > 0 || visibleCategories.length > 0) && (
         <div className="flex flex-wrap gap-1 mt-1">
           {userTags.map((tag) => (
             <button
@@ -102,7 +104,7 @@ export function LogTile({ log, onEdit, onDelete, onTagClick, badge, extraActions
               #{tag.name}
             </button>
           ))}
-          {categories.map((cat) => (
+          {visibleCategories.map((cat) => (
             <span key={cat} className="tag text-[0.7rem] px-1.5 py-0.5">{cat}</span>
           ))}
         </div>
