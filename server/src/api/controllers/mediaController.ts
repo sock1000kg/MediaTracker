@@ -1,6 +1,7 @@
 import { NextFunction, Request, Response } from "express"
 import { mediaService, UpdateMediaServiceInput, CreateMediaAndLogServiceInput } from "@/services/mediaService.js"
 import { mediaRefreshService } from "@/services/mediaRefreshService.js"
+import { fetchProxiedImage } from "@/services/imageProxyService.js"
 import { getQueue } from "@/queue/index.js"
 import { idParamSchema } from "@/schemas/common.js"
 import { createMediaSchema, updateMediaSchema, deleteMediaSchema, bulkRefreshMediaSchema } from "@/schemas/mediaSchemas.js"
@@ -154,6 +155,23 @@ export const bulkRefreshMedia = async (req: Request, res: Response, next: NextFu
             { userId, attempts: 1 }
         )
         res.status(202).json({ jobId: id })
+    } catch (error) {
+        next(error)
+    }
+}
+
+export const proxyMediaImage = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+        requireUserId(req)
+        const rawUrl = req.query.url
+        if (typeof rawUrl !== "string" || rawUrl.trim() === "") {
+            throw new AppError("Missing url query parameter", 400)
+        }
+        const { buffer, contentType } = await fetchProxiedImage(rawUrl.trim())
+        res.setHeader("Content-Type", contentType)
+        res.setHeader("Cache-Control", "private, max-age=86400")
+        res.setHeader("X-Content-Type-Options", "nosniff")
+        res.status(200).send(buffer)
     } catch (error) {
         next(error)
     }

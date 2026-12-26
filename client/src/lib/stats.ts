@@ -367,8 +367,8 @@ export function topTags(logs: StatLog[], n = 10): RankedStat[] {
   return rank(groups, n)
 }
 
-/** Creators with at least 2 logs. Each creator is counted separately from media.creators. */
-export function topCreators(logs: StatLog[], n = 10): RankedStat[] {
+/** Creators with at least `minCount` logs (default 2). Each creator is counted separately from media.creators. */
+export function topCreators(logs: StatLog[], n = 10, minCount = 2): RankedStat[] {
   const groups = new Map<string, { name: string; count: number; ratings: number[] }>()
   for (const l of logs) {
     const seen = new Set<string>()
@@ -384,7 +384,7 @@ export function topCreators(logs: StatLog[], n = 10): RankedStat[] {
       if (c) add(groups, c, ratingOf(l))
     }
   }
-  return rank(groups, n, 2)
+  return rank(groups, n, minCount)
 }
 
 // --- colours ---

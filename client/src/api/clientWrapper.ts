@@ -203,3 +203,9 @@ export async function apiFetchOk(url: string, options: RequestInit = {}): Promis
   if (!res.ok) throw new Error(await errorMessageFrom(res))
   return res
 }
+
+/** Authenticated fetch returning a Blob (handles auth header and 401 refresh). */
+export async function apiFetchBlob(url: string, options: RequestInit = {}): Promise<Blob> {
+  const res = await apiFetchOk(url, options)
+  return res.blob()
+}
