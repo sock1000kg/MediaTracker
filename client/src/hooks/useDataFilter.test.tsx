@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 import { act, renderHook } from "@testing-library/react"
 import { MemoryRouter, useLocation } from "react-router-dom"
 import type { ReactNode } from "react"
-import { parseUrlSorts, useDataFilter, writeUrlSorts } from "./useDataFilter"
+import { parseUrlSorts, useDataFilter, writeUrlSorts, type SearchField } from "./useDataFilter"
 import type { SortCriterion } from "@/types/sort"
 
 interface SampleItem {
@@ -284,5 +284,83 @@ describe("useDataFilter", () => {
     expect(params.getAll("sort")).toEqual(["none"])
     expect(result.current.filter.activeSorts).toEqual([])
     expect(result.current.filter.hasExplicitSort).toBe(true)
+  })
+
+  it("matches dot-path fields and function extractors returning strings or string arrays", () => {
+    interface RichItem {
+      id: string
+      media: {
+        title: string
+        originalTitle?: string | null
+        altTitles?: Array<{ title: string }>
+      }
+      entries?: Array<{ name?: string | null }>
+    }
+
+    const richData: RichItem[] = [
+      {
+        id: "1",
+        media: {
+          title: "La Peste",
+          originalTitle: "La Peste",
+          altTitles: [{ title: "The Plague" }, { title: "Pest" }],
+        },
+        entries: [{ name: null }, { name: "Re-read in translation" }],
+      },
+      {
+        id: "2",
+        media: {
+          title: "Parasite",
+          originalTitle: "기생충",
+          altTitles: [{ title: "Gisaengchung" }],
+        },
+        entries: [{ name: "Director's Cut" }],
+      },
+      {
+        id: "3",
+        media: {
+          title: "Dune",
+          originalTitle: null,
+        },
+      },
+    ]
+
+    const richSearchFields: SearchField<RichItem>[] = [
+      "media.title",
+      (item) => item.media.originalTitle,
+      (item) => item.media.altTitles?.map((a) => a.title),
+      (item) => item.entries?.map((e) => e.name),
+    ]
+
+    const { result } = renderHook(() =>
+      useDataFilter({
+        data: richData,
+        searchFields: richSearchFields,
+      })
+    )
+
+    // Matches array extractor case-insensitively
+    act(() => {
+      result.current.setSearchQuery("the plague")
+    })
+    expect(result.current.processedData.map((d) => d.id)).toEqual(["1"])
+
+    // Matches entries[].name array extractor with null entries present
+    act(() => {
+      result.current.setSearchQuery("translation")
+    })
+    expect(result.current.processedData.map((d) => d.id)).toEqual(["1"])
+
+    // Matches single-string extractor (originalTitle)
+    act(() => {
+      result.current.setSearchQuery("기생충")
+    })
+    expect(result.current.processedData.map((d) => d.id)).toEqual(["2"])
+
+    // Matches dot-path field alongside extractors
+    act(() => {
+      result.current.setSearchQuery("dune")
+    })
+    expect(result.current.processedData.map((d) => d.id)).toEqual(["3"])
   })
 })

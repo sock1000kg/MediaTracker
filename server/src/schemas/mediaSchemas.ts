@@ -179,6 +179,12 @@ export const deleteMediaSchema = z.object({
 })
 export type DeleteMediaDto = z.infer<typeof deleteMediaSchema>
 
+export const altTitleInputSchema = z.object({
+    title: z.string().trim().min(1),
+    kind: z.enum(["original", "alternate"]).optional(),
+    language: z.string().trim().min(1).nullable().optional(),
+})
+
 // Create schema specifically for searched up medias (due to missing info)
 export const searchMediaSchema = z.object({ 
     title: titleSchema,
@@ -199,6 +205,8 @@ export const searchMediaSchema = z.object({
     details: detailsSchema.optional(),
     subtype: subtypeSchema.optional(),
     releaseDate: releaseDateSchema.optional(),
+    originalTitle: z.string().trim().min(1).nullable().optional(),
+    altTitles: z.array(altTitleInputSchema).optional(),
     syncedAt: z.date().nullable().optional(),
     syncCheckedAt: z.date().nullable().optional(),
     externalIds: z.array(z.object({

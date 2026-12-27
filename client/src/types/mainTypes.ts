@@ -21,6 +21,12 @@ export interface MediaCreatorItem {
   role: string
 }
 
+export interface MediaAltTitleItem {
+  title: string
+  kind: "original" | "alternate"
+  language?: string | null
+}
+
 export interface Media {
   id: string
   userId: string
@@ -38,6 +44,7 @@ export interface Media {
   position?: number | null
   subtype?: "album" | "track" | "show" | "season" | null
   originalTitle?: string | null
+  altTitles?: MediaAltTitleItem[]
   releaseDate?: string | null
   syncedAt?: string | null
   syncCheckedAt?: string | null

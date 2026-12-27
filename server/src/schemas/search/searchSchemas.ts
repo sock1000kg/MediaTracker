@@ -1,6 +1,6 @@
 import { z } from "zod"
 import { uuidSchema } from "@/schemas/common.js"
-import { searchMediaSchema } from "@schemas/mediaSchemas.js"
+import { altTitleInputSchema, searchMediaSchema } from "@schemas/mediaSchemas.js"
 import { searchLogSchema } from "@/schemas/logSchemas.js"
 import { entryInputSchema } from "@/schemas/entrySchemas.js"
 import { isStoredAsReceived } from "@/providers/registry.js"
@@ -104,11 +104,7 @@ export const searchResultSchema = z.object({
     subtype: z.enum(["album", "track", "show", "season"]).nullable().optional(),
     releaseDate: z.string().nullable().optional(),
     originalTitle: z.string().nullable().optional(),
-    altTitles: z.array(z.object({
-        title: z.string().trim().min(1),
-        kind: z.enum(["original", "alternate"]).optional(),
-        language: z.string().trim().min(1).nullable().optional(),
-    })).optional(),
+    altTitles: z.array(altTitleInputSchema).optional(),
     // The edition the search matched (books): its title and language, when they are known
     edition: z.object({
         title: z.string().optional(),

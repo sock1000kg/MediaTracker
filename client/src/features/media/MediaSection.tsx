@@ -33,7 +33,7 @@ import { ConfirmDeleteDialog } from "@/components/dialogs/ConfirmDeleteDialog"
 import EntityDialog from "@/components/dialogs/EntityDialog"
 import { LogJournalDialog } from "@/features/logs"
 import { AVAILABLE_SORT_FIELDS_MEDIAS, type SortCriterion, type SortField } from "@/types/sort"
-import { useDataFilter } from "@/hooks/useDataFilter"
+import { useDataFilter, type SearchField } from "@/hooks/useDataFilter"
 import { DataControls } from "@/components/ui/DataControls"
 import { lettersBaseKey } from "@/queryOptions/letterQueryOptions"
 
@@ -60,7 +60,12 @@ type MediaGroup = (typeof GROUPS)[number]
 const INITIAL_SORTS: SortCriterion[] = [
   { id: "date", field: "date", direction: "desc" }
 ]
-const SEARCH_FIELDS = ["title", "creator"]
+const SEARCH_FIELDS: SearchField<Media>[] = [
+  "title",
+  "originalTitle",
+  "creator",
+  (media) => media.altTitles?.map((a) => a.title),
+]
 
 export default function MediasSection() {
   const { prefs } = usePreferences()

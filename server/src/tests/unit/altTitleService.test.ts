@@ -10,6 +10,8 @@ import {
     MAX_ALT_TITLES_PER_MEDIA,
 } from "@/services/altTitleService.js"
 import type { DbClient } from "@/db.js"
+import { searchMediaSchema } from "@/schemas/mediaSchemas.js"
+import { createMediaAndLogSchema } from "@/schemas/search/searchSchemas.js"
 
 function makeMockDb(existingCount = 0) {
     return {
@@ -229,6 +231,45 @@ describe("altTitleService", () => {
             const db = makeMockDb()
             await clearMediaAltTitles("m1", db as unknown as DbClient)
             expect(db.mediaAltTitle.deleteMany).toHaveBeenCalledWith({ where: { mediaId: "m1" } })
+        })
+    })
+
+    describe("searchMediaSchema altTitle pass-through", () => {
+        const baseMedia = {
+            title: "Parasite",
+            mediaType: "movie",
+            creator: "Bong Joon-ho",
+            year: "2019",
+            description: null,
+            source: "tmdb",
+            imageUrl: null,
+            sourceId: "496243",
+            originalTitle: " 기생충 ",
+            altTitles: [
+                { title: " 기생충 ", kind: "original" as const, language: " ko " },
+                { title: "Gisaengchung", kind: "alternate" as const, language: "ko-Latn" },
+            ],
+        }
+
+        it("preserves originalTitle and altTitles in searchMediaSchema.parse", () => {
+            const parsed = searchMediaSchema.parse(baseMedia)
+            expect(parsed.originalTitle).toBe("기생충")
+            expect(parsed.altTitles).toEqual([
+                { title: "기생충", kind: "original", language: "ko" },
+                { title: "Gisaengchung", kind: "alternate", language: "ko-Latn" },
+            ])
+        })
+
+        it("forwards originalTitle and altTitles through createMediaAndLogSchema", () => {
+            const parsed = createMediaAndLogSchema.parse({
+                mediaData: baseMedia,
+                logData: { status: "completed" },
+            })
+            expect(parsed.mediaData.originalTitle).toBe("기생충")
+            expect(parsed.mediaData.altTitles).toEqual([
+                { title: "기생충", kind: "original", language: "ko" },
+                { title: "Gisaengchung", kind: "alternate", language: "ko-Latn" },
+            ])
         })
     })
 })

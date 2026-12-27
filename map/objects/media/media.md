@@ -19,6 +19,7 @@ An item is whatever the provider counts as one item — never split or join into
 ## Shape
 
 - `Media` table with `provider` (`IdSource?`), `providerId`, `subtype` (`MediaSubtype?`: `album`, `track`, `show`, `season`), `parentId` (self-relation for album→track and show→season), `details` (JSONB), `syncedAt`, `syncCheckedAt`, `purgedAt` — `server/src/prisma/schema.prisma:76`
+- `MediaAltTitle` table (`TitleKind`: `original` | `alternate`), deduped on `(mediaId, titleKey)` and capped at 25 per media via `server/src/services/altTitleService.ts`; `originalTitle` is derived from `altTitles` in `server/src/repositories/mediaFormat.ts` rather than stored as a column on `Media`
 - Strict per-subtype `details` Zod validation rejecting unknown keys (`validateDetails`) — `server/src/schemas/detailsSchemas.ts:147`
 - Canonical write helper (`applySearchResultToMedia`) — `server/src/services/applySearchResult.ts:40`
 - Goodreads→Open Library edition dedupe (`mergeMediaInto`) — `server/src/services/mediaMergeService.ts:128`
@@ -26,7 +27,7 @@ An item is whatever the provider counts as one item — never split or join into
 
 ## Connected to
 
-- **owns:** [media-external-id.md](media-external-id.md), child `Media` rows (tracks/seasons via `parentId`)
+- **owns:** [media-external-id.md](media-external-id.md), `MediaAltTitle` (original and alternate titles, deduped on `(mediaId, titleKey)`), child `Media` rows (tracks/seasons via `parentId`)
 - **owned-by:** [media-type-and-taxonomy.md](media-type-and-taxonomy.md) (`mediaTypeId`); custom items owned by [../auth/user.md](../auth/user.md)
 - **joins:** [../journaling/user-log.md](../journaling/user-log.md), [media-type-and-taxonomy.md](media-type-and-taxonomy.md) (`MediaGenre`, `MediaCreator`)
 - **looks-like-but-is-not:** [../journaling/user-log.md](../journaling/user-log.md) — `Media` is shared catalog metadata; per-user status/rating/notes live on `UserLogs`

@@ -7,10 +7,15 @@ interface FilterableField<T> {
   id: string
 }
 
+export type SearchField<T> =
+  | keyof T
+  | string
+  | ((item: T) => string | readonly (string | null | undefined)[] | null | undefined)
+
 interface UseDataFilterProps<T> {
   data: T[]
   initialSorts?: SortCriterion[]
-  searchFields: (keyof T | string)[] // Fields to search (e.g. "media.title")
+  searchFields: SearchField<T>[] // Fields or extractors to search (e.g. "media.title")
   filterableFields?: FilterableField<T>[]
   getSortValue?: (item: T, field: SortField) => string | number | Date | null | undefined
   /** When true and rendered inside a React Router context, syncs search query and active filters to URL search params. */
@@ -292,9 +297,16 @@ export function useDataFilter<T>({
     if (searchQuery) {
       const lowerQ = searchQuery.toLowerCase()
       result = result.filter(item => {
-        // Simple nested property accessor
-        return searchFields.some(path => { // path ex: "media.title"
-          const val = path.toString().split('.') // Becomes: ["media", "title"]
+        return searchFields.some(field => {
+          if (typeof field === "function") {
+            const val = field(item)
+            if (Array.isArray(val)) {
+              return val.some(v => typeof v === "string" && v.toLowerCase().includes(lowerQ))
+            }
+            return String(val ?? "").toLowerCase().includes(lowerQ)
+          }
+          // Simple nested property accessor (ex: "media.title")
+          const val = field.toString().split('.') // Becomes: ["media", "title"]
             .reduce<unknown>((obj, key) => (obj as Record<string, unknown>)?.[key], item)
           return String(val ?? "").toLowerCase().includes(lowerQ)
         })

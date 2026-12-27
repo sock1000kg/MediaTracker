@@ -28,7 +28,7 @@ import { letterSummaryQueryOptions } from "@/queryOptions/letterQueryOptions"
 
 // --- NEW IMPORTS ---
 import { DataControls } from "@/components/ui/DataControls" 
-import { useDataFilter } from "@/hooks/useDataFilter"
+import { useDataFilter, type SearchField } from "@/hooks/useDataFilter"
 import { AVAILABLE_SORT_FIELDS_LOGS, type SortCriterion, type SortField } from "@/types/sort"
 import type { DialogName, Log } from "@/types/mainTypes"
 import { logDateOf } from "@/lib/logEntries"
@@ -58,7 +58,13 @@ const getLogSortValue = (log: Log, field: SortField) => {
 const INITIAL_SORTS: SortCriterion[] = [
   { id: "date", field: "date", direction: "desc" }
 ]
-const SEARCH_FIELDS = ["media.title", "media.creator"]
+const SEARCH_FIELDS: SearchField<Log>[] = [
+  "media.title",
+  "media.originalTitle",
+  "media.creator",
+  (log) => log.media.altTitles?.map((a) => a.title),
+  (log) => log.entries?.map((e) => e.name),
+]
 
 export default function LogsSection() {
   const { prefs } = usePreferences()
