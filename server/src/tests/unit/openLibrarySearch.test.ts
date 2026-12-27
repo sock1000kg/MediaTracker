@@ -1,4 +1,6 @@
+import { jest } from '@jest/globals'
 import { OpenLibraryService, isJunkSubject } from '@/services/search/openLibrarySearchService.js'
+import { promoteGoodreadsToOpenLibrary } from '@/services/openLibrarySyncService.js'
 import { bookSearchQuerySchema } from '@/schemas/search/bookSchemas.js'
 
 const svc = new OpenLibraryService()
@@ -107,5 +109,115 @@ describe('matched edition', () => {
     it('has no edition when Open Library names none', () => {
         const [r] = svc.mapResults([doc({})] as never)
         expect(r.edition).toBeUndefined()
+        expect(r.altTitles).toBeUndefined()
+    })
+
+    it('extracts distinct edition titles with normalized languages into altTitles, excluding canonical title', () => {
+        const [r] = svc.mapResults([doc({
+            editions: {
+                docs: [
+                    { title: "L'étranger", language: ['fre'] },
+                    { title: 'The Stranger', language: ['eng'] },
+                    { title: 'the stranger', language: ['eng'] },
+                    { title: 'Der Fremde', language: ['/languages/ger'] },
+                    { title: 'El extranjero', language: ['spa'] },
+                ],
+            },
+        })] as never)
+        expect(r.altTitles).toEqual([
+            { title: 'The Stranger', kind: 'alternate', language: 'English' },
+            { title: 'Der Fremde', kind: 'alternate', language: 'German' },
+            { title: 'El extranjero', kind: 'alternate', language: 'Spanish' },
+        ])
+        expect(r.edition).toEqual({ title: "L'étranger", language: 'French' })
+    })
+})
+
+describe('promoteGoodreadsToOpenLibrary altTitles', () => {
+    it('writes Open Library edition titles to MediaAltTitle additively without adding raw Goodreads title', async () => {
+        const mediaAltTitleDeleteMany = jest.fn(async () => ({ count: 0 }))
+        const mediaAltTitleCount = jest.fn(async () => 0)
+        const mediaAltTitleCreateMany = jest.fn(async () => ({ count: 2 }))
+        const mockDb = {
+            mediaExternalId: {
+                findFirst: jest.fn(async () => null),
+                createMany: jest.fn(async () => ({ count: 0 })),
+            },
+            media: {
+                findFirst: jest.fn(async () => null),
+                findUnique: jest.fn(async () => ({ user: { username: 'system' } })),
+                update: jest.fn(async () => ({})),
+            },
+            mediaAltTitle: {
+                deleteMany: mediaAltTitleDeleteMany,
+                count: mediaAltTitleCount,
+                createMany: mediaAltTitleCreateMany,
+            },
+            mediaGenre: {
+                findMany: jest.fn(async () => []),
+                createMany: jest.fn(async () => ({ count: 0 })),
+            },
+            genre: {
+                findMany: jest.fn(async () => []),
+                upsert: jest.fn(),
+            },
+            mediaCreator: {
+                findMany: jest.fn(async () => []),
+                createMany: jest.fn(async () => ({ count: 0 })),
+            },
+            creator: {
+                findMany: jest.fn(async () => []),
+                upsert: jest.fn(),
+            },
+        }
+
+        const outcome = await promoteGoodreadsToOpenLibrary(
+            {
+                id: 'media-1',
+                title: 'Raw Goodreads Edition Title (Series, #1)',
+                year: 1942,
+                description: null,
+                imageUrl: null,
+                creator: 'Albert Camus',
+                providerId: 'gr-123',
+            },
+            {
+                key: '/works/OL1W',
+                title: "L'étranger",
+                editions: {
+                    docs: [
+                        { title: "L'étranger", language: ['fre'] },
+                        { title: 'The Stranger', language: ['eng'] },
+                        { title: 'Der Fremde', language: ['/languages/ger'] },
+                    ],
+                },
+            } as never,
+            { db: mockDb as never }
+        )
+
+        expect(outcome).toEqual({ outcome: 'promoted' })
+        // replaceAlternates must remain omitted/false so only kind:"original" is cleared
+        expect(mediaAltTitleDeleteMany).toHaveBeenCalledWith({
+            where: { mediaId: 'media-1', kind: 'original' },
+        })
+        expect(mediaAltTitleCreateMany).toHaveBeenCalledWith({
+            data: [
+                {
+                    mediaId: 'media-1',
+                    title: 'The Stranger',
+                    titleKey: 'the stranger',
+                    kind: 'alternate',
+                    language: 'English',
+                },
+                {
+                    mediaId: 'media-1',
+                    title: 'Der Fremde',
+                    titleKey: 'der fremde',
+                    kind: 'alternate',
+                    language: 'German',
+                },
+            ],
+            skipDuplicates: true,
+        })
     })
 })

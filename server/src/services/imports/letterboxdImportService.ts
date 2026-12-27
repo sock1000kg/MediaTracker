@@ -736,6 +736,7 @@ export class LetterboxdImportService {
             const userLogHit = !catalogueHit ? userMediaByKey.get(letterboxdFilmKey(f.name, f.year)) : null
 
             let mediaData: BatchRowItem["mediaData"]
+            let originalTitle: string | null = null
             let externalIds: { provider: string; id: string }[] = []
             let genres: string[] | null = null
             let creators: { name: string; role?: string }[] | null = null
@@ -800,6 +801,7 @@ export class LetterboxdImportService {
                     ]
                     genres = res.genres ?? null
                     creators = res.creators ?? null
+                    originalTitle = res.originalTitle ?? null
                 } else {
                     // Miss with no TMDB match or no TMDB key
                     unmatchedCount++
@@ -822,6 +824,7 @@ export class LetterboxdImportService {
             validItems.push({
                 rowNum: i + 1,
                 title: f.name,
+                originalTitle,
                 genres,
                 creators: creators ?? null,
                 externalIds,

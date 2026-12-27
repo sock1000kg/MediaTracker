@@ -112,14 +112,21 @@ describe('mapRawgGame', () => {
 })
 
 describe('parseRawgDetails', () => {
-    it('parses developers, publishers, description, categories', () => {
+    it('parses developers, publishers, description, categories, and alternativeNames', () => {
         expect(parseRawgDetails({
             developers: [{ name: 'CD PROJEKT RED' }, { name: 'CD PROJEKT RED' }], publishers: [{ name: 'Bandai' }],
             description_raw: '  A game.  ', genres: [{ name: 'RPG' }], tags: [{ name: 'Co-op', language: 'eng' }, { name: 'Steam Cloud', language: 'eng' }],
-        })).toEqual({ developers: ['CD PROJEKT RED'], publishers: ['Bandai'], description: 'A game.', categories: ['RPG', 'Co-op'] })
+            alternative_names: ['  TW3  ', 'tw3', 'Wild Hunt', ...Array.from({ length: 12 }, (_, i) => `Alt ${i}`)],
+        })).toEqual({
+            developers: ['CD PROJEKT RED'],
+            publishers: ['Bandai'],
+            description: 'A game.',
+            categories: ['RPG', 'Co-op'],
+            alternativeNames: ['TW3', 'Wild Hunt', 'Alt 0', 'Alt 1', 'Alt 2', 'Alt 3', 'Alt 4', 'Alt 5', 'Alt 6', 'Alt 7'],
+        })
     })
     it('empty', () => {
-        expect(parseRawgDetails({})).toEqual({ developers: [], publishers: [], description: null, categories: null })
+        expect(parseRawgDetails({})).toEqual({ developers: [], publishers: [], description: null, categories: null, alternativeNames: [] })
     })
 })
 
@@ -211,17 +218,22 @@ describe('RawgSearchService.getGame (fetch by id, full SearchResult)', () => {
     const svc = new RawgSearchService()
     afterEach(() => { jest.restoreAllMocks() })
     const body = {
-        id: 3498, name: 'GTA V', released: '2013-09-17', background_image: 'https://media.rawg.io/g.jpg',
+        id: 3498, name: 'GTA V', alternative_names: ['Grand Theft Auto V', 'GTA 5'],
+        released: '2013-09-17', background_image: 'https://media.rawg.io/g.jpg',
         rating: 4.4, metacritic: 96, playtime: 70,
         developers: [{ name: 'Rockstar North' }], publishers: [{ name: 'Rockstar Games' }],
         description_raw: ' Open world. ', genres: [{ name: 'Action' }], tags: [],
     }
 
-    it('returns the mapped game with creators, description, publishers and score', async () => {
+    it('returns the mapped game with creators, description, publishers, altTitles and score', async () => {
         jest.spyOn(global, 'fetch').mockResolvedValue(new Response(JSON.stringify(body), { status: 200 }))
         const r = await svc.getGame(3498, { apiKey: KEY })
         expect(r).toMatchObject({
             title: 'GTA V', year: '2013', sourceId: 'game-3498', imageUrl: 'https://media.rawg.io/g.jpg',
+            altTitles: [
+                { title: 'Grand Theft Auto V', kind: 'alternate' },
+                { title: 'GTA 5', kind: 'alternate' },
+            ],
             creator: 'Rockstar North', creators: [{ name: 'Rockstar North', role: 'developer' }],
             description: 'Open world.', genres: ['Action'],
         })

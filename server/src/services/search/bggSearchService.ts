@@ -10,6 +10,7 @@ import { AppError } from "@/api/domain/error.js"
 import { unexpectedShape } from "./providerErrors.js"
 import { providerFetch } from "@/providers/providerFetch.js"
 import { getUserApiKey as getRegistryUserApiKey } from "@/providers/auth.js"
+import { collectAlternateTitles } from "@/services/altTitleService.js"
 
 // Host quirk: must use boardgamegeek.com without www; www redirects or fails Cloudflare/token auth for XMLAPI2.
 const BASE_URL = "https://boardgamegeek.com/xmlapi2"
@@ -57,6 +58,10 @@ export function parseBggXml(xml: string): Record<string, unknown> {
 export function mapBggThing(item: BggThingItem): SearchResult {
     const id = String(item["@_id"])
     const title = getPrimaryName(item.name)
+    const altTitles = collectAlternateTitles(
+        (item.name ?? []).filter(n => n["@_type"] === "alternate").map(n => n["@_value"]),
+        { exclude: [title], max: 10 }
+    )
     const yearVal = item.yearpublished?.["@_value"]
     const year = yearVal != null && /^\d{4}$/.test(String(yearVal)) ? String(yearVal) : null
 
@@ -94,6 +99,7 @@ export function mapBggThing(item: BggThingItem): SearchResult {
     return {
         mediaType: "boardgame",
         title,
+        ...(altTitles.length > 0 ? { altTitles } : {}),
         creator: designers.length > 0 ? designers.join(", ") : null,
         creators: designers.map(name => ({ name, role: "designer" })),
         year,

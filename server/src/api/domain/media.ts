@@ -417,13 +417,14 @@ export async function applyMediaEnrichment(enrichment: PendingMediaEnrichment, c
         }
     }
     if (enrichment.rawg?.existingId) {
-        const { existingId, creator, creators, description, genres, patch } = enrichment.rawg
+        const { existingId, existingTitle, creator, creators, description, genres, altTitles, patch } = enrichment.rawg
         try {
             await mergeMediaDetails(existingId, patch, client)
             if (creator) await setMediaCreatorIfNull(existingId, creator, client)
             if (description) await setMediaDescriptionIfNull(existingId, description, client)
             if (genres) await setMediaGenres(existingId, genres, "game", client)
             if (creators) await setMediaCreators(existingId, creators, "game", creator, client)
+            if (altTitles && altTitles.length > 0) await addMediaAltTitles(existingId, existingTitle, altTitles, client)
         } catch (error: unknown) {
             console.warn("Failed to store RAWG details:", error)
         }

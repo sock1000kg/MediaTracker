@@ -286,6 +286,7 @@ export class MediaRefreshService {
         await applySearchResultToMedia(media, game, {
             mediaTypeName: "game",
             keepDetails: ["score", "scoreScale", "metacritic", "avgPlaytimeHours", "publishers", "platforms"],
+            replaceAlternates: true,
             externalIds: recordRawgExternalId && game.sourceId
                 ? [{ provider: "rawg", externalId: game.sourceId }]
                 : undefined,
@@ -330,6 +331,7 @@ export class MediaRefreshService {
             const anilistId = /^(?:anime|manga)-(\d+)$/.exec(match.sourceId ?? "")?.[1]
             await applySearchResultToMedia(media, match, {
                 mediaTypeName: kind,
+                replaceAlternates: true,
                 data: { provider: "anilist", providerId: match.sourceId },
                 externalIds: [
                     ...(media.providerId ? [{ provider: "mal", externalId: media.providerId }] : []),
@@ -353,6 +355,7 @@ export class MediaRefreshService {
         const mapped = await anilistSearchService.getById(anilistId, kind)
         await applySearchResultToMedia(media, mapped, {
             mediaTypeName: kind,
+            replaceAlternates: true,
             externalIds: (mapped.externalIds ?? []).map(e => ({ provider: e.provider, externalId: e.id })),
         })
     }
@@ -375,7 +378,7 @@ export class MediaRefreshService {
 
         let doc: OpenLibraryBook | null = null
 
-        const DOC_FIELDS = "key,isbn,title,author_name,cover_i,number_of_pages_median,publisher,subject,first_publish_year"
+        const DOC_FIELDS = "key,isbn,title,author_name,cover_i,number_of_pages_median,publisher,subject,first_publish_year,editions,editions.title,editions.language"
 
         if (olWorkKey) {
             doc = await openLibraryService.findDocByWorkKey(olWorkKey, DOC_FIELDS)
@@ -408,7 +411,7 @@ export class MediaRefreshService {
             throw new AppError("The provider no longer has this item", 404)
         }
         const thing = await bggSearchService.getThing(thingId, { userId })
-        await applySearchResultToMedia(media, thing, { mediaTypeName: "boardgame" })
+        await applySearchResultToMedia(media, thing, { mediaTypeName: "boardgame", replaceAlternates: true })
     }
 
     private async refreshMusic(_userId: string, media: RefreshableMedia, _details: Record<string, unknown>) {

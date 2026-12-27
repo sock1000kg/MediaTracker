@@ -39,6 +39,7 @@ export const rawgSearchResponseSchema = z.object({
 export const rawgGameDetailsSchema = z.object({
     id: nl(z.number()),
     name: nl(z.string()),
+    alternative_names: z.array(z.string()).nullish(),
     released: nl(z.string()),
     background_image: nl(z.string()),
     metacritic: nl(z.number()),

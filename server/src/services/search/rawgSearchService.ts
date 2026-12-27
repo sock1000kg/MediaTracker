@@ -9,6 +9,7 @@ import { getUserApiKey as getRegistryUserApiKey } from "@/providers/auth.js"
 import { AppError } from "@/api/domain/error.js"
 import prisma from "@/prismaClient.js"
 import { findMediaByProviderId } from "@/repositories/mediaRepository.js"
+import { AltTitleInput, collectAlternateTitles } from "@/services/altTitleService.js"
 
 const BASE_URL = "https://api.rawg.io/api/games"
 const PAGE_SIZE = 20
@@ -104,6 +105,7 @@ export type GameDetails = {
     publishers: string[]
     description: string | null
     categories: string[] | null
+    alternativeNames: string[]
 }
 
 const names = (list?: Named[] | null): string[] =>
@@ -116,6 +118,7 @@ export function parseRawgDetails(raw: unknown): GameDetails {
         publishers: names(d.publishers),
         description: sanitizeDescription(d.description_raw) || null,
         categories: cleanRawgCategories(d.genres, d.tags),
+        alternativeNames: collectAlternateTitles(d.alternative_names ?? [], { max: 10 }).map(a => a.title),
     }
 }
 
@@ -168,8 +171,10 @@ export class RawgSearchService {
         const d = checked.data
         const base = mapRawgGame({ ...d, id, slug: null })
         const details = parseRawgDetails(d)
+        const altTitles = details.alternativeNames.map(title => ({ title, kind: "alternate" as const }))
         return {
             ...base,
+            ...(altTitles.length > 0 ? { altTitles } : {}),
             creator: details.developers.length ? details.developers.join(", ") : null,
             creators: details.developers.map(name => ({ name, role: "developer" })),
             description: details.description,
@@ -210,9 +215,11 @@ export const rawgSearchService = new RawgSearchService()
 
 export type RawgEnrichment = {
     existingId: string | null // set when the row already exists and must be updated after the transaction
+    existingTitle: string
     creator: string | null
     creators: { name: string; role: string }[]
     genres: string[] | null
+    altTitles: { title: string; kind: "alternate" }[] | null
     description: string | null
     patch: { publishers: string[] | null }
 }
@@ -222,7 +229,7 @@ export type RawgEnrichment = {
 // Never throws: failures (incl. missing/invalid key) are warned about (message only) and the log still succeeds.
 export async function enrichRawgOnLog(
     userId: string,
-    mediaData: { source: string, sourceId: string | null, creator?: string | null, description?: string | null, details?: unknown }
+    mediaData: { source: string, sourceId: string | null, creator?: string | null, description?: string | null, details?: unknown, altTitles?: AltTitleInput[] }
 ): Promise<RawgEnrichment | null> {
     try {
         const existing = await findMediaByProviderId(mediaData.source, mediaData.sourceId, prisma)
@@ -237,6 +244,7 @@ export async function enrichRawgOnLog(
         const details = await rawgSearchService.fetchGameDetails(userId, gameId)
         const developers = details.developers.length ? details.developers.join(", ") : null
         const developersStructured = details.developers.map(name => ({ name, role: "developer" }))
+        const altTitles = details.alternativeNames.map(title => ({ title, kind: "alternate" as const }))
         const patch = {
             publishers: details.publishers.length ? details.publishers : null,
         }
@@ -244,9 +252,11 @@ export async function enrichRawgOnLog(
         if (existing) {
             return {
                 existingId: existing.id,
+                existingTitle: existing.title,
                 creator: existing.creator ? null : developers,
                 creators: developersStructured,
                 genres: details.categories && details.categories.length > 0 ? details.categories : null,
+                altTitles: altTitles.length > 0 ? altTitles : null,
                 description: existing.description ? null : details.description,
                 patch,
             }
@@ -258,6 +268,9 @@ export async function enrichRawgOnLog(
         }
         if (details.categories && details.categories.length > 0) {
             ;(mediaData as Record<string, unknown>).genres = details.categories
+        }
+        if (altTitles.length > 0) {
+            mediaData.altTitles = altTitles
         }
         mediaData.details = { ...(mediaData.details as object ?? {}), ...patch }
         return null

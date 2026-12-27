@@ -22,6 +22,43 @@ export function altTitleKey(title: string): string {
     return title.trim().toLowerCase().replace(/\s+/g, " ")
 }
 
+export function collectAlternateTitles(
+    candidates: Iterable<string | { title?: string | null; language?: string | null } | null | undefined>,
+    opts: { exclude?: readonly (string | null | undefined)[]; max?: number } = {}
+): Array<{ title: string; kind: "alternate"; language?: string }> {
+    const max = opts.max ?? Infinity
+    if (max <= 0) return []
+
+    const seen = new Set<string>()
+    for (const ex of opts.exclude ?? []) {
+        if (typeof ex === "string") {
+            const key = altTitleKey(ex)
+            if (key) seen.add(key)
+        }
+    }
+
+    const out: Array<{ title: string; kind: "alternate"; language?: string }> = []
+    for (const raw of candidates) {
+        if (out.length >= max) break
+        if (!raw) continue
+
+        const rawTitle = typeof raw === "string" ? raw : raw.title
+        if (typeof rawTitle !== "string") continue
+        const title = rawTitle.trim()
+        if (!title) continue
+
+        const key = altTitleKey(title)
+        if (!key || seen.has(key)) continue
+        seen.add(key)
+
+        const rawLang = typeof raw === "string" ? null : raw.language
+        const language = typeof rawLang === "string" && rawLang.trim() ? rawLang.trim() : undefined
+        out.push(language ? { title, kind: "alternate", language } : { title, kind: "alternate" })
+    }
+
+    return out
+}
+
 export function normalizeAltTitles(
     canonicalTitle: string,
     inputs: readonly AltTitleInput[] | null | undefined,

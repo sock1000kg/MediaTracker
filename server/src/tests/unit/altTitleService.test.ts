@@ -1,6 +1,7 @@
 import { jest, describe, it, expect, beforeEach } from "@jest/globals"
 import {
     altTitleKey,
+    collectAlternateTitles,
     combineAltTitles,
     normalizeAltTitles,
     addMediaAltTitles,
@@ -28,6 +29,35 @@ describe("altTitleService", () => {
     describe("altTitleKey", () => {
         it("trims, lowercases, and collapses internal whitespace", () => {
             expect(altTitleKey("  Sen   to\tChihiro\nno  Kamikakushi  ")).toBe("sen to chihiro no kamikakushi")
+        })
+    })
+
+    describe("collectAlternateTitles", () => {
+        it("deduplicates by collapsed whitespace key, excludes matches, omits blank language, and enforces max", () => {
+            const result = collectAlternateTitles(
+                [
+                    null,
+                    "   ",
+                    "Foo   Bar",
+                    "  foo bar ",
+                    { title: "Excluded  Title", language: "English" },
+                    { title: "Second", language: "   " },
+                    { title: "Third", language: "  French  " },
+                    "Fourth",
+                ],
+                { exclude: ["excluded title", null], max: 2 }
+            )
+            expect(result).toEqual([
+                { title: "Foo   Bar", kind: "alternate" },
+                { title: "Second", kind: "alternate" },
+            ])
+        })
+
+        it("preserves non-empty trimmed language and handles max <= 0", () => {
+            expect(
+                collectAlternateTitles([{ title: "Der Fremde", language: " German " }])
+            ).toEqual([{ title: "Der Fremde", kind: "alternate", language: "German" }])
+            expect(collectAlternateTitles(["A"], { max: 0 })).toEqual([])
         })
     })
 

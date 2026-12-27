@@ -270,6 +270,38 @@ describe('mapAniListMedia', () => {
         const r2 = mapAniListMedia('anime', onlyNative)
         expect(r2.title).toBe('葬送のフリーレン')
         expect(r2.originalTitle).toBeUndefined()
+        expect(r2.altTitles).toBeUndefined()
+    })
+
+    it('extracts native and up to 10 trimmed, deduped synonyms into altTitles', () => {
+        const withSynonyms = parse({
+            ...animeItem,
+            synonyms: [
+                '  Frieren at the Funeral  ',
+                'Sousou no Frieren', // matches originalTitle -> excluded
+                '葬送のフリーレン', // matches native already added -> deduped
+                'frieren at the funeral', // dup -> excluded
+                '   ', // blank -> excluded
+                'Syn 1', 'Syn 2', 'Syn 3', 'Syn 4', 'Syn 5',
+                'Syn 6', 'Syn 7', 'Syn 8', 'Syn 9', 'Syn 10', 'Syn 11', // 11th -> dropped
+            ],
+        })
+        const r = mapAniListMedia('anime', withSynonyms)
+        expect(r.originalTitle).toBe('Sousou no Frieren')
+        expect(r.altTitles).toEqual([
+            { title: '葬送のフリーレン', kind: 'alternate' },
+            { title: 'Frieren at the Funeral', kind: 'alternate' },
+            { title: 'Syn 1', kind: 'alternate' },
+            { title: 'Syn 2', kind: 'alternate' },
+            { title: 'Syn 3', kind: 'alternate' },
+            { title: 'Syn 4', kind: 'alternate' },
+            { title: 'Syn 5', kind: 'alternate' },
+            { title: 'Syn 6', kind: 'alternate' },
+            { title: 'Syn 7', kind: 'alternate' },
+            { title: 'Syn 8', kind: 'alternate' },
+            { title: 'Syn 9', kind: 'alternate' },
+        ])
+        expect(searchResultsSchema.parse([r])[0].altTitles).toHaveLength(11)
     })
 
     it('image fallback and https enforcement', () => {
