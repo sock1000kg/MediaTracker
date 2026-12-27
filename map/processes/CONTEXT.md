@@ -8,3 +8,4 @@ End-to-end movements that actually run across backend and frontend.
 - [provider-import.md](provider-import.md) — file/API imports → BullMQ job → `batchWrite` dedupe → polling UI
 - [provider-refresh.md](provider-refresh.md) — single & bulk provider refresh, Steam→RAWG, Goodreads→Open Library merge
 - [png-export.md](png-export.md) — Stats Recap & Collection Poster Canvas 2D export + authenticated `GET /media/image-proxy`
+- [recent-activity-inbox.md](recent-activity-inbox.md) — Home tab Recent Activity inbox (ListenBrainz, Steam, AniList) + 1-click log

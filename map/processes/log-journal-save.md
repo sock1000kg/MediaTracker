@@ -1,8 +1,8 @@
 ---
 type: process
 status: verified
-verified_at: 2026-12-25
-commit: 59e062c
+verified_at: 2026-12-27
+commit: 9a4a319
 consumes:
   - ../objects/journaling/user-log.md
   - ../objects/journaling/log-entry.md
@@ -31,6 +31,7 @@ One atomic Save prevents partial states where a log's status says "completed" wh
 3. `PUT /logs/:id` rejects legacy entry keys on the top-level log (`rejectEntryKeys`, `rejectLogTitle`) and validates via Zod — `server/src/api/controllers/logControllers.ts`, `server/src/schemas/logSchemas.ts`.
 4. `logService` persists log fields, entry creates/updates/deletes, and tag links, ordering entries via `sortEntriesNewestFirst` — `server/src/services/logService.ts`, `server/src/services/logEntries.ts:27`.
 5. Client invalidates TanStack Query caches (`logs`, `medias`, `collections`, `tags`).
+6. **Change match…:** From `LogJournalDialog`, any of the 8 provider media types (except TV seasons) can reassign its underlying `Media` via `ReassignMediaDialog` → `POST /logs/:id/reassign` (`logService.reassignMedia`), preserving entries, review, tags, collections, and letters — `client/src/features/logs/ReassignMediaDialog.tsx`, `server/src/services/logService.ts:162`.
 
 ## If you change this
 

@@ -3,8 +3,8 @@ type: object
 cluster: auth
 universe: live
 status: verified
-verified_at: 2026-12-25
-commit: 59e062c
+verified_at: 2026-12-27
+commit: 9a4a319
 entity: server/src/prisma/schema.prisma
 ---
 
@@ -19,9 +19,9 @@ All user-owned domain records scope strictly by `userId` (extracted via `require
 ## Shape
 
 - `User` model — `server/src/prisma/schema.prisma:56`
-- Account & profile management — `server/src/services/userService.ts`
+- Account & profile management (`preferences` includes `theme`, `defaultTab` incl. `home`, `hideLogged`, `defaultSort`, `hideCategories`, and `handles` for `listenbrainz`/`steam`/`anilist`) — `server/src/services/userService.ts`, `server/src/schemas/userSchemas.ts`
 - Controller auth guard (`requireUserId`) — `server/src/api/controllers/requireUserId.ts`
-- Demo account reset — `server/src/services/demoService.ts`, `server/src/queue/handlers/demoReset.ts`
+- Demo account reset & env key sync on startup — `server/src/services/demoService.ts`, `server/src/queue/handlers/demoReset.ts`, `server/src/tests/seed.ts`
 
 ## Connected to
 

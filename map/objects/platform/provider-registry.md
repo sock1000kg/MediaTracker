@@ -3,14 +3,14 @@ type: object
 cluster: platform
 universe: live
 status: verified
-verified_at: 2026-12-25
-commit: 59e062c
+verified_at: 2026-12-27
+commit: 9a4a319
 entity: server/src/providers/registry.ts
 ---
 
 # PROVIDER_REGISTRY
 
-Central server registry (`PROVIDER_REGISTRY`) defining host, rate limiter, batch size, timeout, retry policy, BYOK auth scheme, and storage rule for every external provider (`musicbrainz`, `coverartarchive`, `openlibrary`, `anilist`, `tmdb`, `rawg`, `steam`, `bgg`).
+Central server registry (`PROVIDER_REGISTRY`) defining host, rate limiter, batch size, timeout, retry policy, BYOK auth scheme, and storage rule for every external provider (`musicbrainz`, `coverartarchive`, `openlibrary`, `anilist`, `tmdb`, `rawg`, `steam`, `bgg`, `listenbrainz`).
 
 ## Why this shape
 
@@ -19,7 +19,7 @@ Every outbound provider call routes through `providerFetch`, which enforces the 
 ## Shape
 
 - Registry definitions (`PROVIDER_REGISTRY`, `ProviderName`, `getStorageProviderForSource`) — `server/src/providers/registry.ts:49`
-- Unified HTTP client (`providerFetch`) — `server/src/providers/providerFetch.ts:49`
+- Unified HTTP client (`providerFetch`, 65s `Retry-After` cap, maps `401`/`403` from keyed providers to `400 Invalid <Provider> API key`) — `server/src/providers/providerFetch.ts:49`
 - BYOK auth injection (`getUserApiKey`, `getAuthStrategy`) — `server/src/providers/auth.ts:71`
 - Client attribution & outgoing links — `client/src/lib/providers.ts`, `client/src/lib/providerLinks.ts`
 
@@ -32,7 +32,7 @@ Every outbound provider call routes through `providerFetch`, which enforces the 
 
 ## If you change this
 
-- **Hits:** `server/src/providers/providerFetch.ts`, `server/src/services/search/*`, `server/src/services/mediaRefreshService.ts`, `server/src/services/imageProxyService.ts` (cover host allowlist & limiters), `client/public/docs/providers.html` (docs drift test), `client/src/lib/providers.ts`
+- **Hits:** `server/src/providers/providerFetch.ts`, `server/src/services/search/*`, `server/src/services/mediaRefreshService.ts`, `server/src/services/activityFeedService.ts`, `server/src/services/imageProxyService.ts` (cover host allowlist & limiters), `client/public/docs/providers.html` (docs drift test), `client/src/lib/providers.ts`
 - **Does not hit:** `UserLogs`, `Collection`, `SealedLetter`
 
 ## Surfaces
