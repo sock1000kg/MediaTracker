@@ -391,6 +391,63 @@ describe("activityFeedService", () => {
         expect(result.items[0].title).toBe("Healthy Show")
     })
 
+    test("getRecentActivity deduplicates AniList items against MAL-imported logs via idMal", async () => {
+        jest.spyOn(prisma.user, "findUnique").mockResolvedValue({
+            preferences: {
+                handles: {
+                    anilist: "alice",
+                },
+            },
+        } as never)
+        jest.spyOn(prisma.userLogs, "findMany").mockResolvedValue([
+            {
+                media: {
+                    title: "Hagane no Renkinjutsushi: Fullmetal Alchemist",
+                    provider: "mal",
+                    providerId: "5114",
+                    mediaType: { name: "anime" },
+                    externalIds: [{ provider: "mal", externalId: "5114" }],
+                },
+            },
+        ] as never)
+
+        jest.spyOn(global, "fetch").mockResolvedValueOnce(
+            jsonResponse({
+                data: {
+                    Page: {
+                        mediaList: [
+                            {
+                                updatedAt: 1_700_000_600,
+                                progress: 64,
+                                status: "COMPLETED",
+                                media: {
+                                    id: 5114,
+                                    idMal: 5114,
+                                    type: "ANIME",
+                                    title: {
+                                        english: "Fullmetal Alchemist: Brotherhood",
+                                        romaji: "Hagane no Renkinjutsushi: FULLMETAL ALCHEMIST",
+                                    },
+                                    seasonYear: 2009,
+                                    coverImage: { large: null },
+                                },
+                            },
+                        ],
+                    },
+                },
+            })
+        )
+
+        const result = await getRecentActivity(USER_ID)
+        expect(result.items).toHaveLength(1)
+        expect(result.items[0].mediaResult.externalIds).toEqual([
+            { provider: "anilist", id: "anime-5114" },
+            { provider: "anilist", id: "5114" },
+            { provider: "mal", id: "5114" },
+        ])
+        expect(result.items[0].alreadyLogged).toBe(true)
+    })
+
     test("getRecentActivity returns empty items and unconfigured statuses when no handles set", async () => {
         jest.spyOn(prisma.user, "findUnique").mockResolvedValue({
             preferences: {},

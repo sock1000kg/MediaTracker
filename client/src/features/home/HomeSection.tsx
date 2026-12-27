@@ -16,6 +16,7 @@ import BlueDude from "@/components/BlueDude"
 import SpeechBubble from "@/components/SpeechBubble"
 import { Button } from "@/components/ui/button"
 import { SegmentedControl } from "@/components/ui/segmented-control"
+import { Switch } from "@/components/ui/switch"
 import { aspectForMedia, capitalise } from "@/lib/mediaView"
 import { typeLabel } from "@/lib/statsView"
 import { logDateOf, newestEntry } from "@/lib/logEntries"
@@ -319,26 +320,13 @@ export default function HomeSection() {
             {!allUnconfigured && (
               <div className="flex flex-wrap items-center gap-2">
                 <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-muted-foreground select-none mr-1">
-                  <button
+                  <Switch
                     id="home-show-logged"
-                    type="button"
-                    role="switch"
-                    aria-checked={showLogged}
+                    size="sm"
+                    checked={showLogged}
                     aria-label="Show logged"
-                    onClick={() => setShowLogged((v) => !v)}
-                    className={cn(
-                      "relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border border-border-strong transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-                      showLogged ? "bg-primary border-primary" : "bg-muted"
-                    )}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className={cn(
-                        "pointer-events-none block size-3.5 rounded-full bg-card shadow-xs transition-transform",
-                        showLogged ? "translate-x-4" : "translate-x-0.5"
-                      )}
-                    />
-                  </button>
+                    onCheckedChange={setShowLogged}
+                  />
                   <span>Show logged</span>
                 </label>
 

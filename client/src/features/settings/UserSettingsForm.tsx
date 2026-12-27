@@ -8,6 +8,7 @@ import { writeLogsBackdrop } from "@/lib/logsBackdrop"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { SegmentedControl } from "@/components/ui/segmented-control"
+import { Switch } from "@/components/ui/switch"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -21,6 +22,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 
+import { ConnectedHandlesSection } from "@/features/settings/ConnectedHandlesSection"
 import { changePassword, deleteAccount, exportData, updateProfile, type ExportFormat } from "@/api/user"
 import { fetchMeQueryOptions } from "@/queryOptions/fetchMeQueryOptions"
 import { PREFS_MUTATION_KEY, usePreferences } from "@/hooks/usePreferences"
@@ -366,25 +368,11 @@ function PreferencesSection() {
               A giant, faint picture behind your logs and search pages. Saved on this device only.
             </p>
           </div>
-          <button
+          <Switch
             id="pref-logs-backdrop"
-            type="button"
-            role="switch"
-            aria-checked={logsBackdrop}
-            onClick={() => writeLogsBackdrop(!logsBackdrop)}
-            className={cn(
-              "relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border border-border-strong transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
-              logsBackdrop ? "bg-primary border-primary" : "bg-muted"
-            )}
-          >
-            <span
-              aria-hidden="true"
-              className={cn(
-                "pointer-events-none block size-4 rounded-full bg-card shadow-xs transition-transform",
-                logsBackdrop ? "translate-x-5" : "translate-x-0.5"
-              )}
-            />
-          </button>
+            checked={logsBackdrop}
+            onCheckedChange={(checked) => writeLogsBackdrop(checked)}
+          />
         </div>
 
         <div className="py-4 flex items-start justify-between gap-4">
@@ -396,25 +384,11 @@ function PreferencesSection() {
               Hide provider category chips on log and media cards. Filtering by category still works.
             </p>
           </div>
-          <button
+          <Switch
             id="pref-hide-categories"
-            type="button"
-            role="switch"
-            aria-checked={Boolean(prefs.hideCategories)}
-            onClick={() => updatePrefs({ hideCategories: !prefs.hideCategories })}
-            className={cn(
-              "relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border border-border-strong transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
-              prefs.hideCategories ? "bg-primary border-primary" : "bg-muted"
-            )}
-          >
-            <span
-              aria-hidden="true"
-              className={cn(
-                "pointer-events-none block size-4 rounded-full bg-card shadow-xs transition-transform",
-                prefs.hideCategories ? "translate-x-5" : "translate-x-0.5"
-              )}
-            />
-          </button>
+            checked={Boolean(prefs.hideCategories)}
+            onCheckedChange={(checked) => updatePrefs({ hideCategories: checked })}
+          />
         </div>
 
         <div className="pt-4">
@@ -439,99 +413,6 @@ function PreferencesSection() {
         </div>
       </div>
       <Status message={saveError ? "Couldn't save that change" : saved} className={saveError ? "text-destructive" : "text-link"} />
-    </Section>
-  )
-}
-
-/* ----------------------------- Connected handles ---------------------------- */
-
-function ConnectedHandlesSection() {
-  const { prefs, updatePrefsAsync } = usePreferences()
-  const [listenbrainz, setListenbrainz] = useState(prefs.handles?.listenbrainz ?? "")
-  const [steam, setSteam] = useState(prefs.handles?.steam ?? "")
-  const [anilist, setAniList] = useState(prefs.handles?.anilist ?? "")
-  const [isSaving, setIsSaving] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [saved, flashSaved] = useFlash(2000)
-
-  const prefsLb = prefs.handles?.listenbrainz ?? ""
-  const prefsSteam = prefs.handles?.steam ?? ""
-  const prefsAniList = prefs.handles?.anilist ?? ""
-
-  useEffect(() => {
-    setListenbrainz(prefsLb)
-    setSteam(prefsSteam)
-    setAniList(prefsAniList)
-  }, [prefsLb, prefsSteam, prefsAniList])
-
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setError(null)
-    setIsSaving(true)
-    try {
-      await updatePrefsAsync({
-        handles: {
-          listenbrainz: listenbrainz.trim() || null,
-          steam: steam.trim() || null,
-          anilist: anilist.trim() || null,
-        },
-      })
-      flashSaved("Saved")
-    } catch (err) {
-      setError(errMsg(err))
-    } finally {
-      setIsSaving(false)
-    }
-  }
-
-  return (
-    <Section title="Connected handles">
-      <p className="text-xs text-muted-foreground">
-        Link your public usernames to populate the Recent Activity inbox on Home. Nothing is logged automatically.
-      </p>
-      <form onSubmit={submit} className="space-y-3">
-        <div className="space-y-1.5">
-          <Label htmlFor="handle-listenbrainz">ListenBrainz username</Label>
-          <Input
-            id="handle-listenbrainz"
-            placeholder="e.g. username"
-            value={listenbrainz}
-            onChange={(e) => setListenbrainz(e.target.value)}
-          />
-          <p className="text-xs text-muted-foreground">No API key needed.</p>
-        </div>
-
-        <div className="space-y-1.5">
-          <Label htmlFor="handle-steam">Steam ID or profile URL</Label>
-          <Input
-            id="handle-steam"
-            placeholder="SteamID64, vanity name, or profile URL"
-            value={steam}
-            onChange={(e) => setSteam(e.target.value)}
-          />
-          <p className="text-xs text-muted-foreground">
-            Requires a Steam API key in Settings → API Keys.
-          </p>
-        </div>
-
-        <div className="space-y-1.5">
-          <Label htmlFor="handle-anilist">AniList username</Label>
-          <Input
-            id="handle-anilist"
-            placeholder="e.g. username"
-            value={anilist}
-            onChange={(e) => setAniList(e.target.value)}
-          />
-          <p className="text-xs text-muted-foreground">No API key needed.</p>
-        </div>
-
-        <div className="flex items-center gap-3 pt-1">
-          <Button type="submit" variant="amber" size="sm" disabled={isSaving}>
-            {isSaving ? "Saving…" : "Save handles"}
-          </Button>
-          <Status message={error ?? saved} className={error ? "text-destructive" : "text-link"} />
-        </div>
-      </form>
     </Section>
   )
 }

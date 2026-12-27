@@ -84,6 +84,7 @@ interface AniListMediaListEntry {
     status?: string | null
     media?: {
         id: number
+        idMal?: number | null
         type?: "ANIME" | "MANGA" | string
         title?: {
             english?: string | null
@@ -117,6 +118,7 @@ query ($userName: String) {
       status
       media {
         id
+        idMal
         type
         title {
           english
@@ -373,6 +375,13 @@ export async function fetchAniListRecent(username: string): Promise<ActivityItem
         const imageUrl = media.coverImage?.large ?? null
         const idStr = `${kind}-${media.id}`
         const externalId = { provider: "anilist", id: idStr }
+        const externalIds: Array<{ provider: string; id: string }> = [
+            externalId,
+            { provider: "anilist", id: String(media.id) },
+        ]
+        if (typeof media.idMal === "number") {
+            externalIds.push({ provider: "mal", id: String(media.idMal) })
+        }
 
         const mediaResult: SearchResult = {
             mediaType: kind,
@@ -383,7 +392,7 @@ export async function fetchAniListRecent(username: string): Promise<ActivityItem
             source: "anilist",
             sourceId: idStr,
             imageUrl,
-            externalIds: [externalId],
+            externalIds,
         }
 
         items.push({
@@ -501,9 +510,13 @@ export async function getRecentActivity(userId: string): Promise<ActivityFeedRes
         }
 
         for (const item of combined) {
-            const extMatch = item.externalId
-                ? loggedExternalIds.has(`${item.externalId.provider.toLowerCase()}:${item.externalId.id}`)
-                : false
+            const candidateExternalIds = [
+                ...(item.externalId ? [item.externalId] : []),
+                ...(item.mediaResult.externalIds ?? []),
+            ]
+            const extMatch = candidateExternalIds.some((ext) =>
+                loggedExternalIds.has(`${ext.provider.toLowerCase()}:${ext.id}`)
+            )
             const titleMatch = loggedTitleKeys.has(`${item.mediaType}:${normalizeKey(item.title)}`)
             item.alreadyLogged = extMatch || titleMatch
         }
