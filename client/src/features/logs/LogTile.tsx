@@ -4,6 +4,7 @@ import { coverAspect, displayRating, formatLogDate, statusLabel } from "@/lib/lo
 import { Cover } from "@/components/media-view/Cover"
 import { TileShell } from "@/components/media-view/TileShell"
 import { ExpandableChildren } from "@/components/media-view/ExpandableChildren"
+import { CategoryChips } from "@/components/media-view/CategoryChips"
 import { useExpandedChildren } from "@/hooks/useExpandedChildren"
 import { newestEntry, entryDate } from "@/lib/logEntries"
 import { LogActions } from "./LogActions"
@@ -27,7 +28,6 @@ export function LogTile({ log, onEdit, onDelete, onTagClick, badge, extraActions
   const { media } = log
   const userTags = log.tags ?? []
   const categories = media.genres ?? (Array.isArray(media.details?.categories) ? (media.details.categories as string[]) : [])
-  const visibleCategories = hideCategories ? [] : categories
   const rating = displayRating(log.rating)
   const status = statusLabel(log.status)
   const newest = newestEntry(log.entries)
@@ -91,24 +91,14 @@ export function LogTile({ log, onEdit, onDelete, onTagClick, badge, extraActions
       {fromSubtitle && <p className="truncate text-xs text-muted-foreground">{fromSubtitle}</p>}
       {byline && <p className="truncate text-xs text-muted-foreground">{byline}</p>}
 
-      {(userTags.length > 0 || visibleCategories.length > 0) && (
-        <div className="flex flex-wrap gap-1 mt-1">
-          {userTags.map((tag) => (
-            <button
-              key={tag.id}
-              type="button"
-              className="user-tag text-[0.7rem] px-1.5 py-0.5"
-              onClick={() => onTagClick?.(tag.name)}
-              aria-label={`Filter by tag #${tag.name}`}
-            >
-              #{tag.name}
-            </button>
-          ))}
-          {visibleCategories.map((cat) => (
-            <span key={cat} className="tag text-[0.7rem] px-1.5 py-0.5">{cat}</span>
-          ))}
-        </div>
-      )}
+      <CategoryChips
+        tags={userTags}
+        categories={categories}
+        hideCategories={hideCategories}
+        onTagClick={onTagClick}
+        className="mt-1"
+        compact
+      />
 
       {canExpand && (
         <ExpandableChildren

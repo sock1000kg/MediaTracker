@@ -119,8 +119,8 @@ export default function MediasSection() {
     const {
       processedData: processedMedias,
       searchQuery, setSearchQuery,
-      activeSorts, addSort, replaceSorts, removeSort, toggleSortDirection,
-      activeFilters, toggleFilter,
+      activeSorts, addSort, replaceSorts, removeSort, toggleSortDirection, clearSorts,
+      activeFilters, toggleFilter, clearFilter,
       clearAll
     } = useDataFilter<Media>({
       data: medias,
@@ -256,9 +256,11 @@ export default function MediasSection() {
             activeSorts={activeSorts}
             toggleSortDirection={markSorted(toggleSortDirection)}
             removeSort={markSorted(removeSort)}
+            clearSorts={markSorted(clearSorts)}
             availableSorts={AVAILABLE_SORT_FIELDS_MEDIAS}
             activeFilters={activeFilters}
             toggleFilter={toggleFilter}
+            clearFilter={clearFilter}
             clearAll={clearAll}
             filterOptions={[
               { id: "type", label: "Type", values: uniqueMediaTypes, badgeColor: "stone" },

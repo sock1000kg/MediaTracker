@@ -7,6 +7,7 @@ import { pickLoadingLine } from "@/lib/whimsy"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { SectionErrorBoundary } from "@/components/layout/SectionErrorBoundary"
+import { MobileScrollChromeProvider, useMobileScrollChrome } from "@/components/layout/MobileScrollChromeContext"
 import ThemeToggle from "@/components/ThemeToggle"
 import SidebarDude from "@/components/SidebarDude"
 import { signOut } from "@/api/clientWrapper"
@@ -94,6 +95,44 @@ function DefaultTabRedirect({ defaultTab, isSettled }: { defaultTab?: Tab; isSet
   return <Navigate to={`/homepage/${TAB_PATHS[targetTab]}`} replace />
 }
 
+function MobileTopHeader({
+  logo,
+  menuOpen,
+  onOpenMenu,
+}: {
+  logo: React.ReactNode
+  menuOpen: boolean
+  onOpenMenu: () => void
+}) {
+  const { chromeHidden, showChrome } = useMobileScrollChrome()
+
+  useEffect(() => {
+    if (menuOpen) showChrome?.()
+  }, [menuOpen, showChrome])
+
+  const collapsed = chromeHidden && !menuOpen
+
+  return (
+    <div
+      className={`grid shrink-0 transition-[grid-template-rows,opacity] duration-200 motion-reduce:transition-none ${
+        collapsed ? "grid-rows-[0fr] opacity-0 pointer-events-none" : "grid-rows-[1fr] opacity-100"
+      }`}
+    >
+      <div className="overflow-hidden">
+        <header
+          onFocusCapture={() => showChrome?.()}
+          className="flex shrink-0 items-center justify-between border-b border-border bg-sidebar px-4 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]"
+        >
+          {logo}
+          <Button variant="ghost" size="icon" aria-label="Open menu" aria-expanded={menuOpen} onClick={onOpenMenu}>
+            <Menu />
+          </Button>
+        </header>
+      </div>
+    </div>
+  )
+}
+
 export default function Homepage() {
   const location = useLocation()
   const navigate = useNavigate()
@@ -161,6 +200,7 @@ export default function Homepage() {
   )
 
   return (
+    <MobileScrollChromeProvider isDesktop={isDesktop} resetKey={location.pathname}>
     <div className={`flex h-dvh ${isDesktop ? "flex-row" : "flex-col"}`}>
       <a
         href="#main-content"
@@ -177,12 +217,7 @@ export default function Homepage() {
       ) : (
         <>
           {/* Top bar (< 1024px) */}
-          <header className="flex shrink-0 items-center justify-between border-b border-border bg-sidebar px-4 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]">
-            {logo}
-            <Button variant="ghost" size="icon" aria-label="Open menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}>
-              <Menu />
-            </Button>
-          </header>
+          <MobileTopHeader logo={logo} menuOpen={menuOpen} onOpenMenu={() => setMenuOpen(true)} />
           <Dialog open={menuOpen} onOpenChange={setMenuOpen}>
             <DialogContent className="top-0 left-0 flex h-dvh max-h-dvh w-72 max-w-[85vw] translate-x-0 translate-y-0 flex-col gap-4 rounded-none rounded-r-lg bg-sidebar p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] data-[state=open]:slide-in-from-left data-[state=closed]:slide-out-to-left data-[state=open]:zoom-in-100 data-[state=closed]:zoom-out-100 sm:max-w-[85vw]">
               <DialogTitle className="font-display">Menu</DialogTitle>
@@ -220,5 +255,6 @@ export default function Homepage() {
         </SectionErrorBoundary>
       </main>
     </div>
+    </MobileScrollChromeProvider>
   )
 }

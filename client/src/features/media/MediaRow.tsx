@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Cover } from "@/components/media-view/Cover"
 import { RowShell } from "@/components/media-view/RowShell"
 import { ClampText } from "@/components/media-view/ClampText"
+import { CategoryChips } from "@/components/media-view/CategoryChips"
 import { formatBggDescription } from "@/lib/boardGameFormat"
 import { MediaActions } from "./MediaActions"
 
@@ -20,7 +21,6 @@ interface MediaRowProps {
 
 export function MediaRow({ media, log, onEdit, onDelete, onLog, hideCategories = false }: MediaRowProps) {
   const categories = media.genres ?? (Array.isArray(media.details?.categories) ? (media.details.categories as string[]) : [])
-  const visibleCategories = hideCategories ? [] : categories
   const metaParts = formatLogDetails(media)
   const byline = [media.creator, media.year].filter(Boolean).join(" · ")
   const rating = log ? displayRating(log.rating) : null
@@ -68,11 +68,11 @@ export function MediaRow({ media, log, onEdit, onDelete, onLog, hideCategories =
 
       <ClampText text={media.provider === "bgg" || media.mediaType?.name === "boardgame" ? formatBggDescription(media.description) : (media.description ?? "")} />
 
-      {visibleCategories.length > 0 && (
-        <div className="mt-2 flex flex-wrap gap-1">
-          {visibleCategories.map((cat) => <span key={cat} className="tag">{cat}</span>)}
-        </div>
-      )}
+      <CategoryChips
+        categories={categories}
+        hideCategories={hideCategories}
+        className="mt-2"
+      />
 
     </RowShell>
   )

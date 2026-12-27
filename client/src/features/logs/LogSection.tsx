@@ -137,8 +137,8 @@ export default function LogsSection() {
   const {
     processedData: processedLogs,
     searchQuery, setSearchQuery,
-    activeSorts, addSort, replaceSorts, removeSort, toggleSortDirection,
-    activeFilters, toggleFilter,
+    activeSorts, addSort, replaceSorts, removeSort, toggleSortDirection, clearSorts,
+    activeFilters, toggleFilter, clearFilter,
     clearAll
   } = useDataFilter<Log>({
     data: logs,
@@ -265,9 +265,11 @@ export default function LogsSection() {
               activeSorts={activeSorts}
               toggleSortDirection={markSorted(toggleSortDirection)}
               removeSort={markSorted(removeSort)}
+              clearSorts={markSorted(clearSorts)}
               availableSorts={AVAILABLE_SORT_FIELDS_LOGS}
               activeFilters={activeFilters}
               toggleFilter={toggleFilter}
+              clearFilter={clearFilter}
               clearAll={clearAll}
               filterOptions={[
                 { id: "type", label: "Type", values: uniqueMediaTypes, badgeColor: "stone" },

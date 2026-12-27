@@ -5,6 +5,7 @@ import { displayRating, coverAspect, logDateLine } from "@/lib/logView"
 import { Cover } from "@/components/media-view/Cover"
 import { RowShell } from "@/components/media-view/RowShell"
 import { ClampText } from "@/components/media-view/ClampText"
+import { CategoryChips } from "@/components/media-view/CategoryChips"
 import { ExpandableChildren } from "@/components/media-view/ExpandableChildren"
 import { useExpandedChildren } from "@/hooks/useExpandedChildren"
 import { LogActions } from "./LogActions"
@@ -28,7 +29,6 @@ export function LogRow({ log, onEdit, onDelete, onTagClick, leading, extraAction
   const { media } = log
   const userTags = log.tags ?? []
   const categories = media.genres ?? (Array.isArray(media.details?.categories) ? (media.details.categories as string[]) : [])
-  const visibleCategories = hideCategories ? [] : categories
   const metaParts = formatLogDetails(media, log)
   const originalTitle = media.originalTitle ?? (typeof media.details?.originalTitle === "string" ? (media.details.originalTitle as string) : null)
   const isMusic = media.mediaType?.name?.toLowerCase() === "music"
@@ -124,24 +124,13 @@ export function LogRow({ log, onEdit, onDelete, onTagClick, leading, extraAction
 
       <ClampText text={log.notes ?? ""} italic />
 
-      {(userTags.length > 0 || visibleCategories.length > 0) && (
-        <div className="mt-2 flex flex-wrap gap-1">
-          {userTags.map((tag) => (
-            <button
-              key={tag.id}
-              type="button"
-              className="user-tag"
-              onClick={() => onTagClick?.(tag.name)}
-              aria-label={`Filter by tag #${tag.name}`}
-            >
-              #{tag.name}
-            </button>
-          ))}
-          {visibleCategories.map((cat) => (
-            <span key={cat} className="tag">{cat}</span>
-          ))}
-        </div>
-      )}
+      <CategoryChips
+        tags={userTags}
+        categories={categories}
+        hideCategories={hideCategories}
+        onTagClick={onTagClick}
+        className="mt-2"
+      />
 
       {canExpand ? (
         <ExpandableChildren

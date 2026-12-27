@@ -22,6 +22,7 @@ interface FilterParamState {
   setSearchQuery: (q: string) => void
   activeFilters: Record<string, string[]>
   toggleFilter: (filterId: string, value: string) => void
+  clearFilter: (filterId: string) => void
   clearFilters: () => void
 }
 
@@ -38,12 +39,20 @@ function useLocalFilterState(): FilterParamState {
     })
   }, [])
 
+  const clearFilter = useCallback((filterId: string) => {
+    setActiveFilters(prev => {
+      const next = { ...prev }
+      delete next[filterId]
+      return next
+    })
+  }, [])
+
   const clearFilters = useCallback(() => {
     setSearchQuery("")
     setActiveFilters({})
   }, [])
 
-  return { searchQuery, setSearchQuery, activeFilters, toggleFilter, clearFilters }
+  return { searchQuery, setSearchQuery, activeFilters, toggleFilter, clearFilter, clearFilters }
 }
 
 function useUrlFilterState<T>(filterableFields: FilterableField<T>[]): FilterParamState {
@@ -80,6 +89,15 @@ function useUrlFilterState<T>(filterableFields: FilterableField<T>[]): FilterPar
     }, { replace: false })
   }, [setSearchParams])
 
+  // Delete all values for one filter in a single search-params update so multi-value clears do not overwrite each other.
+  const clearFilter = useCallback((filterId: string) => {
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev)
+      next.delete(filterId)
+      return next
+    }, { replace: false })
+  }, [setSearchParams])
+
   const clearFilters = useCallback(() => {
     setSearchParams(prev => {
       const next = new URLSearchParams(prev)
@@ -89,7 +107,7 @@ function useUrlFilterState<T>(filterableFields: FilterableField<T>[]): FilterPar
     }, { replace: false })
   }, [setSearchParams, filterableFields])
 
-  return { searchQuery, setSearchQuery, activeFilters, toggleFilter, clearFilters }
+  return { searchQuery, setSearchQuery, activeFilters, toggleFilter, clearFilter, clearFilters }
 }
 
 const EMPTY_FILTERS: FilterableField<unknown>[] = []
@@ -105,7 +123,7 @@ export function useDataFilter<T>({
   const inRouter = useInRouterContext()
   // Latch on mount so the hook branch stays invariant even if syncUrl changes across renders.
   const [urlSyncEnabled] = useState(() => syncUrl && inRouter)
-  const { searchQuery, setSearchQuery, activeFilters, toggleFilter, clearFilters } =
+  const { searchQuery, setSearchQuery, activeFilters, toggleFilter, clearFilter, clearFilters } =
     urlSyncEnabled
       // eslint-disable-next-line react-hooks/rules-of-hooks
       ? useUrlFilterState(filterableFields)
@@ -127,6 +145,8 @@ export function useDataFilter<T>({
   const toggleSortDirection = (id: string) => {
     setActiveSorts(prev => prev.map(s => s.id === id ? { ...s, direction: s.direction === "asc" ? "desc" : "asc" } : s))
   }
+
+  const clearSorts = () => setActiveSorts([])
 
   const clearAll = () => {
     clearFilters()
@@ -197,8 +217,8 @@ export function useDataFilter<T>({
   return {
     processedData,
     searchQuery, setSearchQuery,
-    activeSorts, addSort, replaceSorts, removeSort, toggleSortDirection,
-    activeFilters, toggleFilter,
+    activeSorts, addSort, replaceSorts, removeSort, toggleSortDirection, clearSorts,
+    activeFilters, toggleFilter, clearFilter,
     clearAll
   }
 }
