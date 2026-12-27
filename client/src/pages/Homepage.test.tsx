@@ -159,4 +159,27 @@ describe("Homepage URL-backed routes", () => {
     expect(await screen.findByTestId("logs-section")).toBeInTheDocument()
     expect(screen.getByTestId("location-probe")).toHaveTextContent("/homepage/logs")
   })
+
+  it("restores per-tab query strings when switching away and back", async () => {
+    renderHomepage("/homepage/logs?type=book&sort=rating:desc")
+
+    expect(await screen.findByTestId("logs-section")).toBeInTheDocument()
+    expect(screen.getByTestId("location-probe")).toHaveTextContent("/homepage/logs?type=book&sort=rating:desc")
+
+    fireEvent.click(screen.getByRole("button", { name: "Collections" }))
+    expect(await screen.findByTestId("collections-section")).toBeInTheDocument()
+    expect(screen.getByTestId("location-probe")).toHaveTextContent("/homepage/collections")
+
+    fireEvent.click(screen.getByRole("button", { name: "Logs" }))
+    expect(await screen.findByTestId("logs-section")).toBeInTheDocument()
+    expect(screen.getByTestId("location-probe")).toHaveTextContent("/homepage/logs?type=book&sort=rating:desc")
+  })
+
+  it("keeps the current query string when clicking the already-active tab", async () => {
+    renderHomepage("/homepage/logs?type=book&sort=rating:desc")
+
+    expect(await screen.findByTestId("logs-section")).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "Logs" }))
+    expect(screen.getByTestId("location-probe")).toHaveTextContent("/homepage/logs?type=book&sort=rating:desc")
+  })
 })

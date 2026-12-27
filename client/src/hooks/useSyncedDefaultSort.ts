@@ -11,6 +11,7 @@ import type { Preferences, SortPref } from "@/types/user"
 export function useSyncedDefaultSort(
   selectPref: (prefs: Preferences) => SortPref[] | undefined,
   replaceSorts: (sorts: SortCriterion[]) => void,
+  hasExplicitSort = false,
 ) {
   const { prefs, isLoaded: prefsLoaded } = usePreferences()
   const sortsTouched = useRef(false)
@@ -25,6 +26,7 @@ export function useSyncedDefaultSort(
   useEffect(() => {
     if (!prefsLoaded || defaultSortApplied.current) return
     defaultSortApplied.current = true
+    if (hasExplicitSort) return
     const criteria = sortPrefsToCriteria(prefValue)
     if (criteria && !sortsTouched.current) replaceSorts(criteria)
     // eslint-disable-next-line react-hooks/exhaustive-deps

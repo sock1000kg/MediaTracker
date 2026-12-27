@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 import { act, renderHook } from "@testing-library/react"
 import { MemoryRouter, useLocation } from "react-router-dom"
 import type { ReactNode } from "react"
-import { useDataFilter } from "./useDataFilter"
+import { parseUrlSorts, useDataFilter, writeUrlSorts } from "./useDataFilter"
 import type { SortCriterion } from "@/types/sort"
 
 interface SampleItem {
@@ -120,5 +120,169 @@ describe("useDataFilter", () => {
     })
 
     expect(result.current.activeSorts).toEqual([])
+  })
+
+  it("persists addSort, toggleSortDirection, removeSort, and clearSorts to URL params and survives remount", () => {
+    const initialSorts: SortCriterion[] = [
+      { id: "date", field: "date", direction: "desc" },
+    ]
+    const wrapper = makeWrapper("/logs")
+    const { result, unmount } = renderHook(
+      () => {
+        const filter = useDataFilter({
+          data: SAMPLE_DATA,
+          initialSorts,
+          searchFields: SEARCH_FIELDS,
+          filterableFields: FILTER_FIELDS,
+          syncUrl: true,
+        })
+        const location = useLocation()
+        return { filter, location }
+      },
+      { wrapper }
+    )
+
+    expect(result.current.filter.hasExplicitSort).toBe(false)
+    expect(result.current.filter.activeSorts).toEqual(initialSorts)
+
+    act(() => {
+      result.current.filter.addSort("rating")
+    })
+    expect(new URLSearchParams(result.current.location.search).getAll("sort")).toEqual([
+      "rating:asc",
+      "date:desc",
+    ])
+    expect(result.current.filter.hasExplicitSort).toBe(true)
+
+    act(() => {
+      result.current.filter.toggleSortDirection("rating")
+    })
+    expect(new URLSearchParams(result.current.location.search).getAll("sort")).toEqual([
+      "rating:desc",
+      "date:desc",
+    ])
+
+    const persistedSearch = result.current.location.search
+    unmount()
+
+    const { result: remounted } = renderHook(
+      () =>
+        useDataFilter({
+          data: SAMPLE_DATA,
+          initialSorts,
+          searchFields: SEARCH_FIELDS,
+          filterableFields: FILTER_FIELDS,
+          syncUrl: true,
+        }),
+      { wrapper: makeWrapper(`/logs${persistedSearch}`) }
+    )
+    expect(remounted.current.hasExplicitSort).toBe(true)
+    expect(remounted.current.activeSorts).toEqual([
+      { id: "rating", field: "rating", direction: "desc" },
+      { id: "date", field: "date", direction: "desc" },
+    ])
+
+    const { result: live } = renderHook(
+      () => {
+        const filter = useDataFilter({
+          data: SAMPLE_DATA,
+          initialSorts,
+          searchFields: SEARCH_FIELDS,
+          filterableFields: FILTER_FIELDS,
+          syncUrl: true,
+        })
+        const location = useLocation()
+        return { filter, location }
+      },
+      { wrapper: makeWrapper(`/logs${persistedSearch}`) }
+    )
+
+    act(() => {
+      live.current.filter.removeSort("rating")
+    })
+    expect(new URLSearchParams(live.current.location.search).getAll("sort")).toEqual(["date:desc"])
+
+    act(() => {
+      live.current.filter.removeSort("date")
+    })
+    expect(new URLSearchParams(live.current.location.search).getAll("sort")).toEqual(["none"])
+    expect(live.current.filter.activeSorts).toEqual([])
+    expect(live.current.filter.hasExplicitSort).toBe(true)
+  })
+
+  it("writes sort=none and sets hasExplicitSort=true on clearSorts() with syncUrl", () => {
+    const wrapper = makeWrapper("/logs?sort=rating:desc&type=book")
+    const { result } = renderHook(
+      () => {
+        const filter = useDataFilter({
+          data: SAMPLE_DATA,
+          searchFields: SEARCH_FIELDS,
+          filterableFields: FILTER_FIELDS,
+          syncUrl: true,
+        })
+        const location = useLocation()
+        return { filter, location }
+      },
+      { wrapper }
+    )
+
+    act(() => {
+      result.current.filter.clearSorts()
+    })
+
+    const params = new URLSearchParams(result.current.location.search)
+    expect(params.getAll("sort")).toEqual(["none"])
+    expect(params.getAll("type")).toEqual(["book"])
+    expect(result.current.filter.activeSorts).toEqual([])
+    expect(result.current.filter.hasExplicitSort).toBe(true)
+  })
+
+  it("ignores invalid sort query params and deduplicates valid ones", () => {
+    const params = new URLSearchParams("sort=bogus:asc&sort=rating:sideways&sort=title:asc&sort=title:desc")
+    expect(parseUrlSorts(params)).toEqual({
+      sorts: [{ id: "title", field: "title", direction: "asc" }],
+      hasExplicitSort: true,
+    })
+
+    const next = new URLSearchParams("type=book")
+    writeUrlSorts(next, [], true)
+    expect(next.toString()).toBe("type=book&sort=none")
+
+    writeUrlSorts(next, [], false)
+    expect(next.toString()).toBe("type=book")
+  })
+
+  it("keeps sort=none on clearAll() when initialSorts is non-empty", () => {
+    const initialSorts: SortCriterion[] = [
+      { id: "date", field: "date", direction: "desc" },
+    ]
+    const wrapper = makeWrapper("/logs?type=book&sort=none")
+    const { result } = renderHook(
+      () => {
+        const filter = useDataFilter({
+          data: SAMPLE_DATA,
+          initialSorts,
+          searchFields: SEARCH_FIELDS,
+          filterableFields: FILTER_FIELDS,
+          syncUrl: true,
+        })
+        const location = useLocation()
+        return { filter, location }
+      },
+      { wrapper }
+    )
+
+    expect(result.current.filter.activeSorts).toEqual([])
+    expect(result.current.filter.hasExplicitSort).toBe(true)
+
+    act(() => {
+      result.current.filter.clearAll()
+    })
+
+    const params = new URLSearchParams(result.current.location.search)
+    expect(params.getAll("type")).toEqual([])
+    expect(params.getAll("sort")).toEqual(["none"])
+    expect(result.current.filter.activeSorts).toEqual([])
+    expect(result.current.filter.hasExplicitSort).toBe(true)
   })
 })

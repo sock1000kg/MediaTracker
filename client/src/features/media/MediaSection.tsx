@@ -119,7 +119,7 @@ export default function MediasSection() {
     const {
       processedData: processedMedias,
       searchQuery, setSearchQuery,
-      activeSorts, addSort, replaceSorts, removeSort, toggleSortDirection, clearSorts,
+      activeSorts, hasExplicitSort, addSort, replaceSorts, removeSort, toggleSortDirection, clearSorts,
       activeFilters, toggleFilter, clearFilter,
       clearAll
     } = useDataFilter<Media>({
@@ -132,7 +132,7 @@ export default function MediasSection() {
     })
 
     // Saved default sort: applied once when prefs load, unless the user already changed sorts
-    const { markSorted } = useSyncedDefaultSort((p) => p.defaultSort?.medias, replaceSorts)
+    const { markSorted } = useSyncedDefaultSort((p) => p.defaultSort?.medias, replaceSorts, hasExplicitSort)
   
     // Calculate options for the dropdowns (Type, Status)
     // Every available type (system + user), not only the ones that appear in the loaded media

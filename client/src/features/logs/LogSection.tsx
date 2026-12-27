@@ -137,7 +137,7 @@ export default function LogsSection() {
   const {
     processedData: processedLogs,
     searchQuery, setSearchQuery,
-    activeSorts, addSort, replaceSorts, removeSort, toggleSortDirection, clearSorts,
+    activeSorts, hasExplicitSort, addSort, replaceSorts, removeSort, toggleSortDirection, clearSorts,
     activeFilters, toggleFilter, clearFilter,
     clearAll
   } = useDataFilter<Log>({
@@ -150,7 +150,7 @@ export default function LogsSection() {
   })
 
   // Saved default sort: applied once when prefs load, unless the user already changed sorts
-  const { markSorted } = useSyncedDefaultSort((p) => p.defaultSort?.logs, replaceSorts)
+  const { markSorted } = useSyncedDefaultSort((p) => p.defaultSort?.logs, replaceSorts, hasExplicitSort)
 
   // Calculate options for the dropdowns (Type, Status)
   // Every available type (system + user), not only the ones that appear in the loaded logs. If the query is

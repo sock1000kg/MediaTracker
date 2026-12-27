@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from "react"
+import { Suspense, lazy, useEffect, useRef, useState } from "react"
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom"
 
 import { usePreferences } from "@/hooks/usePreferences"
@@ -50,7 +50,7 @@ const TAB_PATHS: Record<RoutableTab, string> = {
 
 const PATH_TO_TAB = Object.entries(TAB_PATHS) as [RoutableTab, string][]
 
-function tabFromPathname(pathname: string): Tab {
+function tabFromPathname(pathname: string): RoutableTab {
   const relative = pathname.replace(/^\/homepage\/?/, "").replace(/\/+$/, "")
   for (const [tab, path] of PATH_TO_TAB) {
     if (relative === path || relative.startsWith(`${path}/`)) return tab
@@ -141,8 +141,17 @@ export default function Homepage() {
   const isDesktop = useIsDesktop()
   const { glance, navProps } = useNavGlance()
   const { prefs, isSettled } = usePreferences()
+  const lastSearchByTabRef = useRef<Partial<Record<RoutableTab, string>>>({})
+
+  useEffect(() => {
+    lastSearchByTabRef.current[activeTab] = location.search
+  }, [activeTab, location.search])
+
   const chooseTab = (tab: RoutableTab) => {
-    navigate(`/homepage/${TAB_PATHS[tab]}`)
+    if (tab !== activeTab) {
+      const savedSearch = lastSearchByTabRef.current[tab] ?? ""
+      navigate(`/homepage/${TAB_PATHS[tab]}${savedSearch}`)
+    }
     setMenuOpen(false)
   }
 
