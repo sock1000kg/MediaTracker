@@ -33,12 +33,6 @@ const baseLog = (over: Partial<Log> = {}): Log => ({
 
 const mediaOf = (log: Log) => ({ id: log.media.id, title: log.media.title, mediaType: { name: log.media.mediaType.name } })
 
-const movieLog = (over: Partial<Log> = {}): Log => ({
-  ...baseLog(),
-  media: { id: "m1", title: "Heat", mediaType: { name: "movie" } } as Log["media"],
-  ...over,
-})
-
 /** Calls of apiFetch that write (they carry a method); the tag list and the config are plain reads. */
 const writes = () => apiFetch.mock.calls.filter(([, init]) => Boolean((init as { method?: string } | undefined)?.method))
 const bodyOf = (call: unknown[]) => JSON.parse((call[1] as { body: string }).body)
@@ -347,41 +341,8 @@ describe("LogJournalDialog", () => {
     expect(closeBtn).toBeInTheDocument()
   })
 
-  it("shows 'Change match…' for a movie log and opens the reassignment dialog", async () => {
-    const user = userEvent.setup()
-    renderEdit(movieLog())
-
-    await user.click(screen.getByRole("button", { name: "Change match…" }))
-
-    expect(await screen.findByLabelText("Movie title")).toBeInTheDocument()
-  })
-
-  it("shows 'Change match…' for a book log", () => {
+  it("does not show 'Change match…' inside Edit log", () => {
     renderEdit(baseLog())
-    expect(screen.getByRole("button", { name: "Change match…" })).toBeInTheDocument()
-  })
-
-  it("does not show 'Change match…' for a TV season log or custom media type", () => {
-    const seasonLog = baseLog({
-      media: {
-        id: "m-season",
-        title: "Season 1",
-        mediaType: { name: "tv" },
-        subtype: "season",
-      } as Log["media"],
-    })
-    const { unmount } = renderEdit(seasonLog)
-    expect(screen.queryByRole("button", { name: "Change match…" })).not.toBeInTheDocument()
-    unmount()
-
-    const customLog = baseLog({
-      media: {
-        id: "m-custom",
-        title: "My Custom Thing",
-        mediaType: { name: "podcast" },
-      } as Log["media"],
-    })
-    renderEdit(customLog)
     expect(screen.queryByRole("button", { name: "Change match…" })).not.toBeInTheDocument()
   })
 

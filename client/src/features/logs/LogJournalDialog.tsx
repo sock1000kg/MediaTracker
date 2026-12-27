@@ -12,7 +12,6 @@ import { SegmentedControl } from "@/components/ui/segmented-control"
 import { TagInput } from "@/components/tags/TagInput"
 import { Cover } from "@/components/media-view/Cover"
 import { AddToCollectionDialog } from "@/features/collections"
-import { canReassignMediaType, ReassignMediaDialog } from "./ReassignMediaDialog"
 import { useLiveLog } from "@/hooks/useLogMutations"
 import { EntryCard, type EntryMediaInfo } from "./EntryCard"
 import { RelogPrompt, WriteLetterDialog } from "@/features/letters"
@@ -82,14 +81,12 @@ export function LogJournalDialog(props: LogJournalDialogProps) {
 
 function JournalBook({ open, onOpenChange, media, log, initialEntry, onSave }: LogJournalDialogProps) {
   const isPhone = useIsPhone()
-  const canReassign = canReassignMediaType(log?.media?.mediaType?.name, log?.media?.subtype)
   const liveCollectionIds = useLiveLog(log)?.collectionIds ?? []
 
   // Pure presentation and sub-dialog UI state
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
   const [tab, setTab] = useState<"log" | "entries">("log")
   const [collectionsOpen, setCollectionsOpen] = useState(false)
-  const [reassignOpen, setReassignOpen] = useState(false)
   const [writingLetter, setWritingLetter] = useState(false)
 
   const {
@@ -261,15 +258,6 @@ function JournalBook({ open, onOpenChange, media, log, initialEntry, onSave }: L
           >
             Seal a letter…
           </button>
-          {canReassign && (
-            <button
-              type="button"
-              onClick={() => setReassignOpen(true)}
-              className="text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xs"
-            >
-              Change match…
-            </button>
-          )}
         </div>
       )}
     </section>
@@ -436,14 +424,6 @@ function JournalBook({ open, onOpenChange, media, log, initialEntry, onSave }: L
       </AlertDialog>
 
       {log && <AddToCollectionDialog log={{ ...log, collectionIds: liveCollectionIds }} open={collectionsOpen} onOpenChange={setCollectionsOpen} />}
-      {log && canReassign && (
-        <ReassignMediaDialog
-          log={log}
-          open={reassignOpen}
-          onOpenChange={setReassignOpen}
-          onReassigned={() => onOpenChange(false)}
-        />
-      )}
       {log && writingLetter && <WriteLetterDialog log={{ id: log.id, media }} onClose={() => setWritingLetter(false)} />}
       {relogLetter && <RelogPrompt letter={relogLetter} onClose={() => setRelogLetter(null)} />}
     </>

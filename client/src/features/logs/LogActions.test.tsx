@@ -215,4 +215,67 @@ describe("LogActions component (T2)", () => {
     expect(olLink).toBeInTheDocument()
     expect(olLink.closest("a")).toHaveAttribute("href", "https://openlibrary.org/works/OL262758W")
   })
+
+  it("shows 'Change match…' for a movie log and opens the reassignment dialog", async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<LogActions log={providerLog} onEdit={onEdit} onDelete={onDelete} />)
+
+    await user.click(screen.getByRole("button", { name: `Actions for ${providerLog.media.title}` }))
+    await user.click(await screen.findByRole("menuitem", { name: "Change match…" }))
+
+    expect(await screen.findByLabelText("Movie title")).toBeInTheDocument()
+  })
+
+  it("shows 'Change match…' for a book log", async () => {
+    const user = userEvent.setup()
+    const bookLog: Log = {
+      ...providerLog,
+      id: "log-book-1",
+      media: {
+        ...providerLog.media,
+        id: "media-book-1",
+        title: "Dune",
+        provider: "openlibrary",
+        providerId: "/works/OL1W",
+        mediaType: { id: "mt-book", name: "book", created_at: "2024-01-01T00:00:00.000Z", userId: "user-1" },
+      },
+    }
+    renderWithProviders(<LogActions log={bookLog} onEdit={onEdit} onDelete={onDelete} />)
+
+    await user.click(screen.getByRole("button", { name: "Actions for Dune" }))
+    expect(await screen.findByRole("menuitem", { name: "Change match…" })).toBeInTheDocument()
+  })
+
+  it("does not show 'Change match…' for a TV season log or custom media type", async () => {
+    const user = userEvent.setup()
+    const seasonLog: Log = {
+      ...providerLog,
+      id: "log-season-1",
+      media: {
+        ...providerLog.media,
+        id: "media-season-1",
+        title: "Season 1",
+        subtype: "season",
+        mediaType: { id: "mt-tv", name: "tv", created_at: "2024-01-01T00:00:00.000Z", userId: "user-1" },
+      },
+    }
+    const { unmount } = renderWithProviders(<LogActions log={seasonLog} onEdit={onEdit} onDelete={onDelete} />)
+    await user.click(screen.getByRole("button", { name: "Actions for Season 1" }))
+    expect(screen.queryByRole("menuitem", { name: "Change match…" })).not.toBeInTheDocument()
+    unmount()
+
+    const customTypeLog: Log = {
+      ...providerLog,
+      id: "log-podcast-1",
+      media: {
+        ...providerLog.media,
+        id: "media-podcast-1",
+        title: "My Podcast",
+        mediaType: { id: "mt-pod", name: "podcast", created_at: "2024-01-01T00:00:00.000Z", userId: "user-1" },
+      },
+    }
+    renderWithProviders(<LogActions log={customTypeLog} onEdit={onEdit} onDelete={onDelete} />)
+    await user.click(screen.getByRole("button", { name: "Actions for My Podcast" }))
+    expect(screen.queryByRole("menuitem", { name: "Change match…" })).not.toBeInTheDocument()
+  })
 })

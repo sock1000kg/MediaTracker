@@ -10,7 +10,8 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 export const CHROME_REVEAL_TOP = 24
 export const CHROME_HIDE_DELTA = 28
 export const CHROME_REVEAL_DELTA = 16
-export const MIN_SCROLLABLE_OVERFLOW = 260
+export const MIN_SCROLLABLE_OVERFLOW = 520
+export const CHROME_BOTTOM_BUFFER = 80
 export const CHROME_TRANSITION_LOCK_MS = 260
 
 export interface ScrollChromeState {
@@ -42,7 +43,10 @@ export function nextChromeHidden(
   }
   const delta = clamped - prev.anchor
   if (!prev.hidden && delta >= CHROME_HIDE_DELTA) {
-    if (maxScrollTop !== undefined && maxScrollTop < MIN_SCROLLABLE_OVERFLOW) {
+    if (
+      maxScrollTop !== undefined &&
+      (maxScrollTop < MIN_SCROLLABLE_OVERFLOW || maxScrollTop - clamped < CHROME_BOTTOM_BUFFER)
+    ) {
       return prev
     }
     return { hidden: true, anchor: clamped }

@@ -244,4 +244,38 @@ describe("ReassignMediaDialog", () => {
     expect(await screen.findByText("Grand Theft Auto V")).toBeInTheDocument()
     expect(searchApi.searchGames).toHaveBeenCalledWith("GTA V", 1, {}, expect.any(AbortSignal))
   })
+
+  it("displays Open Library matched edition title and language while sending the original MediaResult on Select", async () => {
+    const user = userEvent.setup()
+    const olBook: BookResult = {
+      title: "La Peste",
+      creator: "Albert Camus",
+      year: "1947",
+      source: "openlibrary",
+      sourceId: "/works/OL1230831W",
+      mediaType: "book",
+      edition: { title: "The Plague", language: "English" },
+    }
+    vi.mocked(searchApi.searchBooks).mockResolvedValue({
+      results: [olBook],
+      nextStartIndex: null,
+    })
+
+    const bookLog = makeLog({
+      title: "The Plague",
+      mediaType: { name: "book" } as Log["media"]["mediaType"],
+      provider: "openlibrary",
+      providerId: "/works/OL-OTHER",
+    })
+    renderDialog(bookLog)
+
+    expect(await screen.findByText("The Plague")).toBeInTheDocument()
+    expect(screen.getByText(/La Peste · English/)).toBeInTheDocument()
+
+    await user.click(screen.getByRole("button", { name: "Select" }))
+
+    await waitFor(() =>
+      expect(logsApi.reassignLogMedia).toHaveBeenCalledWith("log-1", olBook)
+    )
+  })
 })

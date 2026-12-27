@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import {
+  CHROME_BOTTOM_BUFFER,
   CHROME_HIDE_DELTA,
   CHROME_REVEAL_DELTA,
   CHROME_REVEAL_TOP,
@@ -63,6 +64,19 @@ describe("nextChromeHidden", () => {
     ).toEqual({
       hidden: true,
       anchor: 40 + CHROME_HIDE_DELTA + 20,
+    })
+  })
+
+  it("does not hide chrome when scrollTop is within CHROME_BOTTOM_BUFFER of maxScrollTop", () => {
+    const maxScrollTop = MIN_SCROLLABLE_OVERFLOW + 100
+    const initial: ScrollChromeState = { hidden: false, anchor: maxScrollTop - CHROME_BOTTOM_BUFFER - 40 }
+    const withinBuffer = maxScrollTop - CHROME_BOTTOM_BUFFER + 1
+    expect(nextChromeHidden(initial, withinBuffer, maxScrollTop)).toEqual(initial)
+
+    const atBuffer = maxScrollTop - CHROME_BOTTOM_BUFFER
+    expect(nextChromeHidden(initial, atBuffer, maxScrollTop)).toEqual({
+      hidden: true,
+      anchor: atBuffer,
     })
   })
 })
