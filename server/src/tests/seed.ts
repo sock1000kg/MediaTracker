@@ -1,5 +1,5 @@
 import '@/env.js'
-import { addApiKeyForUser } from "@/repositories/apiKeyRepository.js"
+import { addApiKeyForUser, updateApiKeyForUser } from "@/repositories/apiKeyRepository.js"
 import { createLog, findLogOfUserByMediaId } from "@/repositories/logsRepository.js"
 import { createMedia } from "@/repositories/mediaRepository.js"
 import prisma from "@/prismaClient.js"
@@ -201,7 +201,12 @@ export async function seedDatabase(options?: SeedOptions, deps?: SeedDeps) {
         if (!value) {
             console.log(`${envName} environment variable not set`)
         } else if (demoUser.apiKeys.some((key) => key.service === service)) {
-            console.log(`${service} Demo Key already exists`)
+            try {
+                await updateApiKeyForUser(demoUser.id, service, encryptKey(value))
+                console.log(`${service} Demo Key updated`)
+            } catch (error) {
+                console.error(`Failed to update ${service} API key:`, error)
+            }
         } else {
             try {
                 await addApiKeyForUser(demoUser.id, encryptKey(value), service)

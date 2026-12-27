@@ -144,6 +144,10 @@ export async function providerFetch(
             throw new AppError("The provider no longer has this item", 404)
         }
 
+        if ((res.status === 401 || res.status === 403) && entry.keyService) {
+            throw new AppError(`Invalid ${entry.displayName} API key — check Settings → API Keys`, 400)
+        }
+
         if (res.status === 429 || res.status === 503 || !res.ok) {
             throw new AppError("Provider is unavailable", 503)
         }
