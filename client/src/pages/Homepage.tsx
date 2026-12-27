@@ -2,6 +2,7 @@ import { Suspense, lazy, useEffect, useRef, useState } from "react"
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom"
 
 import { usePreferences } from "@/hooks/usePreferences"
+import type { StartTab } from "@/types/user"
 import { pickLoadingLine } from "@/lib/whimsy"
 
 import { Button } from "@/components/ui/button"
@@ -14,8 +15,9 @@ import { signOut } from "@/api/clientWrapper"
 import { useNavGlance } from "@/pages/useNavGlance"
 import { useIsDesktop } from "@/hooks/useIsDesktop"
 
-import { BarChart3, BookOpen, Clapperboard, Film, Gamepad2, Layers, Library, ListOrdered, LogOut, Menu, Music, ScrollText, Settings as SettingsIcon, Tv, type LucideIcon } from "lucide-react"
+import { BarChart3, BookOpen, Clapperboard, Film, Gamepad2, Home, Layers, Library, ListOrdered, LogOut, Menu, Music, ScrollText, Settings as SettingsIcon, Tv, type LucideIcon } from "lucide-react"
 
+const HomeSection = lazy(() => import("@/features/home/HomeSection"))
 const LogsSection = lazy(() => import("@/features/logs/LogSection"))
 const MediasSection = lazy(() => import("@/features/media/MediaSection"))
 const CollectionsSection = lazy(() => import("@/features/collections/CollectionsSection"))
@@ -29,11 +31,12 @@ const TvSearchSection = lazy(() => import("@/features/search/TvSearchSection"))
 const GameSearchSection = lazy(() => import("@/features/search/GameSearchSection"))
 const Settings = lazy(() => import("@/features/settings/Settings"))
 
-export type Tab = "logs" | "medias" | "collections" | "mediaTypes" | "stats" | "settings" | "bookSearch" | "musicSearch" | "animeSearch" | "movieSearch" | "tvSearch" | "gameSearch" | "defaultSearch" //Tabs in homepage
+export type Tab = "home" | "logs" | "medias" | "collections" | "mediaTypes" | "stats" | "settings" | "bookSearch" | "musicSearch" | "animeSearch" | "movieSearch" | "tvSearch" | "gameSearch" | "defaultSearch" //Tabs in homepage
 
 type RoutableTab = Exclude<Tab, "defaultSearch">
 
 const TAB_PATHS: Record<RoutableTab, string> = {
+  home: "home",
   logs: "logs",
   medias: "medias",
   collections: "collections",
@@ -61,6 +64,7 @@ function tabFromPathname(pathname: string): RoutableTab {
 interface NavItem { tab: RoutableTab; label: string; icon: LucideIcon }
 
 const NAV_ITEMS: NavItem[] = [
+  { tab: "home", label: "Home", icon: Home },
   { tab: "logs", label: "Logs", icon: ScrollText },
   { tab: "medias", label: "Your media", icon: Library },
   { tab: "collections", label: "Collections", icon: ListOrdered },
@@ -88,7 +92,7 @@ function SectionLoadingFallback() {
   )
 }
 
-function DefaultTabRedirect({ defaultTab, isSettled }: { defaultTab?: Tab; isSettled: boolean }) {
+function DefaultTabRedirect({ defaultTab, isSettled }: { defaultTab?: StartTab | Tab; isSettled: boolean }) {
   if (!isSettled) return <SectionLoadingFallback />
   const targetTab: RoutableTab =
     defaultTab && defaultTab in TAB_PATHS ? (defaultTab as RoutableTab) : "logs"
@@ -246,6 +250,7 @@ export default function Homepage() {
           <Suspense fallback={<SectionLoadingFallback />}>
             <Routes>
               <Route index element={<DefaultTabRedirect defaultTab={prefs.defaultTab} isSettled={isSettled} />} />
+              <Route path={TAB_PATHS.home} element={<HomeSection />} />
               <Route path={TAB_PATHS.logs} element={<LogsSection />} />
               <Route path={TAB_PATHS.medias} element={<MediasSection />} />
               <Route path={TAB_PATHS.collections} element={<CollectionsSection />} />

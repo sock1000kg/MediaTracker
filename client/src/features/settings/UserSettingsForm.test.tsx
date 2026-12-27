@@ -4,9 +4,10 @@ import { fireEvent, screen, within } from "@testing-library/react"
 import { renderWithProviders } from "@/test/render"
 import { UserSettingsForm } from "./UserSettingsForm"
 
-const { setPrefMock, updatePrefsMock } = vi.hoisted(() => ({
+const { setPrefMock, updatePrefsMock, updatePrefsAsyncMock } = vi.hoisted(() => ({
   setPrefMock: vi.fn(),
   updatePrefsMock: vi.fn(),
+  updatePrefsAsyncMock: vi.fn(),
 }))
 
 vi.mock("@/api/user", () => ({
@@ -27,6 +28,7 @@ vi.mock("@/hooks/usePreferences", () => ({
   usePreferences: () => ({
     prefs: {},
     updatePrefs: updatePrefsMock,
+    updatePrefsAsync: updatePrefsAsyncMock,
   }),
 }))
 
@@ -45,6 +47,8 @@ describe("UserSettingsForm", () => {
   beforeEach(() => {
     setPrefMock.mockClear()
     updatePrefsMock.mockClear()
+    updatePrefsAsyncMock.mockReset()
+    updatePrefsAsyncMock.mockResolvedValue({})
   })
 
   it("renders Theme group, Page backdrops switch, and Default sort without Start on or Hide logged results", async () => {
@@ -77,5 +81,54 @@ describe("UserSettingsForm", () => {
     expect(screen.queryByLabelText("Start on")).not.toBeInTheDocument()
     expect(screen.queryByText("Start on")).not.toBeInTheDocument()
     expect(screen.queryByText("Hide logged results")).not.toBeInTheDocument()
+  })
+
+  it("renders Connected handles inputs and saves trimmed handles with null for cleared fields", async () => {
+    let resolveSave!: () => void
+    updatePrefsAsyncMock.mockImplementation(
+      () => new Promise<void>((resolve) => { resolveSave = resolve })
+    )
+
+    renderWithProviders(<UserSettingsForm />)
+
+    expect(await screen.findByText("Connected handles")).toBeInTheDocument()
+
+    const lbInput = screen.getByLabelText("ListenBrainz username")
+    const steamInput = screen.getByLabelText("Steam ID or profile URL")
+    const anilistInput = screen.getByLabelText("AniList username")
+
+    fireEvent.change(lbInput, { target: { value: "  alice_lb  " } })
+    fireEvent.change(steamInput, { target: { value: "   " } })
+    fireEvent.change(anilistInput, { target: { value: "alice_al" } })
+
+    const saveBtn = screen.getByRole("button", { name: "Save handles" })
+    fireEvent.click(saveBtn)
+
+    expect(updatePrefsAsyncMock).toHaveBeenCalledWith({
+      handles: {
+        listenbrainz: "alice_lb",
+        steam: null,
+        anilist: "alice_al",
+      },
+    })
+    expect(screen.getByRole("button", { name: "Saving…" })).toBeDisabled()
+    expect(screen.queryByText("Saved")).not.toBeInTheDocument()
+
+    resolveSave()
+    expect(await screen.findByText("Saved")).toBeInTheDocument()
+  })
+
+  it("shows an error instead of Saved when saving handles fails", async () => {
+    updatePrefsAsyncMock.mockRejectedValue(new Error("Network error"))
+
+    renderWithProviders(<UserSettingsForm />)
+
+    expect(await screen.findByText("Connected handles")).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText("ListenBrainz username"), { target: { value: "alice_lb" } })
+    fireEvent.click(screen.getByRole("button", { name: "Save handles" }))
+
+    expect(await screen.findByText("Network error")).toBeInTheDocument()
+    expect(screen.queryByText("Saved")).not.toBeInTheDocument()
   })
 })

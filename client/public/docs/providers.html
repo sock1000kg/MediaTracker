@@ -156,6 +156,7 @@ a { color: var(--accent); }
       <thead><tr><th>Provider</th><th>Mechanism</th><th>Rate</th><th>Storage rule</th><th>Shared across search, imports and jobs?</th><th>429 handling</th></tr></thead>
       <tbody>
         <tr data-provider="musicbrainz"><td>MusicBrainz</td><td><code>providerFetch</code></td><td class="num">1/s</td><td><code>stored</code></td><td>Yes</td><td>Retry-After, pauses limiter, retries once</td></tr>
+        <tr data-provider="listenbrainz"><td>ListenBrainz</td><td><code>providerFetch</code></td><td class="num">≈2/s</td><td><code>never</code></td><td>Yes (no key, transient inbox only at <code>api.listenbrainz.org</code>)</td><td>Retry-After, pauses limiter, retries once</td></tr>
         <tr data-provider="coverartarchive"><td>Cover Art Archive</td><td><code>providerFetch</code></td><td class="num">n/a</td><td><code>stored</code></td><td>Yes</td><td>Static front redirect cache</td></tr>
         <tr data-provider="openlibrary"><td>Open Library</td><td><code>providerFetch</code></td><td class="num">≈2/s</td><td><code>stored</code></td><td>Yes</td><td>Retry-After, pauses limiter, retries once</td></tr>
         <tr data-provider="anilist"><td>AniList</td><td><code>providerFetch</code></td><td class="num">≈85/min</td><td><code>stored</code></td><td>Yes</td><td>Retry-After, pauses limiter, retries once</td></tr>

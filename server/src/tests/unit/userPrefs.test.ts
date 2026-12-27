@@ -4,6 +4,55 @@ import { mergePreferences, preferencesPatchSchema, preferencesSchema, readPrefer
 
 const sort = (field: "title" | "creator" | "rating" | "date", direction: "asc" | "desc" = "asc") => ({ field, direction })
 
+describe("home start tab", () => {
+    test("defaultTab accepts home", () => {
+        expect(preferencesSchema.safeParse({ defaultTab: "home" }).success).toBe(true)
+        expect(preferencesPatchSchema.parse({ defaultTab: "home" })).toEqual({ defaultTab: "home" })
+        expect(readPreferences({ defaultTab: "home" })).toEqual({ defaultTab: "home" })
+    })
+})
+
+describe("connected handles preferences", () => {
+    test("validates and trims handle values", () => {
+        expect(preferencesSchema.parse({
+            handles: { listenbrainz: "  alice  ", steam: "76561198000000000", anilist: "alice_al" },
+        })).toEqual({
+            handles: { listenbrainz: "alice", steam: "76561198000000000", anilist: "alice_al" },
+        })
+        expect(preferencesSchema.safeParse({ handles: { listenbrainz: "   " } }).success).toBe(false)
+        expect(preferencesSchema.safeParse({ handles: { steam: "a".repeat(121) } }).success).toBe(false)
+        expect(preferencesSchema.safeParse({ handles: { lastfm: "alice" } }).success).toBe(false)
+    })
+
+    test("merges handles by sub-key and deletes null sub-keys", () => {
+        const patch = preferencesPatchSchema.parse({ handles: { steam: null, anilist: "bob" } })
+        expect(mergePreferences(
+            { handles: { listenbrainz: "alice", steam: "76561198000000000" } },
+            patch
+        )).toEqual({
+            handles: { listenbrainz: "alice", anilist: "bob" },
+        })
+    })
+
+    test("removes handles object when all sub-keys are deleted", () => {
+        const patch = preferencesPatchSchema.parse({ handles: { listenbrainz: null } })
+        expect(mergePreferences({ handles: { listenbrainz: "alice" } }, patch)).toEqual({})
+    })
+
+    test("top-level null deletes handles object", () => {
+        const patch = preferencesPatchSchema.parse({ handles: null })
+        expect(mergePreferences({ theme: "dark", handles: { anilist: "alice" } }, patch)).toEqual({ theme: "dark" })
+    })
+
+    test("lenient readPreferences drops invalid handle fields and keeps valid ones", () => {
+        expect(readPreferences({
+            handles: { listenbrainz: "alice", steam: "", anilist: 123, unknown: "x" },
+        })).toEqual({
+            handles: { listenbrainz: "alice" },
+        })
+    })
+})
+
 describe("stats start tab", () => {
     test("defaultTab accepts stats", () => {
         expect(preferencesSchema.safeParse({ defaultTab: "stats", hideLogged: {} }).success).toBe(true)

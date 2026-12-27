@@ -3,6 +3,7 @@ import type { AuthConfig } from "./auth.js"
 import {
     RateLimiter,
     musicBrainzLimiter,
+    listenBrainzLimiter,
     openLibraryLimiter,
     anilistLimiter,
     tmdbLimiter,
@@ -41,6 +42,7 @@ export interface ProviderEntry {
 
 export type ProviderName =
     | "musicbrainz"
+    | "listenbrainz"
     | "coverartarchive"
     | "openlibrary"
     | "anilist"
@@ -63,6 +65,20 @@ export const PROVIDER_REGISTRY: Record<ProviderName, ProviderEntry> = {
         missingKeyMessage: null,
         storageRule: "stored",
         rateDisplay: "1/s",
+    },
+    listenbrainz: {
+        name: "listenbrainz",
+        displayName: "ListenBrainz",
+        host: "api.listenbrainz.org",
+        limiter: listenBrainzLimiter,
+        batchSize: null,
+        timeoutMs: 8000,
+        retryPolicy: { retries: 1, onStatus: [429, 503] },
+        auth: null,
+        keyService: null,
+        missingKeyMessage: null,
+        storageRule: "never",
+        rateDisplay: "≈2/s",
     },
     coverartarchive: {
         name: "coverartarchive",

@@ -1,6 +1,7 @@
 import { useCallback } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { fetchMeQueryOptions } from "@/queryOptions/fetchMeQueryOptions"
+import { fetchRecentActivityQueryOptions } from "@/queryOptions/activityQueryOptions"
 import { updatePreferences } from "@/api/user"
 import { mergePreferences } from "@/lib/preferences"
 import type { Preferences, PreferencesPatch, UserProfile } from "@/types/user"
@@ -33,19 +34,23 @@ export function usePreferences() {
       console.warn("Could not save preferences:", err instanceof Error ? err.message : err)
       if (ctx?.previous) queryClient.setQueryData(fetchMeQueryOptions().queryKey, ctx.previous)
     },
-    onSuccess: (serverPrefs) => {
+    onSuccess: (serverPrefs, patch) => {
       // If `me` isn't cached yet, onSettled's invalidation loads it (with these prefs)
       queryClient.setQueryData<UserProfile | undefined>(fetchMeQueryOptions().queryKey, (old) =>
         old ? { ...old, preferences: serverPrefs } : old
       )
+      if (patch.handles !== undefined) {
+        void queryClient.invalidateQueries({ queryKey: fetchRecentActivityQueryOptions().queryKey })
+      }
     },
     onSettled: (_data, error, _patch, ctx) => {
       if (error || !ctx?.previous) queryClient.invalidateQueries({ queryKey: fetchMeQueryOptions().queryKey })
     },
   })
 
-  const { mutate } = mutation
+  const { mutate, mutateAsync } = mutation
   const updatePrefs = useCallback((patch: PreferencesPatch) => mutate(patch), [mutate])
+  const updatePrefsAsync = useCallback((patch: PreferencesPatch) => mutateAsync(patch), [mutateAsync])
 
-  return { prefs, isLoaded: isSuccess, isSettled: isSuccess || isError, updatePrefs }
+  return { prefs, isLoaded: isSuccess, isSettled: isSuccess || isError, updatePrefs, updatePrefsAsync }
 }

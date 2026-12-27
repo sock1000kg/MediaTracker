@@ -23,6 +23,9 @@ vi.mock("@/components/ThemeToggle", () => ({
   default: () => <div data-testid="theme-toggle" />,
 }))
 
+vi.mock("@/features/home/HomeSection", () => ({
+  default: () => <div data-testid="home-section">Home Section</div>,
+}))
 vi.mock("@/features/logs/LogSection", () => ({
   default: () => <div data-testid="logs-section">Logs Section</div>,
 }))
@@ -181,5 +184,20 @@ describe("Homepage URL-backed routes", () => {
     expect(await screen.findByTestId("logs-section")).toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: "Logs" }))
     expect(screen.getByTestId("location-probe")).toHaveTextContent("/homepage/logs?type=book&sort=rating:desc")
+  })
+
+  it("renders HomeSection at /homepage/home and supports defaultTab: 'home'", async () => {
+    usePreferencesMock.mockReturnValue({
+      prefs: { defaultTab: "home" },
+      isLoaded: true,
+      isSettled: true,
+      updatePrefs: vi.fn(),
+    })
+
+    renderHomepage("/homepage")
+
+    expect(await screen.findByTestId("home-section")).toBeInTheDocument()
+    expect(screen.getByTestId("location-probe")).toHaveTextContent("/homepage/home")
+    expect(screen.getByRole("button", { name: "Home" })).toHaveAttribute("aria-current", "page")
   })
 })
