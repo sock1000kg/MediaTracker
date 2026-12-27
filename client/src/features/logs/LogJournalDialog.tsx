@@ -12,7 +12,7 @@ import { SegmentedControl } from "@/components/ui/segmented-control"
 import { TagInput } from "@/components/tags/TagInput"
 import { Cover } from "@/components/media-view/Cover"
 import { AddToCollectionDialog } from "@/features/collections"
-import { ReassignMediaDialog } from "./ReassignMediaDialog"
+import { canReassignMediaType, ReassignMediaDialog } from "./ReassignMediaDialog"
 import { useLiveLog } from "@/hooks/useLogMutations"
 import { EntryCard, type EntryMediaInfo } from "./EntryCard"
 import { RelogPrompt, WriteLetterDialog } from "@/features/letters"
@@ -82,7 +82,7 @@ export function LogJournalDialog(props: LogJournalDialogProps) {
 
 function JournalBook({ open, onOpenChange, media, log, initialEntry, onSave }: LogJournalDialogProps) {
   const isPhone = useIsPhone()
-  const isMovie = log?.media?.mediaType?.name?.toLowerCase() === "movie"
+  const canReassign = canReassignMediaType(log?.media?.mediaType?.name, log?.media?.subtype)
   const liveCollectionIds = useLiveLog(log)?.collectionIds ?? []
 
   // Pure presentation and sub-dialog UI state
@@ -261,7 +261,7 @@ function JournalBook({ open, onOpenChange, media, log, initialEntry, onSave }: L
           >
             Seal a letter…
           </button>
-          {isMovie && (
+          {canReassign && (
             <button
               type="button"
               onClick={() => setReassignOpen(true)}
@@ -436,7 +436,7 @@ function JournalBook({ open, onOpenChange, media, log, initialEntry, onSave }: L
       </AlertDialog>
 
       {log && <AddToCollectionDialog log={{ ...log, collectionIds: liveCollectionIds }} open={collectionsOpen} onOpenChange={setCollectionsOpen} />}
-      {log && isMovie && (
+      {log && canReassign && (
         <ReassignMediaDialog
           log={log}
           open={reassignOpen}

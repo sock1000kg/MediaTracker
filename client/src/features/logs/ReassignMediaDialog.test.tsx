@@ -7,12 +7,12 @@ import { ReassignMediaDialog } from "./ReassignMediaDialog"
 import * as searchApi from "@/api/search"
 import * as logsApi from "@/api/logs"
 import type { Log } from "@/types/mainTypes"
-import type { MovieResult } from "@/types/search"
+import type { BookResult, GameResult, MovieResult, MusicResult } from "@/types/search"
 
 vi.mock("@/api/search")
 vi.mock("@/api/logs")
 
-const makeLog = (): Log => ({
+const makeLog = (mediaOver: Partial<Log["media"]> = {}): Log => ({
   id: "log-1",
   status: "completed",
   rating: 80,
@@ -32,6 +32,7 @@ const makeLog = (): Log => ({
     mediaType: { name: "movie" },
     provider: "tmdb",
     providerId: "movie-current",
+    ...mediaOver,
   } as Log["media"],
 })
 
@@ -47,9 +48,13 @@ const makeMovie = (over: Partial<MovieResult> = {}): MovieResult => ({
   ...over,
 })
 
-function renderDialog(onOpenChange = vi.fn(), onReassigned = vi.fn()) {
+function renderDialog(
+  log: Log = makeLog(),
+  onOpenChange = vi.fn(),
+  onReassigned = vi.fn()
+) {
   const utils = renderWithProviders(
-    <ReassignMediaDialog log={makeLog()} open onOpenChange={onOpenChange} onReassigned={onReassigned} />
+    <ReassignMediaDialog log={log} open onOpenChange={onOpenChange} onReassigned={onReassigned} />
   )
   return { ...utils, onOpenChange, onReassigned }
 }
@@ -75,7 +80,7 @@ describe("ReassignMediaDialog", () => {
     expect(title.value).toBe("Heat")
 
     expect(await screen.findByText(/1986/)).toBeInTheDocument()
-    expect(searchApi.searchMovies).toHaveBeenCalledWith("Heat", 1, {})
+    expect(searchApi.searchMovies).toHaveBeenCalledWith("Heat", 1, {}, expect.any(AbortSignal))
 
     expect(screen.getByRole("button", { name: "Current" })).toBeDisabled()
 
@@ -116,7 +121,127 @@ describe("ReassignMediaDialog", () => {
     await user.click(screen.getByRole("button", { name: "Search" }))
 
     await waitFor(() =>
-      expect(searchApi.searchMovies).toHaveBeenLastCalledWith("Heat Wave", 1, { year: 1995 })
+      expect(searchApi.searchMovies).toHaveBeenLastCalledWith("Heat Wave", 1, { year: 1995 }, expect.any(AbortSignal))
     )
+  })
+
+  it("searches books via searchBooks without a Year input and reassigns with the selected BookResult", async () => {
+    const user = userEvent.setup()
+    const currentBook: BookResult = {
+      source: "openlibrary",
+      mediaType: "book",
+      sourceId: "/works/OL1W",
+      title: "Dune",
+      year: "1965",
+    }
+    const otherBook: BookResult = {
+      source: "openlibrary",
+      mediaType: "book",
+      sourceId: "/works/OL2W",
+      title: "Dune Messiah",
+      year: "1969",
+    }
+    vi.mocked(searchApi.searchBooks).mockResolvedValue({
+      results: [currentBook, otherBook],
+      nextStartIndex: null,
+    })
+
+    const bookLog = makeLog({
+      title: "Dune",
+      mediaType: { name: "book" } as Log["media"]["mediaType"],
+      provider: "openlibrary",
+      providerId: "/works/OL-PRIMARY",
+      externalIds: [{ provider: "openlibrary", externalId: "/works/OL1W" }],
+    })
+    renderDialog(bookLog)
+
+    expect(screen.queryByLabelText("Year")).not.toBeInTheDocument()
+    expect(screen.getByLabelText("Title")).toHaveValue("Dune")
+
+    expect(await screen.findByText("Dune Messiah")).toBeInTheDocument()
+    expect(searchApi.searchBooks).toHaveBeenCalledWith("Dune", 1, {}, expect.any(AbortSignal))
+    expect(screen.getByRole("button", { name: "Current" })).toBeDisabled()
+
+    await user.click(screen.getByRole("button", { name: "Select" }))
+
+    await waitFor(() =>
+      expect(logsApi.reassignLogMedia).toHaveBeenCalledWith(
+        "log-1",
+        expect.objectContaining({ source: "openlibrary", sourceId: "/works/OL2W", mediaType: "book" })
+      )
+    )
+  })
+
+  it("dispatches music track logs to searchTracks and music album logs to searchAlbums", async () => {
+    const trackResult: MusicResult = {
+      source: "musicbrainz",
+      mediaType: "music",
+      subtype: "track",
+      sourceId: "track-1",
+      title: "Time",
+    }
+    const albumResult: MusicResult = {
+      source: "musicbrainz",
+      mediaType: "music",
+      subtype: "album",
+      sourceId: "album-1",
+      title: "The Dark Side of the Moon",
+    }
+    vi.mocked(searchApi.searchTracks).mockResolvedValue({ results: [trackResult], nextStartIndex: null })
+    vi.mocked(searchApi.searchAlbums).mockResolvedValue({ results: [albumResult], nextStartIndex: null })
+
+    const { unmount } = renderDialog(
+      makeLog({
+        title: "Time",
+        mediaType: { name: "music" } as Log["media"]["mediaType"],
+        subtype: "track",
+        provider: "musicbrainz",
+        providerId: "other-track",
+      })
+    )
+    expect(await screen.findByText("Time")).toBeInTheDocument()
+    expect(searchApi.searchTracks).toHaveBeenCalledWith("Time", 1, expect.any(AbortSignal))
+    expect(searchApi.searchAlbums).not.toHaveBeenCalled()
+    unmount()
+
+    renderDialog(
+      makeLog({
+        title: "The Dark Side of the Moon",
+        mediaType: { name: "music" } as Log["media"]["mediaType"],
+        subtype: "album",
+        provider: "musicbrainz",
+        providerId: "other-album",
+      })
+    )
+    expect(await screen.findByText("The Dark Side of the Moon")).toBeInTheDocument()
+    expect(searchApi.searchAlbums).toHaveBeenCalledWith(
+      "The Dark Side of the Moon",
+      1,
+      expect.any(AbortSignal)
+    )
+  })
+
+  it("dispatches game logs to searchGames without a Year input", async () => {
+    const gameResult: GameResult = {
+      source: "rawg",
+      mediaType: "game",
+      sourceId: "3498",
+      title: "Grand Theft Auto V",
+      year: "2013",
+    }
+    vi.mocked(searchApi.searchGames).mockResolvedValue({ results: [gameResult], nextStartIndex: null })
+
+    renderDialog(
+      makeLog({
+        title: "GTA V",
+        mediaType: { name: "game" } as Log["media"]["mediaType"],
+        provider: "rawg",
+        providerId: "other-game",
+      })
+    )
+
+    expect(screen.queryByLabelText("Year")).not.toBeInTheDocument()
+    expect(await screen.findByText("Grand Theft Auto V")).toBeInTheDocument()
+    expect(searchApi.searchGames).toHaveBeenCalledWith("GTA V", 1, {}, expect.any(AbortSignal))
   })
 })

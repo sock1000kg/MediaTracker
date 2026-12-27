@@ -9,7 +9,7 @@ import { lettersBaseKey } from "@/queryOptions/letterQueryOptions"
 import { fetchMediasQueryOptions } from "@/queryOptions/fetchMediasQueryOptions"
 import { isCompletingParent, watchChildCompletion } from "@/lib/childCompletionWatcher"
 import type { Log, Media } from "@/types/mainTypes"
-import type { MediaResult, MovieResult } from "@/types/search"
+import type { MediaResult } from "@/types/search"
 import type { JournalSave } from "@/features/logs/LogJournalDialog"
 
 /** Every cache a log write can make stale: logs, collections, children, tags and letters. */
@@ -122,7 +122,7 @@ export function useReassignLogMutation(
 ) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (item: MovieResult) => reassignLogMedia(logId, item),
+    mutationFn: (item: MediaResult) => reassignLogMedia(logId, item),
     onSuccess: (updated: Log) => {
       invalidateLogCaches(queryClient)
       opts?.onSuccess?.(updated)

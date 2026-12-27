@@ -356,8 +356,32 @@ describe("LogJournalDialog", () => {
     expect(await screen.findByLabelText("Movie title")).toBeInTheDocument()
   })
 
-  it("does not show 'Change match…' for a book log", () => {
+  it("shows 'Change match…' for a book log", () => {
     renderEdit(baseLog())
+    expect(screen.getByRole("button", { name: "Change match…" })).toBeInTheDocument()
+  })
+
+  it("does not show 'Change match…' for a TV season log or custom media type", () => {
+    const seasonLog = baseLog({
+      media: {
+        id: "m-season",
+        title: "Season 1",
+        mediaType: { name: "tv" },
+        subtype: "season",
+      } as Log["media"],
+    })
+    const { unmount } = renderEdit(seasonLog)
+    expect(screen.queryByRole("button", { name: "Change match…" })).not.toBeInTheDocument()
+    unmount()
+
+    const customLog = baseLog({
+      media: {
+        id: "m-custom",
+        title: "My Custom Thing",
+        mediaType: { name: "podcast" },
+      } as Log["media"],
+    })
+    renderEdit(customLog)
     expect(screen.queryByRole("button", { name: "Change match…" })).not.toBeInTheDocument()
   })
 
