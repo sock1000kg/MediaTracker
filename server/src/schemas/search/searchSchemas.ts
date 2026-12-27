@@ -104,6 +104,11 @@ export const searchResultSchema = z.object({
     subtype: z.enum(["album", "track", "show", "season"]).nullable().optional(),
     releaseDate: z.string().nullable().optional(),
     originalTitle: z.string().nullable().optional(),
+    altTitles: z.array(z.object({
+        title: z.string().trim().min(1),
+        kind: z.enum(["original", "alternate"]).optional(),
+        language: z.string().trim().min(1).nullable().optional(),
+    })).optional(),
     // The edition the search matched (books): its title and language, when they are known
     edition: z.object({
         title: z.string().optional(),

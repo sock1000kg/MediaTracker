@@ -6,6 +6,7 @@ import { AppError } from "@/api/domain/error.js"
 import { SearchResult } from "@/schemas/search/searchSchemas.js"
 import { tmdbSearchService } from "./search/tmdbSearchService.js"
 import { applySearchResultToMedia } from "./applySearchResult.js"
+import { clearMediaAltTitles } from "./altTitleService.js"
 import { getRefreshAfterDays } from "@/providers/registry.js"
 
 const MAX_BATCH_SIZE = 200
@@ -137,12 +138,12 @@ async function purgeMedia(
         data: {
             description: null,
             imageUrl: null,
-            originalTitle: null,
             syncedAt: null,
             purgedAt: timestamp,
             syncCheckedAt: timestamp,
         },
     })
+    await clearMediaAltTitles(m.id, db)
 }
 
 export async function refreshStaleTmdbMedia(

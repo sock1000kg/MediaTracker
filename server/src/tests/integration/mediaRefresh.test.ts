@@ -604,13 +604,19 @@ describe("Media refresh endpoint POST /media/:id/refresh (F1)", () => {
         const media = await prisma.media.create({
             data: {
                 title: "Existing Title",
-                originalTitle: "Stale Japanese Title",
                 description: "Preserved original description",
                 year: 2020,
                 provider: "tmdb",
                 providerId: "movie-777",
                 mediaTypeId: movieType.id,
                 userId: userAId,
+                altTitles: {
+                    create: {
+                        title: "Stale Japanese Title",
+                        titleKey: "stale japanese title",
+                        kind: "original",
+                    },
+                },
             },
         })
         await prisma.userLogs.create({
@@ -639,12 +645,15 @@ describe("Media refresh endpoint POST /media/:id/refresh (F1)", () => {
 
         expect(res.statusCode).toBe(200)
 
-        const updated = await prisma.media.findUniqueOrThrow({ where: { id: media.id } })
+        const updated = await prisma.media.findUniqueOrThrow({
+            where: { id: media.id },
+            include: { altTitles: true },
+        })
         expect(updated.title).toBe("Updated Movie Title")
         // Description preserved!
         expect(updated.description).toBe("Preserved original description")
-        // Stale originalTitle dropped on media row!
-        expect(updated.originalTitle).toBeNull()
+        // Stale originalTitle dropped from MediaAltTitle!
+        expect(updated.altTitles.filter(a => a.kind === "original")).toEqual([])
         const details = updated.details as Record<string, unknown>
         expect(details.originalTitle).toBeUndefined()
     })
