@@ -8,6 +8,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { providerLinks } from "@/lib/providerLinks"
 import { AddToCollectionDialog } from "@/features/collections"
 import { WriteLetterDialog } from "@/features/letters"
+import { canReassignMediaType, ReassignMediaDialog } from "./ReassignMediaDialog"
 import { refreshMedia } from "@/api/media"
 import { fetchLogsQueryOptions } from "@/queryOptions/fetchLogsQueryOptions"
 import { fetchMediasQueryOptions } from "@/queryOptions/fetchMediasQueryOptions"
@@ -23,6 +24,7 @@ interface LogActionsProps {
 
 export function LogActions({ log, onEdit, onDelete, extraMenuItems, cover, coverSize }: LogActionsProps) {
   const [collectionDialogOpen, setCollectionDialogOpen] = useState(false)
+  const [reassignOpen, setReassignOpen] = useState(false)
   const [writingLetter, setWritingLetter] = useState(false)
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [errorToast, setErrorToast] = useState<string | null>(null)
@@ -30,6 +32,7 @@ export function LogActions({ log, onEdit, onDelete, extraMenuItems, cover, cover
 
   const links = providerLinks(log.media)
   const isCustom = !log.media.provider
+  const canReassign = canReassignMediaType(log.media.mediaType?.name, log.media.subtype)
 
   const handleRefresh = async () => {
     if (isRefreshing) return
@@ -88,6 +91,9 @@ export function LogActions({ log, onEdit, onDelete, extraMenuItems, cover, cover
               )}
             </DropdownMenuItem>
           )}
+          {canReassign && (
+            <DropdownMenuItem onSelect={() => setReassignOpen(true)}>Change match…</DropdownMenuItem>
+          )}
           <DropdownMenuItem onSelect={() => onEdit(log)}>Edit log</DropdownMenuItem>
           <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => onDelete(log)}>Delete log</DropdownMenuItem>
         </DropdownMenuContent>
@@ -119,6 +125,13 @@ export function LogActions({ log, onEdit, onDelete, extraMenuItems, cover, cover
         open={collectionDialogOpen}
         onOpenChange={setCollectionDialogOpen}
       />
+      {canReassign && (
+        <ReassignMediaDialog
+          log={log}
+          open={reassignOpen}
+          onOpenChange={setReassignOpen}
+        />
+      )}
     </>
   )
 }

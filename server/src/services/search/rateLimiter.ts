@@ -144,3 +144,4 @@ export const rawgLimiter = new RateLimiter(500)          // 2 req/s (under RAWG 
 export const steamLimiter = new RateLimiter(500)         // 2 req/s (Steam Web API library import)
 export const bggLimiter = new RateLimiter(1000)          // 1 req/s (respectful pacing per BGG terms)
 export const musicBrainzLimiter = new RateLimiter(1000)  // 1 req/s (MusicBrainz strict 1 req/s rule)
+export const listenBrainzLimiter = new RateLimiter(500)  // ~2 req/s (ListenBrainz recent listens inbox)

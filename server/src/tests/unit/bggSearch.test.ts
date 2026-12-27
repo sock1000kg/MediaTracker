@@ -69,6 +69,7 @@ describe('BGG XML Parsing and Mapping', () => {
             source: 'bgg',
             sourceId: '13',
             title: 'Catan',
+            altTitles: [{ title: 'Die Siedler von Catan', kind: 'alternate' }],
             creator: 'Klaus Teuber',
             year: '1995',
             imageUrl: 'https://cf.geekdo-images.com/image.jpg',
@@ -84,6 +85,35 @@ describe('BGG XML Parsing and Mapping', () => {
                 scoreScale: 'bgg_10',
             },
         })
+    })
+
+    it('dedupes, excludes primary title, and caps alternate names at 10 in altTitles', () => {
+        const xml = `
+        <items>
+            <item type="boardgame" id="77">
+                <name type="primary" value="Catan"/>
+                <name type="alternate" value="catan"/>
+                <name type="alternate" value="  Die Siedler  "/>
+                <name type="alternate" value="die siedler"/>
+                <name type="alternate" value="Alt 1"/>
+                <name type="alternate" value="Alt 2"/>
+                <name type="alternate" value="Alt 3"/>
+                <name type="alternate" value="Alt 4"/>
+                <name type="alternate" value="Alt 5"/>
+                <name type="alternate" value="Alt 6"/>
+                <name type="alternate" value="Alt 7"/>
+                <name type="alternate" value="Alt 8"/>
+                <name type="alternate" value="Alt 9"/>
+                <name type="alternate" value="Alt 10"/>
+            </item>
+        </items>`
+
+        const raw = parseBggXml(xml)
+        const parsed = bggThingResponseSchema.parse(raw)
+        const mapped = mapBggThing(parsed.items!.item[0])
+        expect(mapped.altTitles).toHaveLength(10)
+        expect(mapped.altTitles?.[0]).toEqual({ title: 'Die Siedler', kind: 'alternate' })
+        expect(mapped.altTitles?.[9]).toEqual({ title: 'Alt 9', kind: 'alternate' })
     })
 
     it('handles zero ratings / no votes as null bggRating and fallback thumbnail', () => {

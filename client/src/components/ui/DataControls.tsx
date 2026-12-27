@@ -1,4 +1,4 @@
-import { Search, Plus, Filter, X, ArrowUp, ArrowDown, ChevronLeft, ChevronRight } from "lucide-react"
+import { Search, SlidersHorizontal, ArrowUpDown, Filter, X, ArrowUp, ArrowDown, ChevronLeft, ChevronRight } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuTrigger, DropdownMenuSeparator, DropdownMenuItem, DropdownMenuCheckboxItem } from "@/components/ui/dropdown-menu"
@@ -21,10 +21,12 @@ interface DataControlsProps {
     activeSorts: SortCriterion[]
     toggleSortDirection: (id: string) => void
     removeSort: (id: string) => void
+    clearSorts?: () => void
     availableSorts: { value: string; label: string }[]
     filterOptions: { id: string; label: string; values: string[]; badgeColor?: BadgeColor; searchable?: boolean }[]
     activeFilters: Record<string, string[]>
     toggleFilter: (id: string, val: string) => void
+    clearFilter?: (id: string) => void
     clearAll: () => void,
     extraControls?: ReactNode
     /** Rendered as the first item of the top controls row (e.g. a create button) */
@@ -40,10 +42,11 @@ type FilterOption = DataControlsProps["filterOptions"][number]
  * each has on); picking one drills into its values, ticked when on, with a back arrow. `level` is the
  * filter being shown, null for the list. With `searchable`, an input at the top filters the values.
  */
-function FilterMenu({ options, activeFilters, toggleFilter, open, onOpenChange, level, onLevel }: {
+function FilterMenu({ options, activeFilters, toggleFilter, clearFilter, open, onOpenChange, level, onLevel }: {
     options: FilterOption[]
     activeFilters: Record<string, string[]>
     toggleFilter: (id: string, val: string) => void
+    clearFilter?: (id: string) => void
     open: boolean
     onOpenChange: (open: boolean) => void
     level: string | null
@@ -81,10 +84,10 @@ function FilterMenu({ options, activeFilters, toggleFilter, open, onOpenChange, 
                 <Button
                     variant="outline"
                     aria-label={activeCount > 0 ? `Filter, ${activeCount} on` : "Filter"}
-                    className={`w-fit h-8 gap-1.5 rounded-full bg-card px-3 font-normal text-xs sm:text-sm ${activeCount > 0 ? "border-primary" : "border-border-strong"}`}
+                    className={`w-fit h-8 shrink-0 gap-1.5 rounded-full bg-card px-2.5 sm:px-3 font-normal text-xs sm:text-sm ${activeCount > 0 ? "border-primary" : "border-border-strong"}`}
                 >
-                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Filter</span>
+                    <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span className="hidden sm:inline">Filter</span>
                     {activeCount > 0 && (
                         <span aria-hidden="true" className="min-w-4.5 rounded-full bg-primary px-1 text-[11px] font-semibold leading-4.5 text-primary-foreground tabular-nums">
                             {activeCount}
@@ -159,7 +162,11 @@ function FilterMenu({ options, activeFilters, toggleFilter, open, onOpenChange, 
                                 <DropdownMenuSeparator />
                                 <DropdownMenuItem
                                     className="justify-center text-xs text-primary"
-                                    onSelect={(e) => { e.preventDefault(); selected.forEach((v) => toggleFilter(opt.id, v)) }}
+                                    onSelect={(e) => {
+                                        e.preventDefault()
+                                        if (clearFilter) clearFilter(opt.id)
+                                        else selected.forEach((v) => toggleFilter(opt.id, v))
+                                    }}
                                 >
                                     Clear {opt.label.toLowerCase()}
                                 </DropdownMenuItem>
@@ -174,10 +181,10 @@ function FilterMenu({ options, activeFilters, toggleFilter, open, onOpenChange, 
 
 export function DataControls({ 
     searchQuery, setSearchQuery, 
-    addSort, activeSorts, toggleSortDirection, removeSort,
+    addSort, activeSorts, toggleSortDirection, removeSort, clearSorts,
     availableSorts,
     filterOptions,
-    activeFilters, toggleFilter,
+    activeFilters, toggleFilter, clearFilter,
     clearAll,
     extraControls,
     leadingControls
@@ -186,15 +193,40 @@ export function DataControls({
   const hasActiveFilters = activeSorts.length > 0 || Object.values(activeFilters).flat().length > 0
   const [filterOpen, setFilterOpen] = useState(false)
   const [filterLevel, setFilterLevel] = useState<string | null>(null)
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false)
+  const mobileSearchRef = useRef<HTMLInputElement>(null)
   const openFilter = (id: string) => { setFilterLevel(id); setFilterOpen(true) }
+
+  useEffect(() => {
+    if (!mobileSearchOpen) return
+    const id = requestAnimationFrame(() => mobileSearchRef.current?.focus())
+    return () => cancelAnimationFrame(id)
+  }, [mobileSearchOpen])
 
   return (
     // Added max-w-full to prevent it from blowing out layout
-    <div className="flex flex-col gap-3 w-full max-w-full">
+    <div className="flex flex-col gap-2 sm:gap-3 w-full max-w-full">
         {/* Top Row: Controls */}
-        <div className="flex flex-wrap gap-2 items-center justify-start">
+        <div className="flex flex-nowrap sm:flex-wrap items-center justify-start gap-1.5 sm:gap-2 overflow-x-auto sm:overflow-visible">
              {leadingControls}
-             <div className="relative w-full sm:w-64 lg:w-72">
+             {/* Mobile search toggle */}
+             <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                aria-label="Search"
+                aria-expanded={mobileSearchOpen}
+                onClick={() => setMobileSearchOpen((o) => !o)}
+                className="relative h-8 w-8 shrink-0 rounded-full border-border-strong bg-card sm:hidden"
+             >
+                <Search className="h-3.5 w-3.5" aria-hidden="true" />
+                {searchQuery.trim().length > 0 && !mobileSearchOpen && (
+                    <span aria-hidden="true" className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-primary" />
+                )}
+             </Button>
+
+             {/* Desktop search input */}
+             <div className="relative hidden sm:block sm:w-64 lg:w-72">
                 <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
                 <Input 
                     value={searchQuery} 
@@ -207,38 +239,59 @@ export function DataControls({
              {/* SORTS */}
              <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                    <Button variant="outline" className="w-fit h-8 gap-1.5 rounded-full border-border-strong bg-card px-3 font-normal text-xs sm:text-sm">
-                        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Sort</span>
+                    <Button
+                        variant="outline"
+                        aria-label={activeSorts.length > 0 ? `Sort, ${activeSorts.length} on` : "Sort"}
+                        className={`w-fit h-8 shrink-0 gap-1.5 rounded-full bg-card px-2.5 sm:px-3 font-normal text-xs sm:text-sm ${activeSorts.length > 0 ? "border-primary" : "border-border-strong"}`}
+                    >
+                        <ArrowUpDown className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span className="hidden sm:inline">Sort</span>
+                        {activeSorts.length > 0 && (
+                            <span aria-hidden="true" className="min-w-4.5 rounded-full bg-primary px-1 text-[11px] font-semibold leading-4.5 text-primary-foreground tabular-nums">
+                                {activeSorts.length}
+                            </span>
+                        )}
                     </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent>
+                <DropdownMenuContent className="w-56">
                     <DropdownMenuLabel>Sort by</DropdownMenuLabel>
                     <DropdownMenuSeparator />
-                    {availableSorts.map((f) => (
-                        <DropdownMenuItem 
-                            key={f.value} 
-                            disabled={activeSorts.some((s) => s.field === f.value)}
-                            onSelect={(e) => {e.preventDefault(); addSort(f.value as SortField)}}
-                        >
-                            {f.label}
-                        </DropdownMenuItem>
-                    ))}
-                        {activeSorts.length > 0 && (
-                            <>
-                                <DropdownMenuSeparator />
-                                <Button 
-                                variant="ghost" 
-                                size="sm" 
-                                className="w-full justify-center text-xs"
-                                onClick={() => {
-                                    activeSorts.forEach(s => removeSort(s.id))
+                    {availableSorts.map((f) => {
+                        const active = activeSorts.find((s) => s.field === f.value)
+                        return (
+                            <DropdownMenuCheckboxItem
+                                key={f.value}
+                                checked={Boolean(active)}
+                                onSelect={(e) => {
+                                    e.preventDefault()
+                                    if (active) removeSort(active.id)
+                                    else addSort(f.value as SortField)
                                 }}
-                                >
-                                Clear Filters
-                                </Button>
-                            </>
-                        )}
+                            >
+                                <span className="flex-1">{f.label}</span>
+                                {active && (
+                                    active.direction === "asc"
+                                        ? <ArrowUp className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
+                                        : <ArrowDown className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
+                                )}
+                            </DropdownMenuCheckboxItem>
+                        )
+                    })}
+                    {activeSorts.length > 0 && (
+                        <>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                                className="justify-center text-xs text-primary"
+                                onSelect={(e) => {
+                                    e.preventDefault()
+                                    if (clearSorts) clearSorts()
+                                    else activeSorts.forEach((s) => removeSort(s.id))
+                                }}
+                            >
+                                Clear sorts
+                            </DropdownMenuItem>
+                        </>
+                    )}
                 </DropdownMenuContent>
              </DropdownMenu>
 
@@ -248,6 +301,7 @@ export function DataControls({
                     options={filterOptions}
                     activeFilters={activeFilters}
                     toggleFilter={toggleFilter}
+                    clearFilter={clearFilter}
                     open={filterOpen}
                     onOpenChange={setFilterOpen}
                     level={filterLevel}
@@ -264,17 +318,43 @@ export function DataControls({
              )}
         </div>
 
+        {/* Expandable mobile search row */}
+        {mobileSearchOpen && (
+            <div className="relative w-full sm:hidden">
+                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                <Input
+                    ref={mobileSearchRef}
+                    value={searchQuery}
+                    onChange={e => setSearchQuery(e.target.value)}
+                    placeholder="Search..."
+                    aria-label="Search"
+                    className="h-9 rounded-full border-border-strong bg-card pl-9 pr-8"
+                />
+                <button
+                    type="button"
+                    aria-label="Clear search"
+                    onClick={() => {
+                        setSearchQuery("")
+                        setMobileSearchOpen(false)
+                    }}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-muted-foreground hover:text-foreground"
+                >
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+            </div>
+        )}
+
         {/* Bottom Row: Badges & Clear All */}
         {hasActiveFilters && (
-            <div className="flex flex-wrap gap-2 items-center justify-start pt-1 animate-in fade-in slide-in-from-top-1">
-                <span className="text-xs font-medium text-muted-foreground mr-1">Active:</span>
+            <div className="flex flex-nowrap sm:flex-wrap gap-1.5 sm:gap-2 items-center justify-start overflow-x-auto sm:overflow-visible pt-1 animate-in fade-in slide-in-from-top-1">
+                <span className="shrink-0 text-xs font-medium text-muted-foreground mr-1">Active:</span>
 
                 {activeSorts.map((sort) => {
                     const label = availableSorts.find(f => f.value === sort.field)?.label
                     return (
                         <div
                         key={sort.id}
-                        className="flex items-center gap-1 bg-card text-foreground border border-link/40 rounded-full px-2.5 py-0.5 text-xs cursor-pointer hover:border-link transition-colors select-none group"
+                        className="shrink-0 flex items-center gap-1 bg-card text-foreground border border-link/40 rounded-full px-2.5 py-0.5 text-xs cursor-pointer hover:border-link transition-colors select-none group"
                         onClick={() => toggleSortDirection(sort.id)}
                         >
                         <span className="text-link font-medium">{label}</span>
@@ -303,7 +383,7 @@ export function DataControls({
                     
                     // Tapping a chip reopens the menu on that filter; the X removes just this value
                     return values.map((val) => (
-                    <div key={`${id}-${val}`} className={`flex items-center gap-1 border rounded-full px-2.5 py-0.5 text-xs ${colorClass}`}>
+                    <div key={`${id}-${val}`} className={`shrink-0 flex items-center gap-1 border rounded-full px-2.5 py-0.5 text-xs ${colorClass}`}>
                         <button type="button" onClick={() => openFilter(id)} className="flex items-center gap-1">
                             <Filter className={`h-3 w-3 opacity-50`} aria-hidden="true" />
                             {option && <span className="text-muted-foreground">{option.label}:{" "}</span>}
@@ -321,7 +401,7 @@ export function DataControls({
                     variant="ghost" 
                     size="sm" 
                     onClick={clearAll} 
-                    className="h-6 px-2 text-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                    className="shrink-0 h-6 px-2 text-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                 >
                     Clear all
                 </Button>

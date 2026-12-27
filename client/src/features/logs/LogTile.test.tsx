@@ -174,4 +174,29 @@ describe("LogTile component with expanded children", () => {
     await user.click(coverTrigger)
     expect(await screen.findByRole("menuitem", { name: "Edit log" })).toBeInTheDocument()
   })
+
+  it("hides provider category chips when hideCategories is true while keeping user tags", () => {
+    const albumWithTags: Log = {
+      ...parentAlbumLog,
+      tags: [{ id: "tag-1", name: "fav" }],
+      media: {
+        ...parentAlbumLog.media,
+        genres: ["Shoegaze", "Dream Pop"],
+      },
+    }
+
+    renderWithProviders(
+      <LogTile
+        log={albumWithTags}
+        childrenLogs={[childTrack1Log]}
+        hideCategories
+        onEdit={onEdit}
+        onDelete={onDelete}
+      />
+    )
+
+    expect(screen.getByRole("button", { name: "Filter by tag #fav" })).toBeInTheDocument()
+    expect(screen.queryByText("Shoegaze")).not.toBeInTheDocument()
+    expect(screen.queryByText("Dream Pop")).not.toBeInTheDocument()
+  })
 })

@@ -1,7 +1,7 @@
 import { apiFetch } from "./clientWrapper"
 
 import type { Log, EntryInput, EntriesChange } from "@/types/mainTypes"
-import type { MovieResult } from "@/types/search"
+import type { MediaResult } from "@/types/search"
 
 export async function fetchLogs(): Promise<Log[]> {
     return apiFetch(`/logs`)
@@ -60,7 +60,7 @@ export async function deleteLogEntry(logId: string, entryId: string): Promise<Lo
 }
 
 /** Moves a log (with its entries, review, tags and collections) to another catalogue item. */
-export async function reassignLogMedia(logId: string, mediaData: MovieResult): Promise<Log> {
+export async function reassignLogMedia(logId: string, mediaData: MediaResult): Promise<Log> {
     return apiFetch(`/logs/${logId}/reassign`, {
         method: "POST",
         body: JSON.stringify({ mediaData }),

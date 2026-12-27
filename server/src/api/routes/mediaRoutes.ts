@@ -7,6 +7,8 @@ import {
   createMediaAndLog,
   getMediaChildren,
   refreshMedia,
+  bulkRefreshMedia,
+  proxyMediaImage,
 } from '@/api/controllers/mediaController.js'
 
 const router = express.Router()
@@ -20,8 +22,14 @@ router.post('/', createNewMedia)
 // create a new media when user wants to log things that they've searched
 router.put('/media-log', createMediaAndLog)
 
+// authenticated cover image proxy (must precede /:id routes)
+router.get('/image-proxy', proxyMediaImage)
+
 // get children of media
 router.get('/:id/children', getMediaChildren)
+
+// bulk refresh media from providers (must precede /:id routes)
+router.post('/refresh', bulkRefreshMedia)
 
 // refresh media from provider
 router.post('/:id/refresh', refreshMedia)

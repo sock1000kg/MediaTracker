@@ -16,6 +16,7 @@ import {
 import prisma from "@/prismaClient.js"
 import { MEDIA_INCLUDE, formatMedia } from "@/repositories/mediaFormat.js"
 import { setMediaGenres, setMediaCreators, CreatorInput } from "@/services/genreService.js"
+import { addMediaAltTitles, combineAltTitles, AltTitleInput } from "@/services/altTitleService.js"
 import { enrichTmdbOnLog, TmdbEnrichment } from "@/services/search/tmdbSearchService.js"
 import { enrichRawgOnLog, RawgEnrichment } from "@/services/search/rawgSearchService.js"
 import { enrichMusicOnLog, MusicMediaData, MusicParent } from "@/services/search/musicBrainzSearchService.js"
@@ -52,6 +53,8 @@ export type CreateImportedMediaInput = {
         syncedAt?: Date | string | null
         syncCheckedAt?: Date | string | null
         imageUrl?: string | null
+        originalTitle?: string | null
+        altTitles?: AltTitleInput[]
         externalIds?: Array<{ provider: string; id?: string; externalId?: string }>
     }
     logData: {
@@ -223,7 +226,7 @@ export async function findOrCreateCatalogMedia(
     }
 
     const externalKeyMap = await findMediaByExternalIds(lookupKeys, tx)
-    let mediaMatch: { id: string; parentId: string | null; position: number | null } | null = null
+    let mediaMatch: { id: string; title: string; parentId: string | null; position: number | null } | null = null
     for (const k of lookupKeys) {
         const pk = toIdSource(k.provider)
         if (!pk) continue
@@ -255,6 +258,10 @@ export async function findOrCreateCatalogMedia(
         }
         if (mediaData.creators && mediaData.creators.length > 0) {
             await setMediaCreators(mediaMatch.id, mediaData.creators, mediaTypeName, mediaData.creator, tx)
+        }
+        const incomingAltTitles = combineAltTitles(mediaData.originalTitle, mediaData.altTitles)
+        if (incomingAltTitles.length > 0) {
+            await addMediaAltTitles(mediaMatch.id, mediaMatch.title, incomingAltTitles, tx)
         }
         const updated = await tx.media.findUniqueOrThrow({
             where: { id: mediaMatch.id },
@@ -288,6 +295,8 @@ export async function findOrCreateCatalogMedia(
                 releaseDate: mediaData.releaseDate ? new Date(mediaData.releaseDate) : null,
                 syncedAt: mediaData.syncedAt ? new Date(mediaData.syncedAt) : null,
                 syncCheckedAt: mediaData.syncCheckedAt ? new Date(mediaData.syncCheckedAt) : null,
+                originalTitle: mediaData.originalTitle ?? null,
+                altTitles: mediaData.altTitles,
             },
             tx
         )
@@ -408,13 +417,14 @@ export async function applyMediaEnrichment(enrichment: PendingMediaEnrichment, c
         }
     }
     if (enrichment.rawg?.existingId) {
-        const { existingId, creator, creators, description, genres, patch } = enrichment.rawg
+        const { existingId, existingTitle, creator, creators, description, genres, altTitles, patch } = enrichment.rawg
         try {
             await mergeMediaDetails(existingId, patch, client)
             if (creator) await setMediaCreatorIfNull(existingId, creator, client)
             if (description) await setMediaDescriptionIfNull(existingId, description, client)
             if (genres) await setMediaGenres(existingId, genres, "game", client)
             if (creators) await setMediaCreators(existingId, creators, "game", creator, client)
+            if (altTitles && altTitles.length > 0) await addMediaAltTitles(existingId, existingTitle, altTitles, client)
         } catch (error: unknown) {
             console.warn("Failed to store RAWG details:", error)
         }

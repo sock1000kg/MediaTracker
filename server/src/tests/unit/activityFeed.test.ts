@@ -1,0 +1,464 @@
+import { jest } from "@jest/globals"
+import prisma from "@/prismaClient.js"
+import { encryptKey } from "@/utilities.js"
+import {
+    fetchListenBrainzRecent,
+    fetchSteamRecent,
+    fetchAniListRecent,
+    getRecentActivity,
+} from "@/services/activityFeedService.js"
+import {
+    listenBrainzLimiter,
+    steamLimiter,
+    anilistLimiter,
+} from "@/services/search/rateLimiter.js"
+
+const instantClock = {
+    now: () => 1_700_000_000_000,
+    sleep: async () => {},
+}
+
+function jsonResponse(body: unknown, status = 200): Response {
+    return new Response(JSON.stringify(body), {
+        status,
+        headers: { "Content-Type": "application/json" },
+    })
+}
+
+const USER_ID = "018f0000-0000-7000-8000-000000000042"
+
+describe("activityFeedService", () => {
+    beforeEach(() => {
+        jest.restoreAllMocks()
+        listenBrainzLimiter.reset()
+        steamLimiter.reset()
+        anilistLimiter.reset()
+        listenBrainzLimiter.setClock(instantClock)
+        steamLimiter.setClock(instantClock)
+        anilistLimiter.setClock(instantClock)
+    })
+
+    afterEach(() => {
+        listenBrainzLimiter.reset()
+        steamLimiter.reset()
+        anilistLimiter.reset()
+    })
+
+    test("groups ListenBrainz listens by album with count and Cover Art Archive URL", async () => {
+        const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValueOnce(
+            jsonResponse({
+                payload: {
+                    listens: [
+                        {
+                            listened_at: 1_700_000_200,
+                            track_metadata: {
+                                artist_name: "Radiohead",
+                                release_name: "OK Computer",
+                                track_name: "Airbag",
+                                mbid_mapping: {
+                                    release_group_mbid: "rg-ok-computer",
+                                    release_mbid: "rel-ok-computer",
+                                },
+                            },
+                        },
+                        {
+                            listened_at: 1_700_000_100,
+                            track_metadata: {
+                                artist_name: "Radiohead",
+                                release_name: "OK Computer",
+                                track_name: "Paranoid Android",
+                                mbid_mapping: {
+                                    release_group_mbid: "rg-ok-computer",
+                                    release_mbid: "rel-ok-computer",
+                                },
+                            },
+                        },
+                        {
+                            listened_at: 1_700_000_050,
+                            track_metadata: {
+                                artist_name: "Portishead",
+                                track_name: "Glory Box",
+                            },
+                        },
+                    ],
+                },
+            })
+        )
+
+        const items = await fetchListenBrainzRecent("alice")
+        expect(fetchSpy).toHaveBeenCalledTimes(1)
+        expect(fetchSpy.mock.calls[0][0]).toBe(
+            "https://api.listenbrainz.org/1/user/alice/listens?count=50"
+        )
+
+        expect(items).toHaveLength(2)
+        expect(items[0]).toMatchObject({
+            id: "lb:rg-ok-computer",
+            source: "listenbrainz",
+            mediaType: "music",
+            subtype: "album",
+            title: "OK Computer",
+            creator: "Radiohead",
+            imageUrl: "https://coverartarchive.org/release-group/rg-ok-computer/front-250",
+            externalId: { provider: "musicbrainz", id: "rg-ok-computer" },
+            subtitle: "2 listens",
+            activityAt: new Date(1_700_000_200 * 1000).toISOString(),
+            mediaResult: {
+                mediaType: "music",
+                subtype: "album",
+                title: "OK Computer",
+                creator: "Radiohead",
+                source: "musicbrainz",
+                sourceId: "rg-ok-computer",
+            },
+        })
+        expect(items[1]).toMatchObject({
+            source: "listenbrainz",
+            mediaType: "music",
+            subtype: "track",
+            title: "Glory Box",
+            creator: "Portishead",
+            externalId: null,
+            subtitle: "1 listen",
+            mediaResult: {
+                mediaType: "music",
+                subtype: "track",
+                source: "musicbrainz",
+                sourceId: "",
+            },
+        })
+    })
+
+    test("maps Steam recently played games", async () => {
+        jest.spyOn(prisma.userAPIKey, "findFirst").mockResolvedValue({
+            id: "key-1",
+            userId: USER_ID,
+            service: "steam",
+            key: encryptKey("test-steam-api-key"),
+            created_at: new Date(),
+        })
+
+        const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValueOnce(
+            jsonResponse({
+                response: {
+                    total_count: 1,
+                    games: [
+                        { appid: 620, name: "Portal 2", playtime_2weeks: 192 },
+                    ],
+                },
+            })
+        )
+
+        const items = await fetchSteamRecent(USER_ID, "76561198000000000")
+        expect(fetchSpy).toHaveBeenCalledTimes(1)
+        const calledUrl = String(fetchSpy.mock.calls[0][0])
+        expect(calledUrl).toContain("GetRecentlyPlayedGames")
+        expect(calledUrl).toContain("steamid=76561198000000000")
+        expect(calledUrl).toContain("key=test-steam-api-key")
+
+        expect(items).toHaveLength(1)
+        expect(items[0]).toMatchObject({
+            id: "steam:620",
+            source: "steam",
+            mediaType: "game",
+            title: "Portal 2",
+            imageUrl: "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/620/library_600x900.jpg",
+            externalId: { provider: "steam", id: "620" },
+            subtitle: "3.2h past 2 weeks",
+            mediaResult: {
+                mediaType: "game",
+                source: "steam",
+                sourceId: "620",
+            },
+        })
+    })
+
+    test("maps AniList recent anime and manga updates", async () => {
+        jest.spyOn(global, "fetch").mockResolvedValueOnce(
+            jsonResponse({
+                data: {
+                    Page: {
+                        mediaList: [
+                            {
+                                updatedAt: 1_700_000_500,
+                                progress: 8,
+                                status: "CURRENT",
+                                media: {
+                                    id: 154587,
+                                    type: "ANIME",
+                                    title: { english: "Frieren", romaji: "Sousou no Frieren" },
+                                    seasonYear: 2023,
+                                    startDate: { year: 2023 },
+                                    coverImage: { large: "https://s4.anilist.co/frieren.jpg" },
+                                },
+                            },
+                            {
+                                updatedAt: 1_700_000_400,
+                                progress: 42,
+                                status: "CURRENT",
+                                media: {
+                                    id: 105398,
+                                    type: "MANGA",
+                                    title: { english: null, romaji: "Vagabond" },
+                                    seasonYear: null,
+                                    startDate: { year: 1998 },
+                                    coverImage: { large: "https://s4.anilist.co/vagabond.jpg" },
+                                },
+                            },
+                        ],
+                    },
+                },
+            })
+        )
+
+        const items = await fetchAniListRecent("alice")
+        expect(items).toHaveLength(2)
+        expect(items[0]).toMatchObject({
+            id: "anilist:anime-154587",
+            source: "anilist",
+            mediaType: "anime",
+            title: "Frieren",
+            year: "2023",
+            imageUrl: "https://s4.anilist.co/frieren.jpg",
+            externalId: { provider: "anilist", id: "anime-154587" },
+            subtitle: "Ep 8 · Watching",
+        })
+        expect(items[1]).toMatchObject({
+            id: "anilist:manga-105398",
+            source: "anilist",
+            mediaType: "manga",
+            title: "Vagabond",
+            year: "1998",
+            externalId: { provider: "anilist", id: "manga-105398" },
+            subtitle: "Ch 42 · Reading",
+        })
+    })
+
+    test("getRecentActivity reports missing_key for Steam without failing other sources and deduplicates logged items", async () => {
+        jest.spyOn(prisma.user, "findUnique").mockResolvedValue({
+            preferences: {
+                handles: {
+                    steam: "76561198000000000",
+                    anilist: "alice",
+                    listenbrainz: "alice",
+                },
+            },
+        } as never)
+        jest.spyOn(prisma.userAPIKey, "findFirst").mockResolvedValue(null)
+        jest.spyOn(prisma.userLogs, "findMany").mockResolvedValue([
+            {
+                media: {
+                    title: "Some Other Title",
+                    provider: "anilist",
+                    providerId: "anime-154587",
+                    mediaType: { name: "anime" },
+                    externalIds: [{ provider: "anilist", externalId: "anime-154587" }],
+                },
+            },
+            {
+                media: {
+                    title: "OK Computer",
+                    provider: "openlibrary",
+                    providerId: null,
+                    mediaType: { name: "music" },
+                    externalIds: [],
+                },
+            },
+        ] as never)
+
+        jest.spyOn(global, "fetch").mockImplementation(async (input) => {
+            const url = String(input)
+            if (url.includes("anilist.co")) {
+                return jsonResponse({
+                    data: {
+                        Page: {
+                            mediaList: [
+                                {
+                                    updatedAt: 1_700_000_500,
+                                    progress: 8,
+                                    status: "CURRENT",
+                                    media: {
+                                        id: 154587,
+                                        type: "ANIME",
+                                        title: { english: "Frieren", romaji: "Sousou no Frieren" },
+                                        seasonYear: 2023,
+                                        coverImage: { large: null },
+                                    },
+                                },
+                                {
+                                    updatedAt: 1_700_000_300,
+                                    progress: 1,
+                                    status: "CURRENT",
+                                    media: {
+                                        id: 999,
+                                        type: "ANIME",
+                                        title: { english: "New Show", romaji: "New Show" },
+                                        seasonYear: 2026,
+                                        coverImage: { large: null },
+                                    },
+                                },
+                            ],
+                        },
+                    },
+                })
+            }
+            if (url.includes("listenbrainz.org")) {
+                return jsonResponse({
+                    payload: {
+                        listens: [
+                            {
+                                listened_at: 1_700_000_400,
+                                track_metadata: {
+                                    artist_name: "Radiohead",
+                                    release_name: "OK Computer",
+                                },
+                            },
+                        ],
+                    },
+                })
+            }
+            throw new Error(`Unexpected URL: ${url}`)
+        })
+
+        const result = await getRecentActivity(USER_ID)
+        expect(result.sources).toEqual({
+            listenbrainz: { configured: true, status: "ok" },
+            steam: {
+                configured: true,
+                status: "missing_key",
+                error: "Add a Steam API key in Settings → API Keys",
+            },
+            anilist: { configured: true, status: "ok" },
+        })
+
+        expect(result.items.map((i) => i.id)).toEqual([
+            "anilist:anime-154587",
+            "lb:ok-computer-radiohead",
+            "anilist:anime-999",
+        ])
+        expect(result.items[0].alreadyLogged).toBe(true) // matched by externalId
+        expect(result.items[1].alreadyLogged).toBe(true) // matched by (mediaType, normalized title)
+        expect(result.items[2].alreadyLogged).toBe(false)
+    })
+
+    test("getRecentActivity isolates upstream 503 failure on one source", async () => {
+        jest.spyOn(prisma.user, "findUnique").mockResolvedValue({
+            preferences: {
+                handles: {
+                    listenbrainz: "alice",
+                    anilist: "alice",
+                },
+            },
+        } as never)
+        jest.spyOn(prisma.userLogs, "findMany").mockResolvedValue([] as never)
+
+        jest.spyOn(global, "fetch").mockImplementation(async (input) => {
+            const url = String(input)
+            if (url.includes("listenbrainz.org")) {
+                return jsonResponse({ error: "Service unavailable" }, 503)
+            }
+            if (url.includes("anilist.co")) {
+                return jsonResponse({
+                    data: {
+                        Page: {
+                            mediaList: [
+                                {
+                                    updatedAt: 1_700_000_500,
+                                    progress: 3,
+                                    status: "CURRENT",
+                                    media: {
+                                        id: 1,
+                                        type: "ANIME",
+                                        title: { english: "Healthy Show", romaji: "Healthy Show" },
+                                        seasonYear: 2025,
+                                        coverImage: { large: null },
+                                    },
+                                },
+                            ],
+                        },
+                    },
+                })
+            }
+            throw new Error(`Unexpected URL: ${url}`)
+        })
+
+        const result = await getRecentActivity(USER_ID)
+        expect(result.sources.listenbrainz.configured).toBe(true)
+        expect(result.sources.listenbrainz.status).toBe("error")
+        expect(result.sources.anilist).toEqual({ configured: true, status: "ok" })
+        expect(result.sources.steam).toEqual({ configured: false, status: "unconfigured" })
+        expect(result.items).toHaveLength(1)
+        expect(result.items[0].title).toBe("Healthy Show")
+    })
+
+    test("getRecentActivity deduplicates AniList items against MAL-imported logs via idMal", async () => {
+        jest.spyOn(prisma.user, "findUnique").mockResolvedValue({
+            preferences: {
+                handles: {
+                    anilist: "alice",
+                },
+            },
+        } as never)
+        jest.spyOn(prisma.userLogs, "findMany").mockResolvedValue([
+            {
+                media: {
+                    title: "Hagane no Renkinjutsushi: Fullmetal Alchemist",
+                    provider: "mal",
+                    providerId: "5114",
+                    mediaType: { name: "anime" },
+                    externalIds: [{ provider: "mal", externalId: "5114" }],
+                },
+            },
+        ] as never)
+
+        jest.spyOn(global, "fetch").mockResolvedValueOnce(
+            jsonResponse({
+                data: {
+                    Page: {
+                        mediaList: [
+                            {
+                                updatedAt: 1_700_000_600,
+                                progress: 64,
+                                status: "COMPLETED",
+                                media: {
+                                    id: 5114,
+                                    idMal: 5114,
+                                    type: "ANIME",
+                                    title: {
+                                        english: "Fullmetal Alchemist: Brotherhood",
+                                        romaji: "Hagane no Renkinjutsushi: FULLMETAL ALCHEMIST",
+                                    },
+                                    seasonYear: 2009,
+                                    coverImage: { large: null },
+                                },
+                            },
+                        ],
+                    },
+                },
+            })
+        )
+
+        const result = await getRecentActivity(USER_ID)
+        expect(result.items).toHaveLength(1)
+        expect(result.items[0].mediaResult.externalIds).toEqual([
+            { provider: "anilist", id: "anime-5114" },
+            { provider: "anilist", id: "5114" },
+            { provider: "mal", id: "5114" },
+        ])
+        expect(result.items[0].alreadyLogged).toBe(true)
+    })
+
+    test("getRecentActivity returns empty items and unconfigured statuses when no handles set", async () => {
+        jest.spyOn(prisma.user, "findUnique").mockResolvedValue({
+            preferences: {},
+        } as never)
+
+        const result = await getRecentActivity(USER_ID)
+        expect(result.items).toEqual([])
+        expect(result.sources).toEqual({
+            listenbrainz: { configured: false, status: "unconfigured" },
+            steam: { configured: false, status: "unconfigured" },
+            anilist: { configured: false, status: "unconfigured" },
+        })
+    })
+})

@@ -126,11 +126,16 @@ describe("TMDB Refresh and Purge Job (Integration)", () => {
         // Verify media updated
         const updated = await prisma.media.findUniqueOrThrow({
             where: { id: staleMovie.id },
-            include: { genres: { include: { genre: true } }, creators: { include: { creator: true } }, externalIds: true },
+            include: {
+                genres: { include: { genre: true } },
+                creators: { include: { creator: true } },
+                altTitles: true,
+                externalIds: true,
+            },
         })
 
         expect(updated.title).toBe("Alien")
-        expect(updated.originalTitle).toBe("Alien: Director's Cut")
+        expect(updated.altTitles.find(a => a.kind === "original")?.title).toBe("Alien: Director's Cut")
         expect(updated.year).toBe(1979)
         expect(updated.description).toBe("In space, no one can hear you scream.")
         expect(updated.imageUrl).toBe("https://image.tmdb.org/t/p/w342/fresh_alien_poster.jpg")
@@ -207,11 +212,17 @@ describe("TMDB Refresh and Purge Job (Integration)", () => {
                 year: 2013,
                 description: "Season 1 description from TMDB",
                 imageUrl: "https://image.tmdb.org/t/p/w342/s1_poster.jpg",
-                originalTitle: "Rick and Morty: S1",
                 mediaTypeId: tvTypeId,
                 userId: systemUserId,
                 subtype: "season",
                 syncedAt: staleDate,
+                altTitles: {
+                    create: {
+                        title: "Rick and Morty: S1",
+                        titleKey: "rick and morty: s1",
+                        kind: "original",
+                    },
+                },
                 details: {
                     tmdbId: 60625,
                     showTitle: "Rick and Morty",
@@ -239,12 +250,15 @@ describe("TMDB Refresh and Purge Job (Integration)", () => {
         expect(result.purged).toBe(1)
         expect(fetchSpy).not.toHaveBeenCalled()
 
-        const purgedMedia = await prisma.media.findUniqueOrThrow({ where: { id: staleSeason.id } })
+        const purgedMedia = await prisma.media.findUniqueOrThrow({
+            where: { id: staleSeason.id },
+            include: { altTitles: true },
+        })
 
-        // Cached TMDB content purged: description and imageUrl set to null
+        // Cached TMDB content purged: description, imageUrl, and altTitles cleared
         expect(purgedMedia.description).toBeNull()
         expect(purgedMedia.imageUrl).toBeNull()
-        expect(purgedMedia.originalTitle).toBeNull()
+        expect(purgedMedia.altTitles).toEqual([])
 
         // Keeps title and year
         expect(purgedMedia.title).toBe("Rick and Morty: Season 1")

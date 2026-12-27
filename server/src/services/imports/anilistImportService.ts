@@ -13,6 +13,7 @@ import {
 } from "@/schemas/detailsSchemas.js"
 import { sanitizeNotes } from "@/utilities.js"
 import type { CreatorInput } from "@/services/genreService.js"
+import { collectAlternateTitles } from "@/services/altTitleService.js"
 import { executeBatchImport, type BatchRowItem } from "./batchWrite.js"
 
 const ANILIST_ENDPOINT = "https://graphql.anilist.co"
@@ -35,6 +36,7 @@ export interface AniListMediaNode {
         english?: string | null
         native?: string | null
     } | null
+    synonyms?: (string | null)[] | null
     coverImage?: {
         extraLarge?: string | null
         large?: string | null
@@ -114,6 +116,7 @@ query ($userName: String, $type: MediaType) {
             english
             native
           }
+          synonyms
           coverImage {
             extraLarge
             large
@@ -161,6 +164,7 @@ export interface MappedAniListImportItem {
     mediaData: {
         title: string
         originalTitle: string | null
+        altTitles?: Array<{ title: string; kind: "alternate" }>
         creator: string | null
         creators?: CreatorInput[]
         genres: string[]
@@ -232,7 +236,17 @@ export function mapAniListEntryToImportItem(
         media.title?.native?.trim() ||
         "Unknown title"
     const nativeTitle = media.title?.native?.trim() || null
+    const romajiTitle = media.title?.romaji?.trim() || null
     const originalTitle = nativeTitle && nativeTitle !== title ? nativeTitle : null
+
+    const primaryAlt = collectAlternateTitles([romajiTitle], {
+        exclude: [title, originalTitle],
+    })
+    const synonymAlts = collectAlternateTitles(media.synonyms ?? [], {
+        exclude: [title, originalTitle, ...primaryAlt.map((a) => a.title)],
+        max: 10,
+    })
+    const altTitles = [...primaryAlt, ...synonymAlts]
 
     const rating =
         typeof entry.score === "number" && Number.isFinite(entry.score) && entry.score > 0
@@ -339,6 +353,7 @@ export function mapAniListEntryToImportItem(
         mediaData: {
             title,
             originalTitle,
+            ...(altTitles.length > 0 ? { altTitles } : {}),
             creator,
             ...(uniqueCreators.length > 0
                 ? { creators: uniqueCreators.map((name) => ({ name })) }
@@ -426,6 +441,7 @@ function toBatchRowItem(item: MappedAniListImportItem, rowNum: number): BatchRow
         kind: item.kind,
         title: item.mediaData.title,
         originalTitle: item.mediaData.originalTitle,
+        altTitles: item.mediaData.altTitles,
         genres: item.mediaData.genres,
         creators: item.mediaData.creators ?? null,
         idMal: item.idMal,

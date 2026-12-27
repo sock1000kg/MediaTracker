@@ -36,6 +36,7 @@ describe("anilistImportService", () => {
                         romaji: "Tatoe Anime",
                         native: "例アニメ",
                     },
+                    synonyms: ["Sample Show", "  Tatoe Anime  ", "Example Anime"],
                     coverImage: {
                         extraLarge: "https://example.com/xl.jpg",
                         large: "https://example.com/l.jpg",
@@ -59,6 +60,10 @@ describe("anilistImportService", () => {
         expect(mapped.idMal).toBe(505)
         expect(mapped.mediaData.title).toBe("Example Anime")
         expect(mapped.mediaData.originalTitle).toBe("例アニメ")
+        expect(mapped.mediaData.altTitles).toEqual([
+            { title: "Tatoe Anime", kind: "alternate" },
+            { title: "Sample Show", kind: "alternate" },
+        ])
         expect(mapped.mediaData.creator).toBe("Studio One, Studio Two")
         expect(mapped.mediaData.source).toBe("anilist")
         expect(mapped.mediaData.sourceId).toBe("101")
@@ -304,9 +309,10 @@ describe("anilistImportService", () => {
             expect(result.skipped).toBe(1)
             expect(result.imported).toBe(1)
 
-            // Verify query requested idMal
+            // Verify query requested idMal and synonyms
             const reqBody = JSON.parse(String(fetchSpy.mock.calls[0][1]?.body ?? "{}")) as { query?: string }
             expect(reqBody.query).toContain("idMal")
+            expect(reqBody.query).toContain("synonyms")
 
             // Verify new item also received its mal externalId
             const newMalExt = await prisma.mediaExternalId.findFirst({

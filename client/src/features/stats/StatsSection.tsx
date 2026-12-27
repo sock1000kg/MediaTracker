@@ -1,18 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
+import { Download } from "lucide-react"
 
 import EmptyState from "@/components/EmptyState"
 import { QueryErrorNotice } from "@/components/QueryErrorNotice"
 import { PageShell } from "@/components/layout/PageShell"
+import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { SegmentedControl } from "@/components/ui/segmented-control"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { DataTable, StatsFigure } from "./StatsFigure"
 import { Histogram, Legend, RankedList, TimeChart, TypeBars } from "./charts"
 import { StatsPile } from "./StatsPile"
+import { StatsRecapDialog } from "./StatsRecapDialog"
 import { TypeStatsPanel, TypeSummaryRow } from "./TypeStatsCards"
 import { UNIT_HEAD, bucketLabel, fmtAvg, peakSummary, ratingSummary, typeLabel } from "@/lib/statsView"
 import { fetchLogsQueryOptions } from "@/queryOptions/fetchLogsQueryOptions"
+import { fetchMeQueryOptions } from "@/queryOptions/fetchMeQueryOptions"
 import {
   byType, defaultGranularity, filterByRange, filterByType, initialRange, monthOptions, mostActiveMonth, perDay, perMonth,
   perYear, rangeFromString, rangeToString, ratingHistogram, type Granularity, type Unit, summary, topCategories, topCreators, topTags, typeColorKey, yearsPresent, type StatsRange,
@@ -53,7 +57,9 @@ function Tile({ label, children }: { label: string; children: React.ReactNode })
 export default function StatsSection() {
   const [loadingLine] = useState(() => pickLoadingLine())
   const { data: logs = [], error, isPending, isFetching, refetch } = useQuery(fetchLogsQueryOptions())
+  const { data: me } = useQuery(fetchMeQueryOptions())
   const [chosen, setChosen] = useState<string | null>(null)
+  const [recapOpen, setRecapOpen] = useState(false)
 
   const years = useMemo(() => yearsPresent(logs), [logs])
   const range: StatsRange = useMemo(
@@ -192,6 +198,14 @@ export default function StatsSection() {
   return (
     <PageShell
       title="Your stats"
+      actions={
+        inRange.length > 0 ? (
+          <Button variant="outline" size="sm" onClick={() => setRecapOpen(true)}>
+            <Download className="size-4" aria-hidden="true" />
+            Export recap
+          </Button>
+        ) : undefined
+      }
       controls={
         hasLogs ? (
           <div className="flex flex-col gap-4">
@@ -364,6 +378,17 @@ export default function StatsSection() {
             </>
           )}
         </div>
+      )}
+
+      {recapOpen && (
+        <StatsRecapDialog
+          open={recapOpen}
+          onOpenChange={setRecapOpen}
+          logs={inRange}
+          range={range}
+          defaultType={selectedType}
+          username={me?.username ?? null}
+        />
       )}
     </PageShell>
   )

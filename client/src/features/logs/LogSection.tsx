@@ -1,4 +1,5 @@
 import { useSyncedDefaultSort } from "@/hooks/useSyncedDefaultSort"
+import { usePreferences } from "@/hooks/usePreferences"
 import EmptyState from "@/components/EmptyState"
 import { QueryErrorNotice } from "@/components/QueryErrorNotice"
 import { PageShell } from "@/components/layout/PageShell"
@@ -27,7 +28,7 @@ import { letterSummaryQueryOptions } from "@/queryOptions/letterQueryOptions"
 
 // --- NEW IMPORTS ---
 import { DataControls } from "@/components/ui/DataControls" 
-import { useDataFilter } from "@/hooks/useDataFilter"
+import { useDataFilter, type SearchField } from "@/hooks/useDataFilter"
 import { AVAILABLE_SORT_FIELDS_LOGS, type SortCriterion, type SortField } from "@/types/sort"
 import type { DialogName, Log } from "@/types/mainTypes"
 import { logDateOf } from "@/lib/logEntries"
@@ -57,9 +58,16 @@ const getLogSortValue = (log: Log, field: SortField) => {
 const INITIAL_SORTS: SortCriterion[] = [
   { id: "date", field: "date", direction: "desc" }
 ]
-const SEARCH_FIELDS = ["media.title", "media.creator"]
+const SEARCH_FIELDS: SearchField<Log>[] = [
+  "media.title",
+  "media.originalTitle",
+  "media.creator",
+  (log) => log.media.altTitles?.map((a) => a.title),
+  (log) => log.entries?.map((e) => e.name),
+]
 
 export default function LogsSection() {
+  const { prefs } = usePreferences()
   const [loadingLine] = useState(() => pickLoadingLine())
   const [openDialog, setOpenDialog] = useState<DialogName>(null)
   const [targetLog, setTargetLog] = useState<Log | null>(null)
@@ -135,8 +143,8 @@ export default function LogsSection() {
   const {
     processedData: processedLogs,
     searchQuery, setSearchQuery,
-    activeSorts, addSort, replaceSorts, removeSort, toggleSortDirection,
-    activeFilters, toggleFilter,
+    activeSorts, hasExplicitSort, addSort, replaceSorts, removeSort, toggleSortDirection, clearSorts,
+    activeFilters, toggleFilter, clearFilter,
     clearAll
   } = useDataFilter<Log>({
     data: logs,
@@ -148,7 +156,7 @@ export default function LogsSection() {
   })
 
   // Saved default sort: applied once when prefs load, unless the user already changed sorts
-  const { markSorted } = useSyncedDefaultSort((p) => p.defaultSort?.logs, replaceSorts)
+  const { markSorted } = useSyncedDefaultSort((p) => p.defaultSort?.logs, replaceSorts, hasExplicitSort)
 
   // Calculate options for the dropdowns (Type, Status)
   // Every available type (system + user), not only the ones that appear in the loaded logs. If the query is
@@ -263,9 +271,11 @@ export default function LogsSection() {
               activeSorts={activeSorts}
               toggleSortDirection={markSorted(toggleSortDirection)}
               removeSort={markSorted(removeSort)}
+              clearSorts={markSorted(clearSorts)}
               availableSorts={AVAILABLE_SORT_FIELDS_LOGS}
               activeFilters={activeFilters}
               toggleFilter={toggleFilter}
+              clearFilter={clearFilter}
               clearAll={clearAll}
               filterOptions={[
                 { id: "type", label: "Type", values: uniqueMediaTypes, badgeColor: "stone" },
@@ -328,13 +338,13 @@ export default function LogsSection() {
                 {view === "list" ? (
                   <ul ref={reveal.listRef(group.key)} className="flex flex-col gap-3">
                     {visible.map((log) => (
-                      <LogRow key={log.id} log={log} onEdit={handleEditClick} onDelete={handleDeleteClick} onTagClick={handleTagClick} />
+                      <LogRow key={log.id} log={log} onEdit={handleEditClick} onDelete={handleDeleteClick} onTagClick={handleTagClick} hideCategories={Boolean(prefs.hideCategories)} />
                     ))}
                   </ul>
                 ) : (
                   <ul ref={reveal.listRef(group.key)} className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] sm:grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-x-5 gap-y-7">
                     {visible.map((log) => (
-                      <LogTile key={log.id} log={log} onEdit={handleEditClick} onDelete={handleDeleteClick} onTagClick={handleTagClick} />
+                      <LogTile key={log.id} log={log} onEdit={handleEditClick} onDelete={handleDeleteClick} onTagClick={handleTagClick} hideCategories={Boolean(prefs.hideCategories)} />
                     ))}
                   </ul>
                 )}

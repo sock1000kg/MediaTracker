@@ -2,6 +2,7 @@ import { DbClient, PrismaClient } from "@/db.js"
 import { AppError } from "@/api/domain/error.js"
 import { LIMITS } from "@/config/limits.js"
 import { entryDate, newestEntry } from "@/services/logEntries.js"
+import { addMediaAltTitles } from "@/services/altTitleService.js"
 
 /**
  * Runs `fn` in a transaction: the client's own when it is the root client, else the one it already is.
@@ -131,7 +132,7 @@ export async function mergeMediaInto(fromId: string, intoId: string, tx: DbClien
     const system = await tx.user.findUnique({ where: { username: "system" }, select: { id: true } })
     const rows = await tx.media.findMany({
         where: { id: { in: [fromId, intoId] } },
-        select: { id: true, userId: true, provider: true, providerId: true },
+        select: { id: true, title: true, userId: true, provider: true, providerId: true },
     })
     const from = rows.find(r => r.id === fromId)
     const into = rows.find(r => r.id === intoId)
@@ -166,6 +167,13 @@ export async function mergeMediaInto(fromId: string, intoId: string, tx: DbClien
             data: [{ mediaId: intoId, provider: from.provider, externalId: from.providerId }],
             skipDuplicates: true,
         })
+    }
+    const fromAltTitles = await tx.mediaAltTitle.findMany({
+        where: { mediaId: fromId },
+        select: { title: true, kind: true, language: true },
+    })
+    if (fromAltTitles.length > 0) {
+        await addMediaAltTitles(intoId, into.title, fromAltTitles, tx)
     }
     await tx.media.updateMany({ where: { parentId: fromId }, data: { parentId: intoId } })
 

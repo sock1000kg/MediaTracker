@@ -205,3 +205,34 @@ This document records deliberate design decisions, constraints, and provider qui
   - **"When I log this again":** an entry counts only if it was *created* after the letter, whatever dates it carries. Entries that already existed never open it. Adding an entry any way (journal, status change, import) counts.
   - **No notifications:** the app only says so when you're in it: the chip on the log, the badge on "Letters", the dude holding an envelope, and a prompt right after you log the item again.
 
+---
+
+## 24. Bulk Provider Refresh (`media.bulkRefresh`)
+
+- **Code:** `server/src/services/mediaRefreshService.ts`, `server/src/queue/handlers/bulkRefresh.ts`, `server/src/api/controllers/mediaController.ts`, `client/src/features/settings/BulkRefreshCard.tsx`, `client/src/features/settings/useBackgroundJob.ts`.
+- **Context & Why:**
+  - **One canonical refresh path:** `bulkRefreshMedia` calls `refreshMedia` for each provider-backed item logged by the user, ordered stalest first (`syncedAt asc nulls first`). Provider enrichment rules, Steam to RAWG mapping, and Goodreads to Open Library merges stay in one place.
+  - **One job per user:** `POST /media/refresh` rejects a second concurrent run with `409 { jobId }` regardless of media type. The client catches `JobAlreadyRunningError` and attaches the progress bar to the active job.
+  - **Fast skips before network calls:** The loop loads the user's configured API key services once, skips custom media (`provider === null`), skips items whose required key is missing (including `rawg` for Steam games), and skips items synced within 10 minutes unless `force` is `true`.
+  - **Rate-limit alignment:** `providerFetch` caps `Retry-After` pauses at 65 seconds so 60-second provider windows (such as AniList) complete cleanly. The global Express limiter allows 100 requests per minute, and `useBackgroundJob` polls every 3 seconds.
+
+---
+
+## 25. Shareable PNG Exports and Cover Image Proxy
+
+- **Code:** `server/src/services/imageProxyService.ts`, `client/src/lib/exportCanvas.ts`, `client/src/lib/recapExport.ts`, `client/src/lib/collectionExport.ts`, `client/src/features/stats/StatsRecapDialog.tsx`, `client/src/features/collections/CollectionPosterDialog.tsx`.
+- **Context & Why:**
+  - **Direct Canvas 2D instead of DOM capture:** Libraries that capture DOM nodes fail on Tailwind v4 `oklch` colors, Safari `<foreignObject>` restrictions, and font races. Drawing directly onto `<canvas>` adds zero dependencies, keeps both themes exact to `client/DESIGN.md`, and makes the modal preview identical to the downloaded PNG.
+  - **Direct CORS first, authenticated proxy second:** `loadProxiedImage` tries `crossOrigin="anonymous"` first so CORS-enabled CDNs (Cover Art Archive, TMDB, AniList, Open Library) use the browser cache and avoid server load. CDNs without CORS headers fall back to `GET /media/image-proxy` with concurrency capped at 4.
+  - **Proxy SSRF protection:** `imageProxyService` enforces an HTTPS host allowlist, resolves DNS to block private or loopback IPv4 and IPv6 addresses on every hop, re-validates up to 3 redirects, blocks SVG, caps responses at 5 MB, and paces upstream requests through provider rate limiters.
+  - **Summary versus per-type recaps:** All-Media Summary cards omit cross-type creators and focus on cross-media totals, media breakdown by name, average pace, and completion rate. Per-Type cards add type-specific ledgers, top 3 creators, top 3 categories, optional top 3 tags, and an Albums/Tracks filter for music.
+
+---
+
+## 26. Display-Only "Hide Categories" Preference
+
+- **Code:** `server/src/schemas/userSchemas.ts`, `client/src/features/settings/UserSettingsForm.tsx`, `client/src/features/logs/LogRow.tsx`, `client/src/features/logs/LogTile.tsx`, `client/src/features/media/MediaRow.tsx`.
+- **Context & Why:**
+  - **Reduce card noise without losing metadata:** Provider genres are sometimes noisy on dense lists. Storing `hideCategories` in `User.preferences` syncs the toggle across devices and hides category chips on cards while leaving personal user tags visible and keeping category filters active.
+
+

@@ -141,3 +141,15 @@ export function resultUrl(r: SearchResult): string | null {
 export function loggedLabel(entryCount: number): string {
   return entryCount > 1 ? `Logged (${entryCount})` : "Logged"
 }
+
+/**
+ * Formats the matched edition subtitle when a provider (e.g. Open Library) matched a query
+ * against a localized edition whose title differs from the canonical Work title.
+ * Returns e.g. "Matched edition: The Plague (English)" or "Matched edition: The Plague", or null.
+ */
+export function matchedEditionLabel(result: Pick<MediaResult, "title" | "edition">): string | null {
+  const edTitle = result.edition?.title?.trim()
+  if (!edTitle || edTitle === result.title.trim()) return null
+  const lang = result.edition?.language?.trim()
+  return lang ? `Matched edition: ${edTitle} (${lang})` : `Matched edition: ${edTitle}`
+}

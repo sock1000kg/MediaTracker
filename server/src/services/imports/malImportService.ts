@@ -413,6 +413,7 @@ export class MalImportService {
                 rowNum,
                 title: entry.title,
                 originalTitle: target.originalTitle ?? null,
+                altTitles: target.altTitles,
                 genres: malGenres,
                 creators: target.creators ?? null,
                 externalIds: [{ provider: "mal", id: String(entry.malId) }],

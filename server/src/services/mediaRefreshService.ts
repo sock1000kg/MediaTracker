@@ -1,7 +1,8 @@
 import prisma from "@/prismaClient.js"
 import { AppError } from "@/api/domain/error.js"
 import { MEDIA_INCLUDE, formatMedia } from "@/repositories/mediaFormat.js"
-import { getStorageProviderForSource, ProviderName } from "@/providers/registry.js"
+import { getStorageProviderForSource, PROVIDER_REGISTRY, ProviderName } from "@/providers/registry.js"
+import { getAllApiKeys } from "@/repositories/apiKeyRepository.js"
 import { applySearchResultToMedia } from "@/services/applySearchResult.js"
 import { promoteGoodreadsToOpenLibrary } from "@/services/openLibrarySyncService.js"
 import { SearchResult } from "@/schemas/search/searchSchemas.js"
@@ -34,8 +35,24 @@ import {
 import { pickTrackReleaseGroup } from "@/services/search/musicBrainzSearchService.js"
 
 const TEN_MINUTES_MS = 10 * 60 * 1000
+const BULK_REFRESH_ERROR_CAP = 20
 // A search by artist + title found nothing: unlike a stored id that went missing, the provider never had it
 const NO_MUSICBRAINZ_MATCH = "MusicBrainz has no match for this"
+
+export interface BulkRefreshErrorItem {
+    mediaId: string
+    title: string
+    reason: string
+}
+
+export interface BulkRefreshResult {
+    total: number
+    refreshed: number
+    skipped: number
+    failed: number
+    errors: BulkRefreshErrorItem[]
+    errorsTruncated: number
+}
 
 type RefreshableMedia = NonNullable<Awaited<ReturnType<typeof prisma.media.findUnique<{
     where: { id: string },
@@ -70,7 +87,7 @@ export class MediaRefreshService {
         musicbrainz: this.refreshMusic,
     }
 
-    async refreshMedia(userId: string, mediaId: string) {
+    async refreshMedia(userId: string, mediaId: string, opts?: { bypassCooldown?: boolean }) {
         const media = await prisma.media.findUnique({
             where: { id: mediaId },
             include: {
@@ -111,7 +128,7 @@ export class MediaRefreshService {
         }
 
         // Rate limit: 10-minute limit reads syncedAt column
-        if (media.syncedAt) {
+        if (!opts?.bypassCooldown && media.syncedAt) {
             const lastTime = media.syncedAt.getTime()
             const elapsed = Date.now() - lastTime
             if (elapsed < TEN_MINUTES_MS) {
@@ -141,6 +158,99 @@ export class MediaRefreshService {
         })
 
         return outcome ? { ...formatMedia(updated), mergedInto: outcome.mergedInto } : formatMedia(updated)
+    }
+
+    async bulkRefreshMedia(
+        userId: string,
+        opts: { mediaType?: string; force?: boolean },
+        onProgress?: (pct: number) => Promise<void> | void
+    ): Promise<BulkRefreshResult> {
+        const items = await prisma.media.findMany({
+            where: {
+                provider: { not: null },
+                logs: { some: { userId } },
+                ...(opts.mediaType ? { mediaType: { name: opts.mediaType } } : {}),
+            },
+            select: { id: true, title: true, provider: true, syncedAt: true },
+            orderBy: { syncedAt: { sort: "asc", nulls: "first" } },
+        })
+
+        if (items.length === 0) {
+            await onProgress?.(100)
+            return {
+                total: 0,
+                refreshed: 0,
+                skipped: 0,
+                failed: 0,
+                errors: [],
+                errorsTruncated: 0,
+            }
+        }
+
+        const userKeys = await getAllApiKeys(userId)
+        const configuredKeys = new Set<string>(userKeys.map((k) => k.service))
+
+        let refreshed = 0
+        let skipped = 0
+        let failed = 0
+        const errors: BulkRefreshErrorItem[] = []
+        let errorsTruncated = 0
+
+        for (let i = 0; i < items.length; i++) {
+            const item = items[i]
+
+            try {
+                const storageProvider = getStorageProviderForSource(item.provider)
+                if (!storageProvider || !this.refreshers[storageProvider]) {
+                    skipped++
+                    continue
+                }
+
+                const requiredKey = storageProvider === "steam"
+                    ? "rawg"
+                    : PROVIDER_REGISTRY[storageProvider]?.keyService
+                if (requiredKey && !configuredKeys.has(requiredKey)) {
+                    skipped++
+                    continue
+                }
+
+                if (!opts.force && item.syncedAt && Date.now() - item.syncedAt.getTime() < TEN_MINUTES_MS) {
+                    skipped++
+                    continue
+                }
+
+                await this.refreshMedia(userId, item.id, { bypassCooldown: Boolean(opts.force) })
+                refreshed++
+            } catch (err) {
+                if (
+                    err instanceof AppError &&
+                    (err.status === 429 ||
+                        (err.status === 400 && err.message === "Nothing to refresh") ||
+                        (err.status === 404 && err.message === "Media not found"))
+                ) {
+                    skipped++
+                } else {
+                    failed++
+                    if (errors.length < BULK_REFRESH_ERROR_CAP) {
+                        const reason = err instanceof Error ? err.message : "Refresh failed"
+                        errors.push({ mediaId: item.id, title: item.title, reason })
+                    } else {
+                        errorsTruncated++
+                    }
+                }
+            } finally {
+                await onProgress?.(Math.round(((i + 1) / items.length) * 100))
+            }
+        }
+
+        return {
+            total: items.length,
+            refreshed,
+            skipped,
+            failed,
+            errors,
+            errorsTruncated,
+        }
     }
 
     private async refreshTmdb(userId: string, media: RefreshableMedia, _details: Record<string, unknown>) {
@@ -176,6 +286,7 @@ export class MediaRefreshService {
         await applySearchResultToMedia(media, game, {
             mediaTypeName: "game",
             keepDetails: ["score", "scoreScale", "metacritic", "avgPlaytimeHours", "publishers", "platforms"],
+            replaceAlternates: true,
             externalIds: recordRawgExternalId && game.sourceId
                 ? [{ provider: "rawg", externalId: game.sourceId }]
                 : undefined,
@@ -220,6 +331,7 @@ export class MediaRefreshService {
             const anilistId = /^(?:anime|manga)-(\d+)$/.exec(match.sourceId ?? "")?.[1]
             await applySearchResultToMedia(media, match, {
                 mediaTypeName: kind,
+                replaceAlternates: true,
                 data: { provider: "anilist", providerId: match.sourceId },
                 externalIds: [
                     ...(media.providerId ? [{ provider: "mal", externalId: media.providerId }] : []),
@@ -243,6 +355,7 @@ export class MediaRefreshService {
         const mapped = await anilistSearchService.getById(anilistId, kind)
         await applySearchResultToMedia(media, mapped, {
             mediaTypeName: kind,
+            replaceAlternates: true,
             externalIds: (mapped.externalIds ?? []).map(e => ({ provider: e.provider, externalId: e.id })),
         })
     }
@@ -265,7 +378,7 @@ export class MediaRefreshService {
 
         let doc: OpenLibraryBook | null = null
 
-        const DOC_FIELDS = "key,isbn,title,author_name,cover_i,number_of_pages_median,publisher,subject,first_publish_year"
+        const DOC_FIELDS = "key,isbn,title,author_name,cover_i,number_of_pages_median,publisher,subject,first_publish_year,editions,editions.title,editions.language"
 
         if (olWorkKey) {
             doc = await openLibraryService.findDocByWorkKey(olWorkKey, DOC_FIELDS)
@@ -298,7 +411,7 @@ export class MediaRefreshService {
             throw new AppError("The provider no longer has this item", 404)
         }
         const thing = await bggSearchService.getThing(thingId, { userId })
-        await applySearchResultToMedia(media, thing, { mediaTypeName: "boardgame" })
+        await applySearchResultToMedia(media, thing, { mediaTypeName: "boardgame", replaceAlternates: true })
     }
 
     private async refreshMusic(_userId: string, media: RefreshableMedia, _details: Record<string, unknown>) {

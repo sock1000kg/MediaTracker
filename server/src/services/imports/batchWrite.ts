@@ -13,6 +13,7 @@ import {
     defaultRoleForType,
     CreatorInput,
 } from "@/services/genreService.js"
+import { AltTitleInput, combineAltTitles, normalizeAltTitles } from "@/services/altTitleService.js"
 
 export const BATCH_CHUNK_SIZE = 200
 
@@ -117,6 +118,7 @@ export interface BatchRowItem {
     subtype?: string | null
     releaseDate?: Date | null
     originalTitle?: string | null
+    altTitles?: AltTitleInput[]
     genres?: string[] | null
     creators?: CreatorInput[] | null
 }
@@ -395,6 +397,7 @@ export async function executeBatchImport(options: ExecuteBatchImportOptions): Pr
             let entriesAdded = 0
             const tally = await prisma.$transaction(async (tx) => {
                 // a. Insert new Media
+                const originalTitleByRow = new Map<typeof chunkRowsNeedingMedia[number], string | null>()
                 if (chunkRowsNeedingMedia.length > 0) {
                     await tx.media.createMany({
                         data: chunkRowsNeedingMedia.map(r => {
@@ -410,12 +413,12 @@ export async function executeBatchImport(options: ExecuteBatchImportOptions): Pr
                                 providerId: provId,
                                 mediaTypeName,
                             })
+                            originalTitleByRow.set(r, normalized.originalTitle)
                             const now = new Date()
                             return {
                                 title: r.item.mediaData.title,
                                 creator: r.item.mediaData.creator ?? null,
                                 subtype: normalized.subtype,
-                                originalTitle: normalized.originalTitle,
                                 releaseDate: normalized.releaseDate,
                                 year: r.item.mediaData.year ?? null,
                                 provider: prov,
@@ -536,6 +539,35 @@ export async function executeBatchImport(options: ExecuteBatchImportOptions): Pr
                     if (extIdData.length > 0) {
                         await tx.mediaExternalId.createMany({
                             data: extIdData,
+                            skipDuplicates: true,
+                        })
+                    }
+
+                    // Insert MediaAltTitle rows for newly created media
+                    const altTitleRows: {
+                        mediaId: string
+                        title: string
+                        titleKey: string
+                        kind: "original" | "alternate"
+                        language: string | null
+                    }[] = []
+                    for (const r of chunkRowsNeedingMedia) {
+                        if (!r.mediaId) continue
+                        const inputs = combineAltTitles(originalTitleByRow.get(r), r.item.altTitles)
+                        const normalizedTitles = normalizeAltTitles(r.item.mediaData.title, inputs)
+                        for (const entry of normalizedTitles) {
+                            altTitleRows.push({
+                                mediaId: r.mediaId,
+                                title: entry.title,
+                                titleKey: entry.titleKey,
+                                kind: entry.kind,
+                                language: entry.language,
+                            })
+                        }
+                    }
+                    if (altTitleRows.length > 0) {
+                        await tx.mediaAltTitle.createMany({
+                            data: altTitleRows,
                             skipDuplicates: true,
                         })
                     }

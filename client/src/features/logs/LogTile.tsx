@@ -4,6 +4,7 @@ import { coverAspect, displayRating, formatLogDate, statusLabel } from "@/lib/lo
 import { Cover } from "@/components/media-view/Cover"
 import { TileShell } from "@/components/media-view/TileShell"
 import { ExpandableChildren } from "@/components/media-view/ExpandableChildren"
+import { CategoryChips } from "@/components/media-view/CategoryChips"
 import { useExpandedChildren } from "@/hooks/useExpandedChildren"
 import { newestEntry, entryDate } from "@/lib/logEntries"
 import { LogActions } from "./LogActions"
@@ -18,10 +19,11 @@ interface LogTileProps {
   extraActions?: React.ReactNode
   extraMenuItems?: React.ReactNode
   childrenLogs?: Log[]
+  hideCategories?: boolean
   /** Opens the edit dialog on a new entry. */
 }
 
-export function LogTile({ log, onEdit, onDelete, onTagClick, badge, extraActions, extraMenuItems, childrenLogs }: LogTileProps) {
+export function LogTile({ log, onEdit, onDelete, onTagClick, badge, extraActions, extraMenuItems, childrenLogs, hideCategories = false }: LogTileProps) {
   const [expanded, setExpanded] = useState(false)
   const { media } = log
   const userTags = log.tags ?? []
@@ -89,24 +91,14 @@ export function LogTile({ log, onEdit, onDelete, onTagClick, badge, extraActions
       {fromSubtitle && <p className="truncate text-xs text-muted-foreground">{fromSubtitle}</p>}
       {byline && <p className="truncate text-xs text-muted-foreground">{byline}</p>}
 
-      {(userTags.length > 0 || categories.length > 0) && (
-        <div className="flex flex-wrap gap-1 mt-1">
-          {userTags.map((tag) => (
-            <button
-              key={tag.id}
-              type="button"
-              className="user-tag text-[0.7rem] px-1.5 py-0.5"
-              onClick={() => onTagClick?.(tag.name)}
-              aria-label={`Filter by tag #${tag.name}`}
-            >
-              #{tag.name}
-            </button>
-          ))}
-          {categories.map((cat) => (
-            <span key={cat} className="tag text-[0.7rem] px-1.5 py-0.5">{cat}</span>
-          ))}
-        </div>
-      )}
+      <CategoryChips
+        tags={userTags}
+        categories={categories}
+        hideCategories={hideCategories}
+        onTagClick={onTagClick}
+        className="mt-1"
+        compact
+      />
 
       {canExpand && (
         <ExpandableChildren

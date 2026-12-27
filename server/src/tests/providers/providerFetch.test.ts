@@ -256,6 +256,32 @@ describe("providerFetch (P2, T1)", () => {
                 message: expect.stringMatching(/missing.*api key/i),
             })
         })
+
+        test("maps 401/403 from a keyed provider to 400 Invalid API key", async () => {
+            globalThis.fetch = jest.fn<typeof globalThis.fetch>().mockResolvedValue(
+                new Response("Forbidden", { status: 403 })
+            )
+            await expect(
+                providerFetch("steam", "https://api.steampowered.com/IPlayerService/GetRecentlyPlayedGames/v0001/", {
+                    apiKey: "bad-key",
+                })
+            ).rejects.toMatchObject({
+                status: 400,
+                message: "Invalid Steam API key — check Settings → API Keys",
+            })
+        })
+
+        test("keeps 403 from a keyless provider as 503 Provider is unavailable", async () => {
+            globalThis.fetch = jest.fn<typeof globalThis.fetch>().mockResolvedValue(
+                new Response("Forbidden", { status: 403 })
+            )
+            await expect(
+                providerFetch("openlibrary", "https://openlibrary.org/works/OL1W.json")
+            ).rejects.toMatchObject({
+                status: 503,
+                message: "Provider is unavailable",
+            })
+        })
     })
 
     describe("Down / unreachable mapping", () => {

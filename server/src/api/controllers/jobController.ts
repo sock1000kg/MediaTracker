@@ -1,11 +1,11 @@
 import { NextFunction, Request, Response } from "express"
 import { AppError } from "@/api/domain/error.js"
 import { getQueue } from "@/queue/index.js"
-import { USER_IMPORT_JOB_NAMES, type JobInfo, type JobName } from "@/queue/types.js"
+import { USER_LISTABLE_JOB_NAMES, type JobInfo, type JobName } from "@/queue/types.js"
 import { requireUserId } from "./requireUserId.js"
 
-// Names clients may filter by. Derived from USER_IMPORT_JOB_NAMES so new importers are listable automatically.
-const LISTABLE_JOBS: readonly JobName[] = USER_IMPORT_JOB_NAMES
+// Names clients may filter by. Derived from USER_LISTABLE_JOB_NAMES so new importers and bulk refresh are listable automatically.
+const LISTABLE_JOBS: readonly JobName[] = USER_LISTABLE_JOB_NAMES
 
 const toPublic = (job: JobInfo) => {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars

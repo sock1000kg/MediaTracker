@@ -1,4 +1,5 @@
 import type { MediaResult } from "@/types/search"
+import { rethrowIfAlreadyRunning } from "@/lib/jobs"
 import { apiFetch } from "./clientWrapper"
 
 import type { EntryInput, Log, Media } from "@/types/mainTypes"
@@ -98,4 +99,31 @@ export function refreshMedia(id: string): Promise<Media> {
     return apiFetch(`/media/${id}/refresh`, {
         method: "POST"
     })
+}
+
+export interface BulkRefreshErrorItem {
+    mediaId: string
+    title: string
+    reason: string
+}
+
+export interface BulkRefreshResult {
+    total: number
+    refreshed: number
+    skipped: number
+    failed: number
+    errors: BulkRefreshErrorItem[]
+    errorsTruncated: number
+}
+
+export async function startBulkRefresh(opts: { mediaType?: string; force: boolean }): Promise<{ jobId: string }> {
+    try {
+        return await apiFetch<{ jobId: string }>("/media/refresh", {
+            method: "POST",
+            body: JSON.stringify(opts),
+        })
+    } catch (e) {
+        rethrowIfAlreadyRunning(e, "A bulk refresh is already running")
+        throw e
+    }
 }

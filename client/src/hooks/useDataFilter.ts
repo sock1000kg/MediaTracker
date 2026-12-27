@@ -7,14 +7,66 @@ interface FilterableField<T> {
   id: string
 }
 
+export type SearchField<T> =
+  | keyof T
+  | string
+  | ((item: T) => string | readonly (string | null | undefined)[] | null | undefined)
+
 interface UseDataFilterProps<T> {
   data: T[]
   initialSorts?: SortCriterion[]
-  searchFields: (keyof T | string)[] // Fields to search (e.g. "media.title")
+  searchFields: SearchField<T>[] // Fields or extractors to search (e.g. "media.title")
   filterableFields?: FilterableField<T>[]
   getSortValue?: (item: T, field: SortField) => string | number | Date | null | undefined
   /** When true and rendered inside a React Router context, syncs search query and active filters to URL search params. */
   syncUrl?: boolean
+}
+
+const VALID_SORT_FIELDS = new Set<SortField>([
+  "title",
+  "creator",
+  "rating",
+  "status",
+  "date",
+  "pageCount",
+  "categories",
+])
+
+export function parseUrlSorts(params: URLSearchParams): {
+  sorts: SortCriterion[]
+  hasExplicitSort: boolean
+} {
+  if (!params.has("sort")) return { sorts: [], hasExplicitSort: false }
+  const raw = params.getAll("sort")
+  if (raw.includes("none")) return { sorts: [], hasExplicitSort: true }
+
+  const seen = new Set<SortField>()
+  const sorts: SortCriterion[] = []
+  for (const entry of raw) {
+    const [fieldRaw, dirRaw] = entry.split(":")
+    const field = fieldRaw as SortField
+    if (!VALID_SORT_FIELDS.has(field)) continue
+    if (dirRaw !== "asc" && dirRaw !== "desc") continue
+    if (seen.has(field)) continue
+    seen.add(field)
+    sorts.push({ id: field, field, direction: dirRaw })
+  }
+  return { sorts, hasExplicitSort: true }
+}
+
+export function writeUrlSorts(
+  next: URLSearchParams,
+  sorts: SortCriterion[],
+  markExplicitEmpty = false,
+): void {
+  next.delete("sort")
+  if (sorts.length === 0) {
+    if (markExplicitEmpty) next.set("sort", "none")
+    return
+  }
+  for (const s of sorts) {
+    next.append("sort", `${s.field}:${s.direction}`)
+  }
 }
 
 interface FilterParamState {
@@ -22,13 +74,22 @@ interface FilterParamState {
   setSearchQuery: (q: string) => void
   activeFilters: Record<string, string[]>
   toggleFilter: (filterId: string, value: string) => void
-  clearFilters: () => void
+  clearFilter: (filterId: string) => void
+  activeSorts: SortCriterion[]
+  hasExplicitSort: boolean
+  addSort: (field: SortField) => void
+  replaceSorts: (sorts: SortCriterion[]) => void
+  removeSort: (id: string) => void
+  toggleSortDirection: (id: string) => void
+  clearSorts: () => void
+  clearAll: () => void
 }
 
-function useLocalFilterState(): FilterParamState {
+function useLocalFilterState(initialSorts: SortCriterion[]): FilterParamState {
   const [searchQuery, setSearchQuery] = useState("")
   // Stores active filters: { "mediaType": ["Book", "Movie"], "status": ["completed"] }
   const [activeFilters, setActiveFilters] = useState<Record<string, string[]>>({})
+  const [activeSorts, setActiveSorts] = useState<SortCriterion[]>(initialSorts)
 
   const toggleFilter = useCallback((filterId: string, value: string) => {
     setActiveFilters(prev => {
@@ -38,15 +99,52 @@ function useLocalFilterState(): FilterParamState {
     })
   }, [])
 
-  const clearFilters = useCallback(() => {
-    setSearchQuery("")
-    setActiveFilters({})
+  const clearFilter = useCallback((filterId: string) => {
+    setActiveFilters(prev => {
+      const next = { ...prev }
+      delete next[filterId]
+      return next
+    })
   }, [])
 
-  return { searchQuery, setSearchQuery, activeFilters, toggleFilter, clearFilters }
+  const addSort = useCallback((field: SortField) => {
+    setActiveSorts(prev => {
+      if (prev.some(s => s.field === field)) return prev
+      return [{ id: crypto.randomUUID(), field, direction: "asc" }, ...prev]
+    })
+  }, [])
+
+  const replaceSorts = useCallback((sorts: SortCriterion[]) => setActiveSorts(sorts), [])
+
+  const removeSort = useCallback((id: string) => {
+    setActiveSorts(prev => prev.filter(s => s.id !== id))
+  }, [])
+
+  const toggleSortDirection = useCallback((id: string) => {
+    setActiveSorts(prev => prev.map(s => s.id === id ? { ...s, direction: s.direction === "asc" ? "desc" : "asc" } : s))
+  }, [])
+
+  const clearSorts = useCallback(() => setActiveSorts([]), [])
+
+  const clearAll = useCallback(() => {
+    setSearchQuery("")
+    setActiveFilters({})
+    setActiveSorts([])
+  }, [])
+
+  return {
+    searchQuery, setSearchQuery,
+    activeFilters, toggleFilter, clearFilter,
+    activeSorts, hasExplicitSort: false,
+    addSort, replaceSorts, removeSort, toggleSortDirection, clearSorts,
+    clearAll,
+  }
 }
 
-function useUrlFilterState<T>(filterableFields: FilterableField<T>[]): FilterParamState {
+function useUrlFilterState<T>(
+  filterableFields: FilterableField<T>[],
+  initialSorts: SortCriterion[],
+): FilterParamState {
   const [searchParams, setSearchParams] = useSearchParams()
 
   const searchQuery = searchParams.get("q") ?? ""
@@ -59,6 +157,12 @@ function useUrlFilterState<T>(filterableFields: FilterableField<T>[]): FilterPar
     }
     return out
   }, [searchParams, filterableFields])
+
+  const { sorts: parsedSorts, hasExplicitSort } = useMemo(
+    () => parseUrlSorts(searchParams),
+    [searchParams],
+  )
+  const activeSorts = hasExplicitSort ? parsedSorts : initialSorts
 
   const setSearchQuery = useCallback((q: string) => {
     setSearchParams(prev => {
@@ -80,23 +184,91 @@ function useUrlFilterState<T>(filterableFields: FilterableField<T>[]): FilterPar
     }, { replace: false })
   }, [setSearchParams])
 
-  const clearFilters = useCallback(() => {
+  // Delete all values for one filter in a single search-params update so multi-value clears do not overwrite each other.
+  const clearFilter = useCallback((filterId: string) => {
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev)
+      next.delete(filterId)
+      return next
+    }, { replace: false })
+  }, [setSearchParams])
+
+  const updateUrlSorts = useCallback(
+    (
+      updater: (base: SortCriterion[]) => SortCriterion[],
+      options: { replace?: boolean; markExplicitEmpty?: boolean } = {},
+    ) => {
+      setSearchParams(prev => {
+        const { sorts: current, hasExplicitSort: explicit } = parseUrlSorts(prev)
+        const base = explicit ? current : initialSorts
+        const updated = updater(base)
+        if (updated === base) return prev
+        const next = new URLSearchParams(prev)
+        writeUrlSorts(next, updated, options.markExplicitEmpty ?? false)
+        return next
+      }, { replace: options.replace ?? false })
+    },
+    [setSearchParams, initialSorts],
+  )
+
+  const addSort = useCallback((field: SortField) => {
+    updateUrlSorts(base =>
+      base.some(s => s.field === field)
+        ? base
+        : [{ id: field, field, direction: "asc" }, ...base]
+    )
+  }, [updateUrlSorts])
+
+  const replaceSorts = useCallback((sorts: SortCriterion[]) => {
+    updateUrlSorts(() => sorts, { replace: true, markExplicitEmpty: sorts.length === 0 })
+  }, [updateUrlSorts])
+
+  const removeSort = useCallback((id: string) => {
+    updateUrlSorts(
+      base => base.filter(s => s.id !== id && s.field !== id),
+      { markExplicitEmpty: true },
+    )
+  }, [updateUrlSorts])
+
+  const toggleSortDirection = useCallback((id: string) => {
+    updateUrlSorts(base =>
+      base.map(s =>
+        s.id === id || s.field === id
+          ? { ...s, direction: s.direction === "asc" ? "desc" : "asc" }
+          : s
+      )
+    )
+  }, [updateUrlSorts])
+
+  const clearSorts = useCallback(() => {
+    updateUrlSorts(() => [], { markExplicitEmpty: true })
+  }, [updateUrlSorts])
+
+  const clearAll = useCallback(() => {
     setSearchParams(prev => {
       const next = new URLSearchParams(prev)
       next.delete("q")
       for (const f of filterableFields) next.delete(f.id)
+      writeUrlSorts(next, [], true)
       return next
     }, { replace: false })
   }, [setSearchParams, filterableFields])
 
-  return { searchQuery, setSearchQuery, activeFilters, toggleFilter, clearFilters }
+  return {
+    searchQuery, setSearchQuery,
+    activeFilters, toggleFilter, clearFilter,
+    activeSorts, hasExplicitSort,
+    addSort, replaceSorts, removeSort, toggleSortDirection, clearSorts,
+    clearAll,
+  }
 }
 
 const EMPTY_FILTERS: FilterableField<unknown>[] = []
+const EMPTY_SORTS: SortCriterion[] = []
 
 export function useDataFilter<T>({
   data,
-  initialSorts = [],
+  initialSorts = EMPTY_SORTS,
   searchFields,
   filterableFields = EMPTY_FILTERS,
   getSortValue,
@@ -105,33 +277,17 @@ export function useDataFilter<T>({
   const inRouter = useInRouterContext()
   // Latch on mount so the hook branch stays invariant even if syncUrl changes across renders.
   const [urlSyncEnabled] = useState(() => syncUrl && inRouter)
-  const { searchQuery, setSearchQuery, activeFilters, toggleFilter, clearFilters } =
-    urlSyncEnabled
-      // eslint-disable-next-line react-hooks/rules-of-hooks
-      ? useUrlFilterState(filterableFields)
-      // eslint-disable-next-line react-hooks/rules-of-hooks
-      : useLocalFilterState()
-
-  const [activeSorts, setActiveSorts] = useState<SortCriterion[]>(initialSorts)
-
-  // Handlers
-  const addSort = (field: SortField) => {
-    if (activeSorts.find((s) => s.field === field)) return
-    setActiveSorts([{ id: crypto.randomUUID(), field, direction: "asc" }, ...activeSorts])
-  }
-
-  const replaceSorts = (sorts: SortCriterion[]) => setActiveSorts(sorts)
-
-  const removeSort = (id: string) => setActiveSorts(prev => prev.filter(s => s.id !== id))
-
-  const toggleSortDirection = (id: string) => {
-    setActiveSorts(prev => prev.map(s => s.id === id ? { ...s, direction: s.direction === "asc" ? "desc" : "asc" } : s))
-  }
-
-  const clearAll = () => {
-    clearFilters()
-    setActiveSorts([])
-  }
+  const {
+    searchQuery, setSearchQuery,
+    activeFilters, toggleFilter, clearFilter,
+    activeSorts, hasExplicitSort,
+    addSort, replaceSorts, removeSort, toggleSortDirection, clearSorts,
+    clearAll,
+  } = urlSyncEnabled
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    ? useUrlFilterState(filterableFields, initialSorts)
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    : useLocalFilterState(initialSorts)
 
   // Processing
   const processedData = useMemo(() => {
@@ -141,9 +297,16 @@ export function useDataFilter<T>({
     if (searchQuery) {
       const lowerQ = searchQuery.toLowerCase()
       result = result.filter(item => {
-        // Simple nested property accessor
-        return searchFields.some(path => { // path ex: "media.title"
-          const val = path.toString().split('.') // Becomes: ["media", "title"]
+        return searchFields.some(field => {
+          if (typeof field === "function") {
+            const val = field(item)
+            if (Array.isArray(val)) {
+              return val.some(v => typeof v === "string" && v.toLowerCase().includes(lowerQ))
+            }
+            return String(val ?? "").toLowerCase().includes(lowerQ)
+          }
+          // Simple nested property accessor (ex: "media.title")
+          const val = field.toString().split('.') // Becomes: ["media", "title"]
             .reduce<unknown>((obj, key) => (obj as Record<string, unknown>)?.[key], item)
           return String(val ?? "").toLowerCase().includes(lowerQ)
         })
@@ -197,8 +360,8 @@ export function useDataFilter<T>({
   return {
     processedData,
     searchQuery, setSearchQuery,
-    activeSorts, addSort, replaceSorts, removeSort, toggleSortDirection,
-    activeFilters, toggleFilter,
+    activeSorts, hasExplicitSort, addSort, replaceSorts, removeSort, toggleSortDirection, clearSorts,
+    activeFilters, toggleFilter, clearFilter,
     clearAll
   }
 }

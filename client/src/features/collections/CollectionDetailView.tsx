@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
-import { ArrowLeft, Pencil, Plus, Trash2 } from "lucide-react"
+import { ArrowLeft, Download, Pencil, Plus, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { RankInput } from "./RankInput"
 import BlueDude from "@/components/BlueDude"
@@ -26,8 +26,10 @@ import { moveItem, buildOrderPayload } from "@/lib/collectionHelpers"
 import { EMPTY_LINES, pickLoadingLine } from "@/lib/whimsy"
 import { EditCollectionDialog } from "./EditCollectionDialog"
 import { AddLogsDialog } from "./AddLogsDialog"
+import { CollectionPosterDialog } from "./CollectionPosterDialog"
 import { ViewControls } from "@/components/media-view/ViewControls"
 import { useStoredView } from "@/hooks/useStoredView"
+import { usePreferences } from "@/hooks/usePreferences"
 import { LogRow } from "@/features/logs/LogRow"
 import { LogTile } from "@/features/logs/LogTile"
 import { LogJournalDialog } from "@/features/logs"
@@ -43,6 +45,7 @@ import type {
 } from "@/types/mainTypes"
 import { fetchLogsQueryOptions } from "@/queryOptions/fetchLogsQueryOptions"
 import { fetchCollectionsQueryOptions, fetchCollectionQueryOptions } from "@/queryOptions/collectionQueryOptions"
+import { fetchMeQueryOptions } from "@/queryOptions/fetchMeQueryOptions"
 
 interface CollectionDetailViewProps {
   collectionId: string
@@ -51,10 +54,12 @@ interface CollectionDetailViewProps {
 
 /** Detail view for a single collection: items, ranking, editing, and log membership. */
 export function CollectionDetailView({ collectionId, onBack }: CollectionDetailViewProps) {
+  const { prefs } = usePreferences()
   const queryClient = useQueryClient()
   const [editDialogOpen, setEditDialogOpen] = useState(false)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [addLogsDialogOpen, setAddLogsDialogOpen] = useState(false)
+  const [posterDialogOpen, setPosterDialogOpen] = useState(false)
   const [announcement, setAnnouncement] = useState("")
   const [loadingLine] = useState(() => pickLoadingLine())
   const [openLogDialog, setOpenLogDialog] = useState<DialogName>(null)
@@ -64,6 +69,8 @@ export function CollectionDetailView({ collectionId, onBack }: CollectionDetailV
 
   const detailOptions = fetchCollectionQueryOptions(collectionId)
   const detailKey = detailOptions.queryKey
+
+  const { data: me } = useQuery(fetchMeQueryOptions())
 
   const {
     data: activeCollection,
@@ -240,6 +247,18 @@ export function CollectionDetailView({ collectionId, onBack }: CollectionDetailV
             <Plus className="size-4" aria-hidden="true" />
             Add logs
           </Button>
+          {items.length > 0 && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="rounded-full"
+              onClick={() => setPosterDialogOpen(true)}
+              aria-label={`Export poster for ${activeCollection.name}`}
+            >
+              <Download className="size-4" aria-hidden="true" />
+              Export poster
+            </Button>
+          )}
           <Button
             size="sm"
             variant="outline"
@@ -294,6 +313,7 @@ export function CollectionDetailView({ collectionId, onBack }: CollectionDetailV
             <LogTile
               key={item.log.id}
               log={item.log}
+              hideCategories={Boolean(prefs.hideCategories)}
               badge={
                 activeCollection.ranked ? (
                   <RankInput
@@ -322,6 +342,7 @@ export function CollectionDetailView({ collectionId, onBack }: CollectionDetailV
             <LogRow
               key={item.log.id}
               log={item.log}
+              hideCategories={Boolean(prefs.hideCategories)}
               onEdit={handleEditClick}
               onDelete={handleDeleteClick}
               leading={
@@ -368,6 +389,13 @@ export function CollectionDetailView({ collectionId, onBack }: CollectionDetailV
         collectionTitle={activeCollection.name}
         initialLogIds={items.map((it) => it.log.id)}
         onApply={handleApplyLogsDiff}
+      />
+
+      <CollectionPosterDialog
+        open={posterDialogOpen}
+        onOpenChange={setPosterDialogOpen}
+        collection={activeCollection}
+        username={me?.username ?? null}
       />
 
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>

@@ -8,6 +8,7 @@ import { writeLogsBackdrop } from "@/lib/logsBackdrop"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { SegmentedControl } from "@/components/ui/segmented-control"
+import { Switch } from "@/components/ui/switch"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -21,6 +22,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 
+import { ConnectedHandlesSection } from "@/features/settings/ConnectedHandlesSection"
 import { changePassword, deleteAccount, exportData, updateProfile, type ExportFormat } from "@/api/user"
 import { fetchMeQueryOptions } from "@/queryOptions/fetchMeQueryOptions"
 import { PREFS_MUTATION_KEY, usePreferences } from "@/hooks/usePreferences"
@@ -366,25 +368,27 @@ function PreferencesSection() {
               A giant, faint picture behind your logs and search pages. Saved on this device only.
             </p>
           </div>
-          <button
+          <Switch
             id="pref-logs-backdrop"
-            type="button"
-            role="switch"
-            aria-checked={logsBackdrop}
-            onClick={() => writeLogsBackdrop(!logsBackdrop)}
-            className={cn(
-              "relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border border-border-strong transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
-              logsBackdrop ? "bg-primary border-primary" : "bg-muted"
-            )}
-          >
-            <span
-              aria-hidden="true"
-              className={cn(
-                "pointer-events-none block size-4 rounded-full bg-card shadow-xs transition-transform",
-                logsBackdrop ? "translate-x-5" : "translate-x-0.5"
-              )}
-            />
-          </button>
+            checked={logsBackdrop}
+            onCheckedChange={(checked) => writeLogsBackdrop(checked)}
+          />
+        </div>
+
+        <div className="py-4 flex items-start justify-between gap-4">
+          <div className="space-y-1">
+            <Label htmlFor="pref-hide-categories" className="text-sm font-semibold text-foreground">
+              Hide categories
+            </Label>
+            <p className="text-xs text-muted-foreground">
+              Hide provider category chips on log and media cards. Filtering by category still works.
+            </p>
+          </div>
+          <Switch
+            id="pref-hide-categories"
+            checked={Boolean(prefs.hideCategories)}
+            onCheckedChange={(checked) => updatePrefs({ hideCategories: checked })}
+          />
         </div>
 
         <div className="pt-4">
@@ -582,6 +586,7 @@ export function UserSettingsForm() {
         </div>
         <div className="space-y-4">
           <PreferencesSection />
+          <ConnectedHandlesSection />
           <ExportSection />
           {isDemo ? <DemoOffSection title="Delete account" /> : <DeleteSection username={me.username} />}
         </div>

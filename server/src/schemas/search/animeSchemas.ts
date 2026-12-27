@@ -41,6 +41,7 @@ export const anilistMediaSchema = z.object({
         english: nl(z.string()),
         native: nl(z.string()),
     })),
+    synonyms: z.array(z.string()).nullish(),
     episodes: nl(z.number()),
     duration: nl(z.number()),
     chapters: nl(z.number()),

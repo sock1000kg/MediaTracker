@@ -10,6 +10,7 @@ export type MediaResult<T extends string = string> = {
   sourceId: string
   title: string
   originalTitle?: string | null
+  altTitles?: Array<{ title: string; kind?: "original" | "alternate"; language?: string | null }>
   description?: string | null
   imageUrl?: string | null
   details?: Record<string, unknown> | null

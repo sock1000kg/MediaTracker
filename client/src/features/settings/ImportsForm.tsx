@@ -4,134 +4,18 @@ import {
     startAniListImport,
     startSteamImport,
     startLetterboxdImport,
-    ImportAlreadyRunningError,
 } from "@/api/imports"
 import { fetchApiKeysQueryOptions } from "@/queryOptions/fetchApiKeysQueryOptions"
-import { ApiError } from "@/api/clientWrapper"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import {
-    importAnnouncement,
-    importStatusLabel,
-    INITIAL_ANNOUNCED,
-    type AnnouncedState,
-    isRunning,
-    isTerminal,
-} from "@/lib/jobs"
-import { fetchLogsQueryOptions } from "@/queryOptions/fetchLogsQueryOptions"
-import { fetchMediasQueryOptions } from "@/queryOptions/fetchMediasQueryOptions"
-import { fetchCollectionsQueryOptions } from "@/queryOptions/collectionQueryOptions"
-import { fetchTagsQueryOptions } from "@/queryOptions/fetchTagsQueryOptions"
 import type { ImportResult } from "@/types/imports"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { useEffect, useRef, useState } from "react"
-import { fetchJobQueryOptions, fetchLatestJobQueryOptions } from "@/queryOptions/jobQueryOptions"
+import { useQuery } from "@tanstack/react-query"
+import { useState } from "react"
+import { BulkRefreshCard } from "./BulkRefreshCard"
+import { JobStatusFeedback } from "./JobStatusFeedback"
+import { useBackgroundJob } from "./useBackgroundJob"
 
 type ImportJobName = "import.goodreads" | "import.mal" | "import.anilist" | "import.steam" | "import.letterboxd"
-
-function useImportJob<TInput>(
-    jobName: ImportJobName,
-    startImport: (input: TInput) => Promise<{ jobId: string }>,
-    onStarted?: () => void,
-) {
-    const queryClient = useQueryClient()
-
-    const [jobId, setJobId] = useState<string | null>(null)
-    const [serverMessage, setServerMessage] = useState<string | null>(null)
-    const [lostTrack, setLostTrack] = useState(false)
-    const [announcement, setAnnouncement] = useState("")
-    const resumedRef = useRef(false)
-    const refreshedJobRef = useRef<string | null>(null)
-    const announcedRef = useRef<AnnouncedState>(INITIAL_ANNOUNCED)
-
-    // Resume: if the newest import job is still running, attach to it. Old finished summaries aren't shown.
-    const latestQuery = useQuery({
-        ...fetchLatestJobQueryOptions(jobName),
-        staleTime: 0,
-        gcTime: 0,
-    })
-    useEffect(() => {
-        if (resumedRef.current || !latestQuery.data) return
-        resumedRef.current = true
-        const newest = latestQuery.data[0]
-        if (newest && isRunning(newest.status)) setJobId(newest.id)
-    }, [latestQuery.data])
-
-    const jobQuery = useQuery({
-        ...fetchJobQueryOptions(jobId),
-        retry: (count, err) => !(err instanceof ApiError && err.status === 404) && count < 3,
-        refetchInterval: (q) => (isTerminal(q.state.data?.status) ? false : 1000),
-    })
-    const job = jobId ? jobQuery.data : undefined
-    const notFound = jobQuery.error instanceof ApiError && jobQuery.error.status === 404
-
-    // Expired or unknown job: stop polling and tell the user where to look
-    useEffect(() => {
-        if (jobId && notFound) {
-            setJobId(null)
-            setLostTrack(true)
-        }
-    }, [jobId, notFound])
-
-    // Refresh affected caches once per completed job
-    useEffect(() => {
-        if (job?.status === "completed" && refreshedJobRef.current !== job.id) {
-            refreshedJobRef.current = job.id
-            queryClient.invalidateQueries({ queryKey: fetchLogsQueryOptions().queryKey })
-            queryClient.invalidateQueries({ queryKey: fetchMediasQueryOptions().queryKey })
-            queryClient.invalidateQueries({ queryKey: fetchCollectionsQueryOptions().queryKey })
-            queryClient.invalidateQueries({ queryKey: fetchTagsQueryOptions().queryKey })
-        }
-    }, [job?.status, job?.id, queryClient])
-
-    // Screen reader updates: status changes, and progress only at 25/50/75/100 %
-    useEffect(() => {
-        if (!job) return
-        const { text, next } = importAnnouncement(announcedRef.current, job)
-        announcedRef.current = next
-        if (text) setAnnouncement(text)
-    }, [job])
-
-    const startMutation = useMutation({
-        mutationFn: startImport,
-        onSuccess: ({ jobId: id }) => {
-            setJobId(id)
-            setLostTrack(false)
-            setServerMessage(null)
-            onStarted?.()
-        },
-        onError: (error: Error) => {
-            if (error instanceof ImportAlreadyRunningError) {
-                // Attach to the import that is already running
-                setJobId(error.jobId)
-                setLostTrack(false)
-                setServerMessage(null)
-                return
-            }
-            setServerMessage(error.message || "Import failed")
-        },
-    })
-
-    const busy = startMutation.isPending || (!!jobId && (!job || isRunning(job.status)))
-
-    const start = async (input: TInput) => {
-        if (busy) return
-        // Starting a new import drops the previous job's summary
-        setJobId(null)
-        setServerMessage(null)
-        await startMutation.mutateAsync(input).catch(() => undefined)
-    }
-
-    return {
-        job,
-        busy,
-        serverMessage,
-        setServerMessage,
-        lostTrack,
-        announcement,
-        start,
-    }
-}
 
 interface ImportJobCardProps<TInput> {
     title: string
@@ -165,7 +49,13 @@ function ImportJobCard<TInput>({
         lostTrack,
         announcement,
         start,
-    } = useImportJob(jobName, startImport, onStarted)
+    } = useBackgroundJob({
+        jobName,
+        startJob: startImport,
+        announcementNoun: "Import",
+        fallbackErrorMessage: "Import failed",
+        onStarted,
+    })
 
     const importResult = job?.status === "completed" ? (job.result as ImportResult | null) : null
     const truncated = importResult?.failuresTruncated ?? 0
@@ -190,56 +80,19 @@ function ImportJobCard<TInput>({
 
             {extraHint && <div className="mt-3">{extraHint}</div>}
 
-            {/* Always-mounted live region so announcements are picked up */}
-            <p role="status" aria-live="polite" className="sr-only">{announcement}</p>
-
-            {/* Running state */}
-            {busy && (
-                <div className="mt-4">
-                    <p className="text-muted-foreground text-sm">
-                        {job ? importStatusLabel(job) : "Starting import…"}
-                    </p>
-                    {job?.status === "active" && (
-                        <div
-                            role="progressbar"
-                            aria-label="Import progress"
-                            aria-valuemin={0}
-                            aria-valuemax={100}
-                            aria-valuenow={Math.round(job.progress)}
-                            className="mt-2 h-2 w-full overflow-hidden rounded-full bg-muted"
-                        >
-                            <div
-                                className="h-full bg-primary transition-[width] motion-reduce:transition-none"
-                                style={{ width: `${Math.min(100, Math.max(0, job.progress))}%` }}
-                            />
-                        </div>
-                    )}
-                    <p className="text-muted-foreground text-xs mt-2">
-                        You can leave this page; the import keeps going.
-                    </p>
-                </div>
-            )}
-
-            {/* General Error Message */}
-            {serverMessage && (
-                <p role="alert" className="mt-3 text-sm text-destructive">
-                    {serverMessage}
-                </p>
-            )}
-
-            {/* Job failed */}
-            {job?.status === "failed" && (
-                <p role="alert" className="mt-3 text-sm text-destructive">
-                    {job.error || "Import failed"}
-                </p>
-            )}
-
-            {/* Polling lost the job (expired / unknown) */}
-            {lostTrack && (
-                <p className="mt-3 text-sm text-muted-foreground">
-                    Lost track of that import. Check your logs.
-                </p>
-            )}
+            <JobStatusFeedback
+                job={job}
+                busy={busy}
+                serverMessage={serverMessage}
+                lostTrack={lostTrack}
+                announcement={announcement}
+                activeVerb="Importing"
+                startingLabel="Starting import…"
+                progressAriaLabel="Import progress"
+                leavePageNote="You can leave this page; the import keeps going."
+                fallbackErrorMessage="Import failed"
+                lostTrackMessage="Lost track of that import. Check your logs."
+            />
 
             {/* RESULT REPORT CARD */}
             {importResult && (
@@ -544,52 +397,64 @@ export function ImportsForm({ onNavigateToApiKeys }: ImportsFormProps = {}) {
     ) : null
 
     return (
-        <div className="space-y-4">
-            {/* Info Text */}
-            <div>
-                <p className="text-muted-foreground text-sm">
-                    Import your library from an export.
-                </p>
-                <p className="text-muted-foreground text-xs">
-                    Imported items won&apos;t appear in the Medias tab.
-                </p>
-            </div>
+        <div className="space-y-8">
+            <section className="space-y-4">
+                <div>
+                    <h2 className="text-lg font-semibold text-foreground">Library Refresh</h2>
+                    <p className="text-muted-foreground text-sm">
+                        Refresh stale metadata and covers from connected providers.
+                    </p>
+                </div>
+                <BulkRefreshCard />
+            </section>
 
-            <div className="space-y-4">
-                <FileImportCard
-                    title="Goodreads"
-                    formats=".csv"
-                    accept=".csv"
-                    jobName="import.goodreads"
-                    startImport={startGoodreadsImport}
-                />
+            <section className="space-y-4">
+                <div>
+                    <h2 className="text-lg font-semibold text-foreground">Imports</h2>
+                    <p className="text-muted-foreground text-sm">
+                        Import your library from an export.
+                    </p>
+                    <p className="text-muted-foreground text-xs">
+                        Imported items won&apos;t appear in the Medias tab.
+                    </p>
+                </div>
 
-                <FileImportCard
-                    title="MyAnimeList"
-                    formats=".xml or .xml.gz, anime or manga list"
-                    accept=".xml,.gz,application/xml,application/gzip"
-                    jobName="import.mal"
-                    startImport={startMalImport}
-                />
+                <div className="space-y-4">
+                    <FileImportCard
+                        title="Goodreads"
+                        formats=".csv"
+                        accept=".csv"
+                        jobName="import.goodreads"
+                        startImport={startGoodreadsImport}
+                    />
 
-                <AniListImportCard />
+                    <FileImportCard
+                        title="MyAnimeList"
+                        formats=".xml or .xml.gz, anime or manga list"
+                        accept=".xml,.gz,application/xml,application/gzip"
+                        jobName="import.mal"
+                        startImport={startMalImport}
+                    />
 
-                <SteamImportCard
-                    hasSteamKey={hasSteamKey}
-                    showMissingKeyHint={hasNoSteamKey}
-                    showOptionalRawgHint={showOptionalRawgHint}
-                    onNavigateToApiKeys={onNavigateToApiKeys}
-                />
+                    <AniListImportCard />
 
-                <FileImportCard
-                    title="Letterboxd"
-                    formats=".zip (ratings, diary, watchlist, likes and your lists)"
-                    accept=".zip,application/zip"
-                    jobName="import.letterboxd"
-                    startImport={startLetterboxdImport}
-                    extraHint={tmdbHint}
-                />
-            </div>
+                    <SteamImportCard
+                        hasSteamKey={hasSteamKey}
+                        showMissingKeyHint={hasNoSteamKey}
+                        showOptionalRawgHint={showOptionalRawgHint}
+                        onNavigateToApiKeys={onNavigateToApiKeys}
+                    />
+
+                    <FileImportCard
+                        title="Letterboxd"
+                        formats=".zip (ratings, diary, watchlist, likes and your lists)"
+                        accept=".zip,application/zip"
+                        jobName="import.letterboxd"
+                        startImport={startLetterboxdImport}
+                        extraHint={tmdbHint}
+                    />
+                </div>
+            </section>
         </div>
     )
 }

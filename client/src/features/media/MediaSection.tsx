@@ -1,4 +1,5 @@
 import { useSyncedDefaultSort } from "@/hooks/useSyncedDefaultSort"
+import { usePreferences } from "@/hooks/usePreferences"
 import EmptyState from "@/components/EmptyState"
 import { QueryErrorNotice } from "@/components/QueryErrorNotice"
 import { PageShell } from "@/components/layout/PageShell"
@@ -32,7 +33,7 @@ import { ConfirmDeleteDialog } from "@/components/dialogs/ConfirmDeleteDialog"
 import EntityDialog from "@/components/dialogs/EntityDialog"
 import { LogJournalDialog } from "@/features/logs"
 import { AVAILABLE_SORT_FIELDS_MEDIAS, type SortCriterion, type SortField } from "@/types/sort"
-import { useDataFilter } from "@/hooks/useDataFilter"
+import { useDataFilter, type SearchField } from "@/hooks/useDataFilter"
 import { DataControls } from "@/components/ui/DataControls"
 import { lettersBaseKey } from "@/queryOptions/letterQueryOptions"
 
@@ -59,9 +60,15 @@ type MediaGroup = (typeof GROUPS)[number]
 const INITIAL_SORTS: SortCriterion[] = [
   { id: "date", field: "date", direction: "desc" }
 ]
-const SEARCH_FIELDS = ["title", "creator"]
+const SEARCH_FIELDS: SearchField<Media>[] = [
+  "title",
+  "originalTitle",
+  "creator",
+  (media) => media.altTitles?.map((a) => a.title),
+]
 
 export default function MediasSection() {
+  const { prefs } = usePreferences()
   const [loadingLine] = useState(() => pickLoadingLine())
   const queryClient = useQueryClient()
 
@@ -117,8 +124,8 @@ export default function MediasSection() {
     const {
       processedData: processedMedias,
       searchQuery, setSearchQuery,
-      activeSorts, addSort, replaceSorts, removeSort, toggleSortDirection,
-      activeFilters, toggleFilter,
+      activeSorts, hasExplicitSort, addSort, replaceSorts, removeSort, toggleSortDirection, clearSorts,
+      activeFilters, toggleFilter, clearFilter,
       clearAll
     } = useDataFilter<Media>({
       data: medias,
@@ -130,7 +137,7 @@ export default function MediasSection() {
     })
 
     // Saved default sort: applied once when prefs load, unless the user already changed sorts
-    const { markSorted } = useSyncedDefaultSort((p) => p.defaultSort?.medias, replaceSorts)
+    const { markSorted } = useSyncedDefaultSort((p) => p.defaultSort?.medias, replaceSorts, hasExplicitSort)
   
     // Calculate options for the dropdowns (Type, Status)
     // Every available type (system + user), not only the ones that appear in the loaded media
@@ -254,9 +261,11 @@ export default function MediasSection() {
             activeSorts={activeSorts}
             toggleSortDirection={markSorted(toggleSortDirection)}
             removeSort={markSorted(removeSort)}
+            clearSorts={markSorted(clearSorts)}
             availableSorts={AVAILABLE_SORT_FIELDS_MEDIAS}
             activeFilters={activeFilters}
             toggleFilter={toggleFilter}
+            clearFilter={clearFilter}
             clearAll={clearAll}
             filterOptions={[
               { id: "type", label: "Type", values: uniqueMediaTypes, badgeColor: "stone" },
@@ -313,7 +322,7 @@ export default function MediasSection() {
                 {view === "list" ? (
                   <ul ref={reveal.listRef(section.key)} className="flex flex-col gap-3">
                     {visible.map((media) => (
-                      <MediaRow key={media.id} media={media} log={logByMediaId.get(media.id)} onEdit={handleEditClick} onDelete={handleDeleteClick} onLog={handleLogClick} />
+                      <MediaRow key={media.id} media={media} log={logByMediaId.get(media.id)} onEdit={handleEditClick} onDelete={handleDeleteClick} onLog={handleLogClick} hideCategories={Boolean(prefs.hideCategories)} />
                     ))}
                   </ul>
                 ) : (

@@ -3,6 +3,7 @@ import { Prisma, Media, MediaType, DbClient, IdSource, toIdSource, MediaSubtype,
 import { validateDetails } from "@/schemas/detailsSchemas.js"
 import { mapLogWithTags } from "@/repositories/logsRepository.js"
 import { setMediaGenres, setMediaCreators, CreatorInput } from "@/services/genreService.js"
+import { addMediaAltTitles, combineAltTitles, AltTitleInput } from "@/services/altTitleService.js"
 import { MEDIA_INCLUDE, formatMedia } from "./mediaFormat.js"
 
 export { MEDIA_INCLUDE, formatMedia }
@@ -455,6 +456,7 @@ export interface CreateMediaInput {
     syncCheckedAt?: Date | null
     purgedAt?: Date | null
     originalTitle?: string | null
+    altTitles?: AltTitleInput[]
 }
 
 export async function createMediaRecord(input: CreateMediaInput, client: DbClient) {
@@ -480,6 +482,7 @@ export async function createMediaRecord(input: CreateMediaInput, client: DbClien
         syncCheckedAt,
         purgedAt,
         originalTitle,
+        altTitles,
     } = input
 
     const {
@@ -507,7 +510,6 @@ export async function createMediaRecord(input: CreateMediaInput, client: DbClien
             mediaType: { connect: { id: type.id } },
             user: { connect: { id: userId } },
             subtype: cleanSubtype,
-            originalTitle: cleanOriginalTitle,
             releaseDate: cleanReleaseDate,
             details: validatedDetails ? (validatedDetails as Prisma.InputJsonValue) : Prisma.JsonNull,
             syncedAt: syncedAt ?? (prov ? new Date() : null),
@@ -524,6 +526,11 @@ export async function createMediaRecord(input: CreateMediaInput, client: DbClien
         },
         include: { ...MEDIA_INCLUDE },
     })
+
+    const combinedAltTitles = combineAltTitles(cleanOriginalTitle, altTitles)
+    if (combinedAltTitles.length > 0) {
+        await addMediaAltTitles(media.id, title, combinedAltTitles, client)
+    }
 
     if (extraGenres !== undefined && extraGenres !== null) {
         await setMediaGenres(media.id, extraGenres, type.name, client)
@@ -650,7 +657,6 @@ export async function updateMediaForUser(
             mediaType: { connect: { id: type.id } },
             user: { connect: { id: userId } },
             ...(cleanSubtype !== undefined ? { subtype: cleanSubtype } : {}),
-            ...(cleanOriginalTitle !== null ? { originalTitle: cleanOriginalTitle } : {}),
             ...(cleanReleaseDate !== null ? { releaseDate: cleanReleaseDate } : {}),
             ...(prov !== undefined ? { provider: prov } : {}),
             ...(provId !== undefined ? { providerId: provId } : {}),
@@ -661,6 +667,10 @@ export async function updateMediaForUser(
             ...(detailsUpdate !== undefined ? { details: detailsUpdate } : {}),
         },
     })
+
+    if (cleanOriginalTitle !== null) {
+        await addMediaAltTitles(mediaId, title, [{ title: cleanOriginalTitle, kind: "original" }], client)
+    }
 
     if (genresToSet !== undefined) {
         await setMediaGenres(mediaId, genresToSet, type.name, client)

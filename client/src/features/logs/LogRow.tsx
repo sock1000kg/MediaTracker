@@ -5,6 +5,7 @@ import { displayRating, coverAspect, logDateLine } from "@/lib/logView"
 import { Cover } from "@/components/media-view/Cover"
 import { RowShell } from "@/components/media-view/RowShell"
 import { ClampText } from "@/components/media-view/ClampText"
+import { CategoryChips } from "@/components/media-view/CategoryChips"
 import { ExpandableChildren } from "@/components/media-view/ExpandableChildren"
 import { useExpandedChildren } from "@/hooks/useExpandedChildren"
 import { LogActions } from "./LogActions"
@@ -19,10 +20,11 @@ interface LogRowProps {
   extraActions?: React.ReactNode
   extraMenuItems?: React.ReactNode
   childrenLogs?: Log[]
+  hideCategories?: boolean
   /** Opens the edit dialog on a new entry. */
 }
 
-export function LogRow({ log, onEdit, onDelete, onTagClick, leading, extraActions, extraMenuItems, childrenLogs }: LogRowProps) {
+export function LogRow({ log, onEdit, onDelete, onTagClick, leading, extraActions, extraMenuItems, childrenLogs, hideCategories = false }: LogRowProps) {
   const [expanded, setExpanded] = useState(false)
   const { media } = log
   const userTags = log.tags ?? []
@@ -122,24 +124,13 @@ export function LogRow({ log, onEdit, onDelete, onTagClick, leading, extraAction
 
       <ClampText text={log.notes ?? ""} italic />
 
-      {(userTags.length > 0 || categories.length > 0) && (
-        <div className="mt-2 flex flex-wrap gap-1">
-          {userTags.map((tag) => (
-            <button
-              key={tag.id}
-              type="button"
-              className="user-tag"
-              onClick={() => onTagClick?.(tag.name)}
-              aria-label={`Filter by tag #${tag.name}`}
-            >
-              #{tag.name}
-            </button>
-          ))}
-          {categories.map((cat) => (
-            <span key={cat} className="tag">{cat}</span>
-          ))}
-        </div>
-      )}
+      <CategoryChips
+        tags={userTags}
+        categories={categories}
+        hideCategories={hideCategories}
+        onTagClick={onTagClick}
+        className="mt-2"
+      />
 
       {canExpand ? (
         <ExpandableChildren

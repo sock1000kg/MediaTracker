@@ -5,11 +5,11 @@ import { SearchResult } from "@/schemas/search/searchSchemas.js"
 import { validateDetails } from "@/schemas/detailsSchemas.js"
 import { attachExternalIdsToMedia } from "@/repositories/mediaRepository.js"
 import { setMediaGenres, setMediaCreators } from "@/services/genreService.js"
+import { syncMediaAltTitles, combineAltTitles } from "@/services/altTitleService.js"
 
 export interface StoredMedia {
     id: string
     title: string
-    originalTitle?: string | null
     year: number | null
     releaseDate?: Date | null
     description: string | null
@@ -28,6 +28,8 @@ export interface ApplyOptions {
     keepDetails?: string[]
     /** When true, always call setMediaGenres even if result.genres is empty */
     replaceGenres?: boolean
+    /** When true, replace existing kind:"alternate" alt titles instead of keeping them additive */
+    replaceAlternates?: boolean
     externalIds?: { provider: string; externalId: string }[]
     now?: Date
     db?: DbClient
@@ -58,12 +60,12 @@ export async function applySearchResultToMedia(
     })
 
     const creator = result.creator || media.creator
+    const nextTitle = result.title || media.title
 
     await db.media.update({
         where: { id: media.id },
         data: {
-            title: result.title || media.title,
-            originalTitle: result.originalTitle ?? null,
+            title: nextTitle,
             year: result.year ? Number(result.year) : media.year,
             releaseDate: result.releaseDate ? new Date(result.releaseDate) : media.releaseDate ?? null,
             description: result.description || media.description,
@@ -75,6 +77,15 @@ export async function applySearchResultToMedia(
             ...opts.data,
         },
     })
+
+    const incomingAltTitles = combineAltTitles(result.originalTitle, result.altTitles)
+    await syncMediaAltTitles(
+        media.id,
+        nextTitle,
+        incomingAltTitles,
+        { replaceOriginal: true, replaceAlternates: Boolean(opts.replaceAlternates) },
+        db
+    )
 
     if (opts.replaceGenres) {
         await setMediaGenres(media.id, result.genres ?? [], opts.mediaTypeName, db)

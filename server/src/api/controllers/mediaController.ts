@@ -1,8 +1,10 @@
 import { NextFunction, Request, Response } from "express"
 import { mediaService, UpdateMediaServiceInput, CreateMediaAndLogServiceInput } from "@/services/mediaService.js"
 import { mediaRefreshService } from "@/services/mediaRefreshService.js"
+import { fetchProxiedImage } from "@/services/imageProxyService.js"
+import { getQueue } from "@/queue/index.js"
 import { idParamSchema } from "@/schemas/common.js"
-import { createMediaSchema, updateMediaSchema, deleteMediaSchema } from "@/schemas/mediaSchemas.js"
+import { createMediaSchema, updateMediaSchema, deleteMediaSchema, bulkRefreshMediaSchema } from "@/schemas/mediaSchemas.js"
 import { rejectEntryKeys, rejectLogTitle } from "@/schemas/logSchemas.js"
 import { createMediaAndLogSchema } from "@/schemas/search/searchSchemas.js"
 import { AppError } from "@/api/domain/error.js"
@@ -128,6 +130,48 @@ export const refreshMedia = async (req: Request, res: Response, next: NextFuncti
         const { id } = validateSchema(idParamSchema, req.params)
         const result = await mediaRefreshService.refreshMedia(userId, id)
         res.status(200).json(result)
+    } catch (error) {
+        next(error)
+    }
+}
+
+export const bulkRefreshMedia = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+        const userId = requireUserId(req)
+        const input = validateSchema(bulkRefreshMediaSchema, req.body ?? {})
+        const queue = getQueue()
+        const recent = await queue.listJobs({ userId, name: "media.bulkRefresh", limit: 5 })
+        const running = recent.find((j) => j.status === "queued" || j.status === "active")
+        if (running) {
+            res.status(409).json({
+                message: "A bulk refresh is already running",
+                jobId: running.id,
+            })
+            return
+        }
+        const { id } = await queue.enqueue(
+            "media.bulkRefresh",
+            { mediaType: input.mediaType, force: input.force },
+            { userId, attempts: 1 }
+        )
+        res.status(202).json({ jobId: id })
+    } catch (error) {
+        next(error)
+    }
+}
+
+export const proxyMediaImage = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+        requireUserId(req)
+        const rawUrl = req.query.url
+        if (typeof rawUrl !== "string" || rawUrl.trim() === "") {
+            throw new AppError("Missing url query parameter", 400)
+        }
+        const { buffer, contentType } = await fetchProxiedImage(rawUrl.trim())
+        res.setHeader("Content-Type", contentType)
+        res.setHeader("Cache-Control", "private, max-age=86400")
+        res.setHeader("X-Content-Type-Options", "nosniff")
+        res.status(200).send(buffer)
     } catch (error) {
         next(error)
     }

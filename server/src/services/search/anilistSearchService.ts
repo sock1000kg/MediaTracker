@@ -8,6 +8,7 @@ import { unexpectedShape } from "./providerErrors.js"
 import { anilistLimiter } from "./rateLimiter.js"
 import { providerFetch } from "@/providers/providerFetch.js"
 import { getProviderEntry } from "@/providers/registry.js"
+import { collectAlternateTitles } from "@/services/altTitleService.js"
 
 const ANILIST_ENDPOINT = "https://graphql.anilist.co"
 const CONNECTION_ERROR_CODES = new Set(["UND_ERR_CONNECT_TIMEOUT", "ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "ECONNRESET"])
@@ -23,6 +24,7 @@ const ANILIST_BY_ID_QUERY = `query ($id: Int) {
       english
       native
     }
+    synonyms
     episodes
     duration
     chapters
@@ -74,6 +76,7 @@ query ($ids: [Int], $type: MediaType) {
         english
         native
       }
+      synonyms
       episodes
       duration
       chapters
@@ -119,6 +122,7 @@ query ($ids: [Int], $type: MediaType) {
         english
         native
       }
+      synonyms
       episodes
       duration
       chapters
@@ -168,6 +172,7 @@ export const ANILIST_GRAPHQL_QUERY = `query ($page: Int, $perPage: Int, $search:
         english
         native
       }
+      synonyms
       episodes
       duration
       chapters
@@ -377,6 +382,15 @@ export function mapAniListMedia(mode: AniListMode, item: AniListMedia): SearchRe
             ? native
             : null
 
+    const primaryAlt = native && native !== title && native !== originalTitle
+        ? collectAlternateTitles([native], { exclude: [title, originalTitle] })
+        : []
+    const synonymAlts = collectAlternateTitles(item.synonyms ?? [], {
+        exclude: [title, originalTitle, ...primaryAlt.map(a => a.title)],
+        max: 10,
+    })
+    const altTitles = [...primaryAlt, ...synonymAlts]
+
     let creator: string | null = null
     let creators: { name: string; role: string }[] | undefined = undefined
     if (mode === "anime") {
@@ -429,6 +443,7 @@ export function mapAniListMedia(mode: AniListMode, item: AniListMedia): SearchRe
         mediaType: mode,
         title: title as string,
         originalTitle: originalTitle ?? undefined,
+        altTitles: altTitles.length ? altTitles : undefined,
         creator,
         creators,
         genres: categories ?? undefined,

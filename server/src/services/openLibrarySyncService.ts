@@ -3,7 +3,7 @@ import { DbClient } from "@/db.js"
 import { Prisma } from "@/generated/prisma/client.js"
 import { OpenLibraryBook } from "@/schemas/search/bookSchemas.js"
 import { SearchResult } from "@/schemas/search/searchSchemas.js"
-import { openLibraryService } from "@/services/search/openLibrarySearchService.js"
+import { openLibraryService, extractEditionAltTitles } from "@/services/search/openLibrarySearchService.js"
 import { isJunkGenre } from "./genreService.js"
 import { findOtherMediaWithProviderId } from "@/repositories/mediaRepository.js"
 import { mergeMediaInto, inTransaction } from "@/services/mediaMergeService.js"
@@ -42,12 +42,14 @@ export async function promoteGoodreadsToOpenLibrary(
         }
     }
 
+    const altTitles = extractEditionAltTitles(doc)
+
     const result: SearchResult = {
         mediaType: "book",
         source: "openlibrary",
         sourceId: doc.key,
         title: media.title,
-        originalTitle: media.originalTitle ?? null,
+        ...(altTitles ? { altTitles } : {}),
         description: media.description,
         creator: media.creator,
         year: doc.first_publish_year != null ? String(doc.first_publish_year) : (media.year != null ? String(media.year) : null),
@@ -120,7 +122,6 @@ export async function syncOpenLibraryBooks(
         const candidates = await db.$queryRaw<Array<{
             id: string
             title: string
-            originalTitle: string | null
             description: string | null
             creator: string | null
             year: number | null
@@ -128,7 +129,7 @@ export async function syncOpenLibraryBooks(
             providerId: string | null
             details: unknown
         }>>(Prisma.sql`
-            SELECT id, title, "originalTitle", description, creator, year, "imageUrl", "providerId", details
+            SELECT id, title, description, creator, year, "imageUrl", "providerId", details
             FROM "Media"
             WHERE provider = 'goodreads'
               AND "syncCheckedAt" IS NULL

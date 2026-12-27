@@ -4,7 +4,7 @@ import { LIMITS } from "@/config/limits.js"
 
 // Mirrors SortField in client/src/types/sort.ts
 export const SORT_FIELDS = ["title", "creator", "rating", "status", "date", "pageCount", "categories"] as const
-const TABS = ["logs", "medias", "collections", "mediaTypes", "stats", "settings", "bookSearch", "musicSearch", "animeSearch", "movieSearch", "tvSearch", "gameSearch"] as const
+const TABS = ["home", "logs", "medias", "collections", "mediaTypes", "stats", "settings", "bookSearch", "musicSearch", "animeSearch", "movieSearch", "tvSearch", "gameSearch"] as const
 const THEMES = ["light", "dark", "system"] as const
 export const MAX_PREFS_BYTES = LIMITS.prefs.maxBytes
 
@@ -24,19 +24,36 @@ export const deleteAccountSchema = z.object({
 
 const sortPref = z.object({ field: z.enum(SORT_FIELDS), direction: z.enum(["asc", "desc"]) }).strict()
 
+const handleValue = z.string().trim().min(1).max(120)
+const handlesSchema = z.object({
+    listenbrainz: handleValue,
+    steam: handleValue,
+    anilist: handleValue,
+}).partial().strict()
+
+const handlesPatchSchema = z.object({
+    listenbrainz: handleValue.nullable(),
+    steam: handleValue.nullable(),
+    anilist: handleValue.nullable(),
+}).partial().strict()
+
 export const preferencesSchema = z.object({
     theme: z.enum(THEMES),
     defaultTab: z.enum(TABS),
+    hideCategories: z.boolean(),
     hideLogged: z.object({ books: z.boolean(), music: z.boolean(), anime: z.boolean(), movies: z.boolean(), tv: z.boolean(), games: z.boolean() }).partial().strict(),
     defaultSort: z.object({ logs: z.array(sortPref).max(3), medias: z.array(sortPref).max(3) }).partial().strict(),
+    handles: handlesSchema,
 }).partial().strict()
 
 // Patch: each top-level key may be null = remove it
 export const preferencesPatchSchema = z.object({
     theme: z.enum(THEMES).nullable(),
     defaultTab: z.enum(TABS).nullable(),
+    hideCategories: z.boolean().nullable(),
     hideLogged: z.object({ books: z.boolean(), music: z.boolean(), anime: z.boolean(), movies: z.boolean(), tv: z.boolean(), games: z.boolean() }).partial().strict().nullable(),
     defaultSort: z.object({ logs: z.array(sortPref).max(3), medias: z.array(sortPref).max(3) }).partial().strict().nullable(),
+    handles: handlesPatchSchema.nullable(),
 }).partial().strict()
 
 // Lenient read: bad fields dropped, unknown keys stripped
@@ -44,6 +61,7 @@ const lenientSort = z.array(sortPref).max(3).optional().catch(undefined)
 export const preferencesReadSchema = z.object({
     theme: z.enum(THEMES).optional().catch(undefined),
     defaultTab: z.enum(TABS).optional().catch(undefined),
+    hideCategories: z.boolean().optional().catch(undefined),
     hideLogged: z.object({
         books: z.boolean().optional().catch(undefined),
         music: z.boolean().optional().catch(undefined),
@@ -55,6 +73,11 @@ export const preferencesReadSchema = z.object({
     defaultSort: z.object({
         logs: lenientSort,
         medias: lenientSort,
+    }).optional().catch(undefined),
+    handles: z.object({
+        listenbrainz: handleValue.optional().catch(undefined),
+        steam: handleValue.optional().catch(undefined),
+        anilist: handleValue.optional().catch(undefined),
     }).optional().catch(undefined),
 })
 
@@ -84,7 +107,19 @@ export function mergePreferences(current: Preferences, patch: z.infer<typeof pre
     for (const [key, value] of Object.entries(patch)) {
         if (value === undefined) continue
         if (value === null) { delete merged[key]; continue }
-        if (key === "hideLogged" || key === "defaultSort") {
+        if (key === "handles") {
+            const next: Record<string, unknown> = { ...(merged[key] as Record<string, unknown> | undefined) }
+            for (const [subKey, subValue] of Object.entries(value as Record<string, unknown>)) {
+                if (subValue === undefined) continue
+                if (subValue === null) { delete next[subKey]; continue }
+                next[subKey] = subValue
+            }
+            if (Object.keys(next).length === 0) {
+                delete merged[key]
+            } else {
+                merged[key] = next
+            }
+        } else if (key === "hideLogged" || key === "defaultSort") {
             merged[key] = { ...(merged[key] as object | undefined), ...(value as object) }
         } else {
             merged[key] = value

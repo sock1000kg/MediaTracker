@@ -8,16 +8,32 @@ export const MEDIA_INCLUDE = {
         include: { creator: true },
         orderBy: { position: "asc" as const },
     },
+    altTitles: {
+        select: { title: true, kind: true, language: true },
+        orderBy: [{ kind: "asc" as const }, { title: "asc" as const }],
+    },
     externalIds: {
         select: { provider: true, externalId: true },
     },
-} as const
+}
 
-export type FormattedMedia<T> = T & { genres: string[]; creators: { name: string; role: string }[] }
+export type FormattedAltTitle = {
+    title: string
+    kind: "original" | "alternate"
+    language: string | null
+}
+
+export type FormattedMedia<T> = T & {
+    genres: string[]
+    creators: { name: string; role: string }[]
+    altTitles: FormattedAltTitle[]
+    originalTitle: string | null
+}
 
 type RawMedia = {
     genres?: Array<{ position?: number | null; genre?: { name?: string | null } | null; name?: string | null }>
     creators?: Array<{ position?: number | null; role?: string | null; creator?: { name?: string | null } | null; name?: string | null }>
+    altTitles?: Array<{ title?: string | null; kind?: string | null; language?: string | null }>
     [key: string]: unknown
 }
 
@@ -41,9 +57,22 @@ export function formatMedia<T>(media: T): T extends null | undefined ? null : Fo
         }))
         .filter((c) => Boolean(c.name))
 
+    const rawAltTitles = Array.isArray(m.altTitles) ? m.altTitles : []
+    const altTitles: FormattedAltTitle[] = rawAltTitles
+        .map((a) => ({
+            title: typeof a.title === "string" ? a.title : "",
+            kind: (a.kind === "original" ? "original" : "alternate") as "original" | "alternate",
+            language: typeof a.language === "string" && a.language.trim() ? a.language : null,
+        }))
+        .filter((a) => Boolean(a.title))
+
+    const originalTitle = altTitles.find((a) => a.kind === "original")?.title ?? null
+
     return {
         ...m,
         genres,
         creators,
+        altTitles,
+        originalTitle,
     } as unknown as T extends null | undefined ? null : FormattedMedia<T>
 }

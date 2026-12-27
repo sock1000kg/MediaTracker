@@ -122,7 +122,7 @@ export async function providerFetch(
         let res = await attempt()
         const policy = entry.retryPolicy
         for (let i = 0; policy && i < policy.retries && policy.onStatus.includes(res.status); i++) {
-            const delay = parseRetryAfter(res, 1000, 30000)
+            const delay = parseRetryAfter(res, 1000, 65000)
             if (entry.limiter) {
                 entry.limiter.pause(delay)
                 await entry.limiter.sleep(delay)
@@ -142,6 +142,10 @@ export async function providerFetch(
                 return res
             }
             throw new AppError("The provider no longer has this item", 404)
+        }
+
+        if ((res.status === 401 || res.status === 403) && entry.keyService) {
+            throw new AppError(`Invalid ${entry.displayName} API key — check Settings → API Keys`, 400)
         }
 
         if (res.status === 429 || res.status === 503 || !res.ok) {

@@ -179,6 +179,12 @@ export const deleteMediaSchema = z.object({
 })
 export type DeleteMediaDto = z.infer<typeof deleteMediaSchema>
 
+export const altTitleInputSchema = z.object({
+    title: z.string().trim().min(1),
+    kind: z.enum(["original", "alternate"]).optional(),
+    language: z.string().trim().min(1).nullable().optional(),
+})
+
 // Create schema specifically for searched up medias (due to missing info)
 export const searchMediaSchema = z.object({ 
     title: titleSchema,
@@ -199,6 +205,8 @@ export const searchMediaSchema = z.object({
     details: detailsSchema.optional(),
     subtype: subtypeSchema.optional(),
     releaseDate: releaseDateSchema.optional(),
+    originalTitle: z.string().trim().min(1).nullable().optional(),
+    altTitles: z.array(altTitleInputSchema).optional(),
     syncedAt: z.date().nullable().optional(),
     syncCheckedAt: z.date().nullable().optional(),
     externalIds: z.array(z.object({
@@ -207,3 +215,23 @@ export const searchMediaSchema = z.object({
         externalId: z.string().optional(),
     })).optional(),
 })
+
+export const BULK_REFRESH_MEDIA_TYPES = [
+    "book",
+    "movie",
+    "tv",
+    "anime",
+    "manga",
+    "game",
+    "boardgame",
+    "music",
+] as const
+
+export const bulkRefreshMediaSchema = z.object({
+    mediaType: z.preprocess(
+        (val) => (val === "" || val === null ? undefined : typeof val === "string" ? normalizeTypeName(val) : val),
+        z.enum(BULK_REFRESH_MEDIA_TYPES).optional()
+    ),
+    force: z.boolean().optional().default(false),
+})
+export type BulkRefreshMediaDto = z.infer<typeof bulkRefreshMediaSchema>

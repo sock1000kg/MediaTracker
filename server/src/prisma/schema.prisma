@@ -106,7 +106,7 @@ model Media {
   children        Media[]       @relation("MediaChildren")
   position        Int?          // track number / season number
   externalIds     MediaExternalId[]
-  originalTitle   String?
+  altTitles       MediaAltTitle[]
   genres          MediaGenre[]
   creators        MediaCreator[]
 
@@ -114,6 +114,25 @@ model Media {
   @@index([provider, syncCheckedAt])
   @@unique([provider, providerId])
   @@unique([userId, creator, title, year, mediaTypeId], where: { provider: null })   // custom media
+}
+
+enum TitleKind {
+  original
+  alternate
+}
+
+model MediaAltTitle {
+  id       String    @id @default(uuid(7)) @db.Uuid
+  mediaId  String    @db.Uuid
+  media    Media     @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+  title    String
+  titleKey String
+  kind     TitleKind @default(alternate)
+  language String?
+
+  @@unique([mediaId, titleKey])
+  @@index([mediaId])
+  @@index([titleKey])
 }
 
 model Genre {

@@ -5,18 +5,25 @@ import { DbClient } from "@/db.js"
 
 function makeFakeDb() {
     const deleteMany = jest.fn(async (_args?: unknown) => ({ count: 1 }))
+    const altTitleDeleteMany = jest.fn(async (_args?: unknown) => ({ count: 1 }))
+    const altTitleCreateMany = jest.fn(async (_args?: unknown) => ({ count: 0 }))
+    const altTitleCount = jest.fn(async (_args?: unknown) => 0)
     const update = jest.fn(async (_args?: unknown) => ({}))
     const db = {
         media: { update },
         mediaGenre: { deleteMany },
+        mediaAltTitle: {
+            deleteMany: altTitleDeleteMany,
+            createMany: altTitleCreateMany,
+            count: altTitleCount,
+        },
     } as unknown as DbClient
-    return { db, update, deleteMany }
+    return { db, update, deleteMany, altTitleDeleteMany, altTitleCreateMany, altTitleCount }
 }
 
 const storedMedia: StoredMedia = {
     id: "media-1",
     title: "Test Album",
-    originalTitle: null,
     year: 2020,
     releaseDate: null,
     description: "Desc",

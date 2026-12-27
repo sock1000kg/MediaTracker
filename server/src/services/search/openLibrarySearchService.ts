@@ -5,6 +5,7 @@ import { AppError } from "@/api/domain/error.js"
 import { isJunkGenre, JUNK_BOOK_SUBJECTS } from "@/services/genreService.js"
 import { providerFetch } from "@/providers/providerFetch.js"
 import { getProviderEntry } from "@/providers/registry.js"
+import { collectAlternateTitles } from "@/services/altTitleService.js"
 
 // Re-export for compatibility
 export { JUNK_BOOK_SUBJECTS }
@@ -43,6 +44,22 @@ export function languageName(code: string): string {
     return LANGUAGE_NAMES[bare] ?? bare
 }
 
+const DEFAULT_WORK_FIELDS = "key,title,author_name,first_publish_year,cover_i,number_of_pages_median,publisher,subject,isbn,editions,editions.title,editions.language"
+
+export function extractEditionAltTitles(item: OpenLibraryBook): Array<{ title: string; kind: "alternate"; language?: string }> | undefined {
+    const docs = (item.editions as { docs?: { title?: string; language?: string[] }[] } | undefined)?.docs
+    if (!docs || docs.length === 0) return undefined
+
+    const out = collectAlternateTitles(
+        docs.map(doc => {
+            const code = Array.isArray(doc?.language) ? doc.language.find(l => typeof l === "string") : undefined
+            return { title: doc?.title, language: code ? languageName(code) : undefined }
+        }),
+        { exclude: [item.title], max: 10 }
+    )
+    return out.length > 0 ? out : undefined
+}
+
 // The edition Open Library matched the query to (it lists the best match first)
 function matchedEdition(item: OpenLibraryBook): { title?: string; language?: string } | null {
     const docs = (item.editions as { docs?: { title?: string; language?: string[] }[] } | undefined)?.docs
@@ -76,10 +93,12 @@ export class OpenLibraryService {
             const creators = item.author_name?.length
                 ? item.author_name.map(name => ({ name, role: "author" }))
                 : undefined
+            const altTitles = extractEditionAltTitles(item)
 
             return {
                 mediaType: "book",
                 title: item.title,
+                ...(altTitles ? { altTitles } : {}),
                 creator: item.author_name ? item.author_name.join(", ") : null,
                 creators,
                 year: item.first_publish_year ? item.first_publish_year.toString() : null,
@@ -219,7 +238,7 @@ export class OpenLibraryService {
         const keyQuery = key.startsWith("/works/") ? key : `/works/${key}`
         const u = new URL("https://openlibrary.org/search.json")
         u.searchParams.set("q", `key:"${keyQuery.replace(/["\\]/g, "\\$&")}"`)
-        if (fields) u.searchParams.set("fields", fields)
+        u.searchParams.set("fields", fields ?? DEFAULT_WORK_FIELDS)
         const res = await providerFetch("openlibrary", u, { allow404: true })
         if (res.status === 404) return null
         const checked = openLibraryResponseSchema.safeParse(await res.json().catch(() => null))

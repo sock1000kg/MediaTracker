@@ -1,20 +1,23 @@
-import { Suspense, lazy, useEffect, useState } from "react"
+import { Suspense, lazy, useEffect, useRef, useState } from "react"
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom"
 
 import { usePreferences } from "@/hooks/usePreferences"
+import type { StartTab } from "@/types/user"
 import { pickLoadingLine } from "@/lib/whimsy"
 
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { SectionErrorBoundary } from "@/components/layout/SectionErrorBoundary"
+import { MobileScrollChromeProvider, useMobileScrollChrome } from "@/components/layout/MobileScrollChromeContext"
 import ThemeToggle from "@/components/ThemeToggle"
 import SidebarDude from "@/components/SidebarDude"
 import { signOut } from "@/api/clientWrapper"
 import { useNavGlance } from "@/pages/useNavGlance"
 import { useIsDesktop } from "@/hooks/useIsDesktop"
 
-import { BarChart3, BookOpen, Clapperboard, Film, Gamepad2, Layers, Library, ListOrdered, LogOut, Menu, Music, ScrollText, Settings as SettingsIcon, Tv, type LucideIcon } from "lucide-react"
+import { BarChart3, BookOpen, Clapperboard, Film, Gamepad2, Home, Layers, Library, ListOrdered, LogOut, Menu, Music, ScrollText, Settings as SettingsIcon, Tv, type LucideIcon } from "lucide-react"
 
+const HomeSection = lazy(() => import("@/features/home/HomeSection"))
 const LogsSection = lazy(() => import("@/features/logs/LogSection"))
 const MediasSection = lazy(() => import("@/features/media/MediaSection"))
 const CollectionsSection = lazy(() => import("@/features/collections/CollectionsSection"))
@@ -28,11 +31,12 @@ const TvSearchSection = lazy(() => import("@/features/search/TvSearchSection"))
 const GameSearchSection = lazy(() => import("@/features/search/GameSearchSection"))
 const Settings = lazy(() => import("@/features/settings/Settings"))
 
-export type Tab = "logs" | "medias" | "collections" | "mediaTypes" | "stats" | "settings" | "bookSearch" | "musicSearch" | "animeSearch" | "movieSearch" | "tvSearch" | "gameSearch" | "defaultSearch" //Tabs in homepage
+export type Tab = "home" | "logs" | "medias" | "collections" | "mediaTypes" | "stats" | "settings" | "bookSearch" | "musicSearch" | "animeSearch" | "movieSearch" | "tvSearch" | "gameSearch" | "defaultSearch" //Tabs in homepage
 
 type RoutableTab = Exclude<Tab, "defaultSearch">
 
 const TAB_PATHS: Record<RoutableTab, string> = {
+  home: "home",
   logs: "logs",
   medias: "medias",
   collections: "collections",
@@ -49,7 +53,7 @@ const TAB_PATHS: Record<RoutableTab, string> = {
 
 const PATH_TO_TAB = Object.entries(TAB_PATHS) as [RoutableTab, string][]
 
-function tabFromPathname(pathname: string): Tab {
+function tabFromPathname(pathname: string): RoutableTab {
   const relative = pathname.replace(/^\/homepage\/?/, "").replace(/\/+$/, "")
   for (const [tab, path] of PATH_TO_TAB) {
     if (relative === path || relative.startsWith(`${path}/`)) return tab
@@ -60,6 +64,7 @@ function tabFromPathname(pathname: string): Tab {
 interface NavItem { tab: RoutableTab; label: string; icon: LucideIcon }
 
 const NAV_ITEMS: NavItem[] = [
+  { tab: "home", label: "Home", icon: Home },
   { tab: "logs", label: "Logs", icon: ScrollText },
   { tab: "medias", label: "Your media", icon: Library },
   { tab: "collections", label: "Collections", icon: ListOrdered },
@@ -87,11 +92,49 @@ function SectionLoadingFallback() {
   )
 }
 
-function DefaultTabRedirect({ defaultTab, isSettled }: { defaultTab?: Tab; isSettled: boolean }) {
+function DefaultTabRedirect({ defaultTab, isSettled }: { defaultTab?: StartTab | Tab; isSettled: boolean }) {
   if (!isSettled) return <SectionLoadingFallback />
   const targetTab: RoutableTab =
     defaultTab && defaultTab in TAB_PATHS ? (defaultTab as RoutableTab) : "logs"
   return <Navigate to={`/homepage/${TAB_PATHS[targetTab]}`} replace />
+}
+
+function MobileTopHeader({
+  logo,
+  menuOpen,
+  onOpenMenu,
+}: {
+  logo: React.ReactNode
+  menuOpen: boolean
+  onOpenMenu: () => void
+}) {
+  const { chromeHidden, showChrome } = useMobileScrollChrome()
+
+  useEffect(() => {
+    if (menuOpen) showChrome?.()
+  }, [menuOpen, showChrome])
+
+  const collapsed = chromeHidden && !menuOpen
+
+  return (
+    <div
+      className={`grid shrink-0 transition-[grid-template-rows,opacity] duration-200 motion-reduce:transition-none ${
+        collapsed ? "grid-rows-[0fr] opacity-0 pointer-events-none" : "grid-rows-[1fr] opacity-100"
+      }`}
+    >
+      <div className="overflow-hidden">
+        <header
+          onFocusCapture={() => showChrome?.()}
+          className="flex shrink-0 items-center justify-between border-b border-border bg-sidebar px-4 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]"
+        >
+          {logo}
+          <Button variant="ghost" size="icon" aria-label="Open menu" aria-expanded={menuOpen} onClick={onOpenMenu}>
+            <Menu />
+          </Button>
+        </header>
+      </div>
+    </div>
+  )
 }
 
 export default function Homepage() {
@@ -102,8 +145,17 @@ export default function Homepage() {
   const isDesktop = useIsDesktop()
   const { glance, navProps } = useNavGlance()
   const { prefs, isSettled } = usePreferences()
+  const lastSearchByTabRef = useRef<Partial<Record<RoutableTab, string>>>({})
+
+  useEffect(() => {
+    lastSearchByTabRef.current[activeTab] = location.search
+  }, [activeTab, location.search])
+
   const chooseTab = (tab: RoutableTab) => {
-    navigate(`/homepage/${TAB_PATHS[tab]}`)
+    if (tab !== activeTab) {
+      const savedSearch = lastSearchByTabRef.current[tab] ?? ""
+      navigate(`/homepage/${TAB_PATHS[tab]}${savedSearch}`)
+    }
     setMenuOpen(false)
   }
 
@@ -161,6 +213,7 @@ export default function Homepage() {
   )
 
   return (
+    <MobileScrollChromeProvider isDesktop={isDesktop} resetKey={location.pathname}>
     <div className={`flex h-dvh ${isDesktop ? "flex-row" : "flex-col"}`}>
       <a
         href="#main-content"
@@ -177,12 +230,7 @@ export default function Homepage() {
       ) : (
         <>
           {/* Top bar (< 1024px) */}
-          <header className="flex shrink-0 items-center justify-between border-b border-border bg-sidebar px-4 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]">
-            {logo}
-            <Button variant="ghost" size="icon" aria-label="Open menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}>
-              <Menu />
-            </Button>
-          </header>
+          <MobileTopHeader logo={logo} menuOpen={menuOpen} onOpenMenu={() => setMenuOpen(true)} />
           <Dialog open={menuOpen} onOpenChange={setMenuOpen}>
             <DialogContent className="top-0 left-0 flex h-dvh max-h-dvh w-72 max-w-[85vw] translate-x-0 translate-y-0 flex-col gap-4 rounded-none rounded-r-lg bg-sidebar p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] data-[state=open]:slide-in-from-left data-[state=closed]:slide-out-to-left data-[state=open]:zoom-in-100 data-[state=closed]:zoom-out-100 sm:max-w-[85vw]">
               <DialogTitle className="font-display">Menu</DialogTitle>
@@ -202,6 +250,7 @@ export default function Homepage() {
           <Suspense fallback={<SectionLoadingFallback />}>
             <Routes>
               <Route index element={<DefaultTabRedirect defaultTab={prefs.defaultTab} isSettled={isSettled} />} />
+              <Route path={TAB_PATHS.home} element={<HomeSection />} />
               <Route path={TAB_PATHS.logs} element={<LogsSection />} />
               <Route path={TAB_PATHS.medias} element={<MediasSection />} />
               <Route path={TAB_PATHS.collections} element={<CollectionsSection />} />
@@ -220,5 +269,6 @@ export default function Homepage() {
         </SectionErrorBoundary>
       </main>
     </div>
+    </MobileScrollChromeProvider>
   )
 }
