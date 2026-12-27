@@ -79,4 +79,23 @@ describe("nextChromeHidden", () => {
       anchor: atBuffer,
     })
   })
+
+  it("does not reveal chrome on bottom rubber-band bounce within CHROME_BOTTOM_BUFFER", () => {
+    const maxScrollTop = MIN_SCROLLABLE_OVERFLOW + 400
+    const hiddenAtBottom: ScrollChromeState = { hidden: true, anchor: maxScrollTop - CHROME_BOTTOM_BUFFER }
+
+    // Overscrolling past maxScrollTop and bouncing back inside the buffer keeps chrome hidden
+    const overscrolled = nextChromeHidden(hiddenAtBottom, maxScrollTop + 60, maxScrollTop)
+    expect(overscrolled).toEqual(hiddenAtBottom)
+
+    const bounced = nextChromeHidden(overscrolled, maxScrollTop - CHROME_BOTTOM_BUFFER + 1, maxScrollTop)
+    expect(bounced).toEqual(hiddenAtBottom)
+
+    // Scrolling up past the bottom buffer reveals chrome cleanly
+    const scrolledUp = maxScrollTop - CHROME_BOTTOM_BUFFER - CHROME_REVEAL_DELTA
+    expect(nextChromeHidden(bounced, scrolledUp, maxScrollTop)).toEqual({
+      hidden: false,
+      anchor: scrolledUp,
+    })
+  })
 })

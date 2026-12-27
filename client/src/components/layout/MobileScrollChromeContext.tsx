@@ -11,7 +11,7 @@ export const CHROME_REVEAL_TOP = 24
 export const CHROME_HIDE_DELTA = 28
 export const CHROME_REVEAL_DELTA = 16
 export const MIN_SCROLLABLE_OVERFLOW = 520
-export const CHROME_BOTTOM_BUFFER = 80
+export const CHROME_BOTTOM_BUFFER = 120
 export const CHROME_TRANSITION_LOCK_MS = 260
 
 export interface ScrollChromeState {
@@ -37,16 +37,20 @@ export function nextChromeHidden(
   scrollTop: number,
   maxScrollTop?: number,
 ): ScrollChromeState {
-  const clamped = Math.max(0, scrollTop)
+  const clamped =
+    maxScrollTop !== undefined
+      ? Math.min(maxScrollTop, Math.max(0, scrollTop))
+      : Math.max(0, scrollTop)
   if (clamped <= CHROME_REVEAL_TOP) {
     return { hidden: false, anchor: clamped }
   }
+  // Freeze chrome state near the bottom so overscroll rubber-banding cannot pop the header back in.
+  if (maxScrollTop !== undefined && maxScrollTop - clamped < CHROME_BOTTOM_BUFFER) {
+    return prev
+  }
   const delta = clamped - prev.anchor
   if (!prev.hidden && delta >= CHROME_HIDE_DELTA) {
-    if (
-      maxScrollTop !== undefined &&
-      (maxScrollTop < MIN_SCROLLABLE_OVERFLOW || maxScrollTop - clamped < CHROME_BOTTOM_BUFFER)
-    ) {
+    if (maxScrollTop !== undefined && maxScrollTop < MIN_SCROLLABLE_OVERFLOW) {
       return prev
     }
     return { hidden: true, anchor: clamped }

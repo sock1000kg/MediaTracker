@@ -16,6 +16,7 @@ import {
   searchTv,
 } from "@/api/search"
 import { aspectForMedia } from "@/lib/mediaView"
+import { matchedEditionLabel } from "@/lib/resultView"
 import { findLogForResult } from "@/lib/utils"
 import { useReassignLogMutation } from "@/hooks/useLogMutations"
 import type { Log } from "@/types/mainTypes"
@@ -201,9 +202,7 @@ export function ReassignMediaDialog({ log, open, onOpenChange, onReassigned }: R
                 mediaType: { name: item.mediaType },
                 subtype: item.subtype,
               })
-              const shownTitle = item.edition?.title?.trim() || item.title
-              const workSubtitle = shownTitle !== item.title ? item.title : null
-              const editionLang = item.edition?.language?.trim() || null
+              const editionSubtitle = matchedEditionLabel(item)
               return (
                 <div key={`${item.source}:${item.sourceId}`} className="flex items-start gap-3 rounded-md p-2 hover:bg-muted/50">
                   <div className="shrink-0 overflow-hidden rounded-md">
@@ -211,19 +210,16 @@ export function ReassignMediaDialog({ log, open, onOpenChange, onReassigned }: R
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium [overflow-wrap:anywhere]">
-                      {shownTitle}
+                      {item.title}
                       {item.year ? <span className="text-muted-foreground"> ({item.year})</span> : null}
                     </p>
-                    {workSubtitle && (
-                      <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                        {workSubtitle}
-                        {editionLang ? ` · ${editionLang}` : ""}
-                      </p>
+                    {editionSubtitle && (
+                      <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{editionSubtitle}</p>
                     )}
                     {item.creator && (
                       <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{item.creator}</p>
                     )}
-                    {item.originalTitle && item.originalTitle !== shownTitle && item.originalTitle !== workSubtitle && (
+                    {item.originalTitle && item.originalTitle !== item.title && (
                       <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{item.originalTitle}</p>
                     )}
                     {item.description && (

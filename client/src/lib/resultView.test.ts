@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import {
-  resultAspect, resultCategories, resultCoverToken, resultDetailParts, resultKindLabel, resultOriginalTitle, resultProviderLabel, resultUrl,
+  matchedEditionLabel, resultAspect, resultCategories, resultCoverToken, resultDetailParts, resultKindLabel, resultOriginalTitle, resultProviderLabel, resultUrl,
 } from "./resultView"
 import { coverTokenFromKey } from "./mediaView"
 import { animeMetaParts } from "./animeFormat"
@@ -110,5 +110,24 @@ describe("details accessors", () => {
     expect(resultUrl({ subtype: "season", position: 1, sourceId: "tv:60625:s1", externalIds: [{ provider: "tmdb", id: "tv:60625:s1" }] } as any)).toBe("https://www.themoviedb.org/tv/60625/season/1")
     expect(tmdbIdOf({ sourceId: "tv:abc" } as any)).toBeNull()
     expect(tmdbIdOf({ sourceId: "other" } as any)).toBeNull()
+  })
+})
+
+describe("matchedEditionLabel", () => {
+  it("formats edition title with language when it differs from the work title", () => {
+    expect(matchedEditionLabel({ title: "La Peste", edition: { title: "The Plague", language: "English" } }))
+      .toBe("Matched edition: The Plague (English)")
+  })
+  it("formats edition title without language when language is absent or blank", () => {
+    expect(matchedEditionLabel({ title: "La Peste", edition: { title: "The Plague" } }))
+      .toBe("Matched edition: The Plague")
+    expect(matchedEditionLabel({ title: "La Peste", edition: { title: " The Plague ", language: "  " } }))
+      .toBe("Matched edition: The Plague")
+  })
+  it("returns null when edition title matches the work title or is missing", () => {
+    expect(matchedEditionLabel({ title: "L'étranger", edition: { title: "L'étranger", language: "French" } })).toBeNull()
+    expect(matchedEditionLabel({ title: "L'étranger", edition: { title: " L'étranger " } })).toBeNull()
+    expect(matchedEditionLabel({ title: "L'étranger", edition: { title: "   " } })).toBeNull()
+    expect(matchedEditionLabel({ title: "L'étranger" })).toBeNull()
   })
 })

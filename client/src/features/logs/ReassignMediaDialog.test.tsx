@@ -269,8 +269,8 @@ describe("ReassignMediaDialog", () => {
     })
     renderDialog(bookLog)
 
-    expect(await screen.findByText("The Plague")).toBeInTheDocument()
-    expect(screen.getByText(/La Peste · English/)).toBeInTheDocument()
+    expect(await screen.findByText("La Peste")).toBeInTheDocument()
+    expect(screen.getByText("Matched edition: The Plague (English)")).toBeInTheDocument()
 
     await user.click(screen.getByRole("button", { name: "Select" }))
 

@@ -4,7 +4,7 @@ import { ClampText } from "@/components/media-view/ClampText"
 import { ExpandableChildren, type ExpandableChildrenProps } from "@/components/media-view/ExpandableChildren"
 import { Button } from "@/components/ui/button"
 import {
-  loggedLabel, resultAspect, resultCategories, resultCoverKey, resultDetailParts, resultKindLabel,
+  loggedLabel, matchedEditionLabel, resultAspect, resultCategories, resultCoverKey, resultDetailParts, resultKindLabel,
   resultOriginalTitle, resultProviderLabel, resultUrl, type ResultKind, type SearchResult,
 } from "@/lib/resultView"
 import { formatBggDescription } from "@/lib/boardGameFormat"
@@ -26,9 +26,7 @@ export function ResultRow({ result, kind, isLogged, entryCount = 0, onLog, logAr
   const parts = resultDetailParts(kind, result)
   const categories = resultCategories(result)
   const url = resultUrl(result)
-  // Books: show the edition the search matched; the work's title becomes the subtitle
-  const shownTitle = result.edition?.title?.trim() || result.title
-  const workSubtitle = shownTitle !== result.title ? result.title : null
+  const editionSubtitle = matchedEditionLabel(result)
 
   return (
     <RowShell
@@ -43,10 +41,10 @@ export function ResultRow({ result, kind, isLogged, entryCount = 0, onLog, logAr
       }
     >
       <div className="flex flex-wrap items-baseline gap-x-2">
-        <h3 className="font-display text-lg font-semibold break-words">{shownTitle}</h3>
+        <h3 className="font-display text-lg font-semibold break-words">{result.title}</h3>
         {byline && <span className="text-sm text-muted-foreground">{byline}</span>}
       </div>
-      {workSubtitle && <p className="text-xs text-muted-foreground">{workSubtitle}</p>}
+      {editionSubtitle && <p className="text-xs text-muted-foreground">{editionSubtitle}</p>}
       {original && <p className="text-xs text-muted-foreground">{original}</p>}
 
       <p className="mt-1 text-xs text-muted-foreground tabular-nums">

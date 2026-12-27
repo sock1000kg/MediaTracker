@@ -30,14 +30,16 @@ describe("ResultRow", () => {
     expect(screen.getByRole("button", { name: "+ Log" })).toBeInTheDocument()
   })
 
-  it("an Open Library result shows the matched edition's title, with the work title as the subtitle", () => {
+  it("an Open Library result shows the work title as the heading, with the matched edition as the subtitle", () => {
     render(<ResultRow result={book({ edition: { title: "The Stranger", language: "English" } })} kind="book" isLogged={false} onLog={vi.fn()} />)
-    expect(screen.getByRole("heading", { name: "The Stranger" })).toBeInTheDocument()
-    expect(screen.getByText("L'étranger")).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "L'étranger" })).toBeInTheDocument()
+    expect(screen.getByText("Matched edition: The Stranger (English)")).toBeInTheDocument()
   })
 
-  it("without a different edition title there is no subtitle", () => {
-    render(<ResultRow result={book({ edition: { title: "L'étranger" } })} kind="book" isLogged={false} onLog={vi.fn()} />)
-    expect(screen.getAllByText("L'étranger")).toHaveLength(1)
+  it("without a different edition title there is no matched edition subtitle", () => {
+    const { rerender } = render(<ResultRow result={book({ edition: { title: "L'étranger" } })} kind="book" isLogged={false} onLog={vi.fn()} />)
+    expect(screen.queryByText(/Matched edition:/)).not.toBeInTheDocument()
+    rerender(<ResultRow result={book()} kind="book" isLogged={false} onLog={vi.fn()} />)
+    expect(screen.queryByText(/Matched edition:/)).not.toBeInTheDocument()
   })
 })
