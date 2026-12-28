@@ -16,6 +16,7 @@ import {
   drawPaperBackground,
   roundedRectPath,
   truncateText,
+  type ExportCoverFit,
   type ExportPalette,
   type ExportTheme,
   type Rect,
@@ -30,6 +31,7 @@ export interface CollectionPosterOptions {
   showTitles: boolean
   showRatings: boolean
   showRanks: boolean
+  coverFit?: ExportCoverFit
 }
 
 export interface CollectionPosterItem {
@@ -260,6 +262,7 @@ function drawPosterGrid(
         badge: options.showRatings && item.rating != null ? String(Math.round(item.rating)) : undefined,
         typeLabel: item.typeLabel,
         seed: item.id,
+        fit: options.coverFit ?? "cover",
       },
       palette,
     )

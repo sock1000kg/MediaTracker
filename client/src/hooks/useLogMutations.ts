@@ -7,6 +7,7 @@ import { mediaChildrenBaseKey } from "@/queryOptions/fetchMediaChildrenQueryOpti
 import { fetchTagsQueryOptions } from "@/queryOptions/fetchTagsQueryOptions"
 import { lettersBaseKey } from "@/queryOptions/letterQueryOptions"
 import { fetchMediasQueryOptions } from "@/queryOptions/fetchMediasQueryOptions"
+import { fetchRecentActivityQueryOptions } from "@/queryOptions/activityQueryOptions"
 import { isCompletingParent, watchChildCompletion } from "@/lib/childCompletionWatcher"
 import type { Log, Media } from "@/types/mainTypes"
 import type { MediaResult } from "@/types/search"
@@ -23,6 +24,7 @@ export function invalidateLogCaches(
   queryClient.invalidateQueries({ queryKey: mediaChildrenBaseKey })
   queryClient.invalidateQueries({ queryKey: fetchTagsQueryOptions().queryKey })
   queryClient.invalidateQueries({ queryKey: lettersBaseKey })
+  queryClient.invalidateQueries({ queryKey: fetchRecentActivityQueryOptions().queryKey })
   if (opts?.includeMedias) {
     queryClient.invalidateQueries({ queryKey: fetchMediasQueryOptions().queryKey })
   }

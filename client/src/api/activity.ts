@@ -22,6 +22,7 @@ export interface ActivityItem {
   activityAt: string | null
   subtitle: string
   alreadyLogged: boolean
+  matchedLogId?: string | null
   /** Pre-built MediaResult payload ready for PUT /media/media-log via LogJournalDialog */
   mediaResult: MediaResult
 }

@@ -13,6 +13,7 @@ import type { RatingBucket } from "@/lib/stats"
 
 export type ExportTheme = "light" | "dark"
 export type ExportAspect = "square" | "story"
+export type ExportCoverFit = "cover" | "contain"
 
 export interface ExportPalette {
   bg: string
@@ -96,6 +97,7 @@ export interface CoverFallback {
   badge?: string | null
   typeLabel?: string | null
   seed?: string
+  fit?: ExportCoverFit
 }
 
 export function roundedRectPath(
@@ -403,22 +405,32 @@ export function drawCoverTile(
   ctx.clip()
 
   if (img && img.naturalWidth > 0 && img.naturalHeight > 0) {
-    const imgRatio = img.naturalWidth / img.naturalHeight
-    const boxRatio = w / h
-    let sx = 0
-    let sy = 0
-    let sw = img.naturalWidth
-    let sh = img.naturalHeight
-    if (imgRatio > boxRatio) {
-      sw = img.naturalHeight * boxRatio
-      sx = (img.naturalWidth - sw) / 2
-    } else if (imgRatio < boxRatio) {
-      sh = img.naturalWidth / boxRatio
-      sy = (img.naturalHeight - sh) / 2
-    }
     ctx.fillStyle = palette.muted
     ctx.fillRect(x, y, w, h)
-    ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h)
+
+    if (fallback.fit === "contain") {
+      const scale = Math.min(w / img.naturalWidth, h / img.naturalHeight)
+      const dw = img.naturalWidth * scale
+      const dh = img.naturalHeight * scale
+      const dx = x + (w - dw) / 2
+      const dy = y + (h - dh) / 2
+      ctx.drawImage(img, dx, dy, dw, dh)
+    } else {
+      const imgRatio = img.naturalWidth / img.naturalHeight
+      const boxRatio = w / h
+      let sx = 0
+      let sy = 0
+      let sw = img.naturalWidth
+      let sh = img.naturalHeight
+      if (imgRatio > boxRatio) {
+        sw = img.naturalHeight * boxRatio
+        sx = (img.naturalWidth - sw) / 2
+      } else if (imgRatio < boxRatio) {
+        sh = img.naturalWidth / boxRatio
+        sy = (img.naturalHeight - sh) / 2
+      }
+      ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h)
+    }
   } else {
     const colorIdx = (coverToken(fallback.seed ?? fallback.title) - 1) % palette.coverFills.length
     ctx.fillStyle = palette.coverFills[colorIdx]

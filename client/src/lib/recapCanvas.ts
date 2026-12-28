@@ -16,6 +16,7 @@ import {
   roundedRectPath,
   truncateText,
   type ExportAspect,
+  type ExportCoverFit,
   type ExportPalette,
   type ExportTheme,
   type Rect,
@@ -33,6 +34,14 @@ export interface RenderRecapOptions {
   aspect: ExportAspect
   showTitles?: boolean
   showRatings?: boolean
+  coverFit?: ExportCoverFit
+}
+
+export function recapCoverRatio(scope: string): number {
+  const normalized = scope.trim().toLowerCase()
+  if (normalized === "music" || normalized === "boardgame") return 1
+  if (normalized === "game") return 0.65
+  return 1.4
 }
 
 function drawSectionHeading(
@@ -156,6 +165,7 @@ interface CoverRowOptions {
   showTypeLabel: boolean
   showTitles: boolean
   showRatings: boolean
+  coverFit: ExportCoverFit
 }
 
 function drawCoverRow(
@@ -179,6 +189,7 @@ function drawCoverRow(
         badge: opts.showRatings && item.rating != null ? String(Math.round(item.rating)) : undefined,
         typeLabel: opts.showTypeLabel ? item.typeLabel : null,
         seed: item.id,
+        fit: opts.coverFit,
       },
       palette,
     )
@@ -292,12 +303,14 @@ function drawRecapCovers(
   isStory: boolean,
   showTitles: boolean,
   showRatings: boolean,
+  coverFit: ExportCoverFit,
   palette: ExportPalette,
 ): number {
   drawSectionHeading(ctx, data.coversHeading, ix, y, palette)
   let cy = y + (isStory ? 30 : 24)
   const showTypeLabel = data.scope === "all"
   const captionH = showTitles ? 22 : 0
+  const ratio = recapCoverRatio(data.scope)
 
   if (data.covers.length === 0) {
     const emptyH = isStory ? 220 : 150
@@ -318,8 +331,11 @@ function drawRecapCovers(
     const rows = [data.covers.slice(0, 2), data.covers.slice(2, 5)]
 
     rows.forEach((rowItems, idx) => {
-      const tileW = Math.min(Math.round(maxRowH / 1.4), Math.floor((iw - gap * (rowItems.length - 1)) / rowItems.length))
-      const tileH = Math.round(tileW * 1.4)
+      const tileW = Math.min(
+        Math.round(maxRowH / ratio),
+        Math.floor((iw - gap * (rowItems.length - 1)) / rowItems.length),
+      )
+      const tileH = Math.round(tileW * ratio)
       drawCoverRow(
         ctx,
         rowItems,
@@ -335,6 +351,7 @@ function drawRecapCovers(
           showTypeLabel,
           showTitles,
           showRatings,
+          coverFit,
         },
         palette,
       )
@@ -342,8 +359,12 @@ function drawRecapCovers(
     })
   } else if (isStory) {
     const gap = 20
-    const tileW = Math.min(240, Math.floor((iw - gap * (data.covers.length - 1)) / data.covers.length))
-    const tileH = Math.round(tileW * 1.4)
+    const maxTileW = ratio < 1 ? 300 : ratio === 1 ? 260 : 240
+    const tileW = Math.min(
+      maxTileW,
+      Math.floor((iw - gap * (data.covers.length - 1)) / data.covers.length),
+    )
+    const tileH = Math.round(tileW * ratio)
     drawCoverRow(
       ctx,
       data.covers,
@@ -359,15 +380,17 @@ function drawRecapCovers(
         showTypeLabel,
         showTitles,
         showRatings,
+        coverFit,
       },
       palette,
     )
     cy += tileH + captionH + 40
   } else {
     const gap = 18
-    const items = data.covers.slice(0, 5)
-    const tileW = (iw - gap * (items.length - 1)) / 5
-    const tileH = Math.round(tileW * 1.42)
+    const maxItems = ratio < 1 ? 3 : 5
+    const items = data.covers.slice(0, maxItems)
+    const tileW = (iw - gap * (maxItems - 1)) / maxItems
+    const tileH = Math.min(240, Math.round(tileW * ratio))
     drawCoverRow(
       ctx,
       items,
@@ -383,6 +406,7 @@ function drawRecapCovers(
         showTypeLabel,
         showTitles,
         showRatings,
+        coverFit,
       },
       palette,
     )
@@ -504,11 +528,12 @@ export function renderRecapCanvas(
 
   const showTitles = options.showTitles ?? true
   const showRatings = options.showRatings ?? true
+  const coverFit = options.coverFit ?? "cover"
 
   let y = card.y + (isStory ? 64 : 48)
   y = drawRecapHeader(ctx, data, ix, y, iw, isStory, palette)
   y = drawRecapLedger(ctx, data.ledger, ix, y, iw, isStory, palette)
-  y = drawRecapCovers(ctx, data, coversMap, ix, y, iw, isStory, showTitles, showRatings, palette)
+  y = drawRecapCovers(ctx, data, coversMap, ix, y, iw, isStory, showTitles, showRatings, coverFit, palette)
   drawRecapDetails(ctx, data, ix, y, iw, bottomLimit, isStory, palette)
   drawRecapFooter(ctx, data.footer, card, ix, iw, isStory, options.theme, palette)
 }

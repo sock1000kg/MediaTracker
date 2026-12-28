@@ -339,4 +339,85 @@ describe("HomeSection", () => {
     expect(screen.getByText(/1 already-logged item is hidden/i)).toBeInTheDocument()
     expect(screen.queryByRole("status")).not.toBeInTheDocument()
   })
+
+  it("opens the matched log in edit mode when clicking Edit on an alreadyLogged activity item", async () => {
+    const matchedLog: Log = {
+      ...sampleInProgressLog,
+      id: "log-matched-99",
+      status: "completed",
+      media: {
+        ...sampleInProgressLog.media,
+        id: "media-matched-99",
+        title: "Clair de Lune",
+        mediaType: { id: "mt-music", name: "music", created_at: "2026-01-01T00:00:00.000Z", userId: null },
+        subtype: "track",
+      },
+    }
+    fetchLogsMock.mockResolvedValue([matchedLog])
+    fetchRecentActivityMock.mockResolvedValue({
+      items: [
+        {
+          id: "lb:rec-clair",
+          source: "listenbrainz",
+          mediaType: "music",
+          subtype: "track",
+          title: "Clair de Lune",
+          creator: "Claude Debussy",
+          year: null,
+          imageUrl: null,
+          externalId: { provider: "musicbrainz", id: "rec-clair" },
+          activityAt: "2026-12-26T10:00:00.000Z",
+          subtitle: "3 listens",
+          alreadyLogged: true,
+          matchedLogId: "log-matched-99",
+          mediaResult: {
+            source: "musicbrainz",
+            mediaType: "music",
+            subtype: "track",
+            sourceId: "rec-clair",
+            title: "Clair de Lune",
+            creator: "Claude Debussy",
+          },
+        },
+      ],
+      sources: {
+        listenbrainz: { configured: true, status: "ok" },
+        steam: { configured: false, status: "unconfigured" },
+        anilist: { configured: false, status: "unconfigured" },
+      },
+    })
+
+    renderHome()
+
+    fireEvent.click(await screen.findByRole("switch", { name: "Show logged" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }))
+
+    expect(await screen.findByRole("dialog", { name: "Log journal dialog" })).toBeInTheDocument()
+    expect(screen.getByTestId("dialog-media-title")).toHaveTextContent("Clair de Lune")
+    expect(screen.getByTestId("dialog-mode")).toHaveTextContent("edit")
+  })
+
+  it("renders up to 10 items in the In progress shelf", async () => {
+    const logs: Log[] = Array.from({ length: 12 }, (_, idx) => ({
+      ...sampleInProgressLog,
+      id: `log-${idx + 1}`,
+      logged_at: new Date(Date.UTC(2026, 11, 20 - idx)).toISOString(),
+      entries: [],
+      entryCount: 0,
+      media: {
+        ...sampleInProgressLog.media,
+        id: `media-${idx + 1}`,
+        title: `Show ${idx + 1}`,
+      },
+    }))
+    fetchLogsMock.mockResolvedValue(logs)
+
+    renderHome()
+
+    const heading = await screen.findByRole("heading", { name: "In progress" })
+    const shelf = heading.closest("section")!
+    const buttons = within(shelf).getAllByRole("button")
+    expect(buttons).toHaveLength(10)
+    expect(within(shelf).getByRole("link", { name: /View all/i })).toBeInTheDocument()
+  })
 })

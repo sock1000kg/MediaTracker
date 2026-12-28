@@ -4,7 +4,7 @@ import { ExportPreviewDialog } from "@/components/dialogs/ExportPreviewDialog"
 import { Label } from "@/components/ui/label"
 import { SegmentedControl } from "@/components/ui/segmented-control"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import type { ExportAspect, ExportTheme } from "@/lib/exportCanvas"
+import type { ExportAspect, ExportCoverFit, ExportTheme } from "@/lib/exportCanvas"
 import {
   buildRecapData,
   renderRecapCanvas,
@@ -85,10 +85,12 @@ export function StatsRecapDialog({
       canvas: HTMLCanvasElement,
       coversMap: Map<string, HTMLImageElement | null>,
       theme: ExportTheme,
+      coverFit: ExportCoverFit,
     ) => {
       renderRecapCanvas(canvas, recapData, coversMap, {
         theme,
         aspect,
+        coverFit,
         showTitles,
         showRatings,
       })
