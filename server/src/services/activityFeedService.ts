@@ -196,19 +196,55 @@ export async function fetchListenBrainzRecent(username: string): Promise<Activit
 
     interface TrackEntry {
         title: string
+        creator: string | null
         recordingMbid: string | null
         count: number
         latestAt: number
     }
 
+    interface LabelCount {
+        value: string
+        count: number
+        latestAt: number
+    }
+
     interface ListenGroup {
-        releaseName: string | null
+        releaseNameCounts: Map<string, LabelCount>
+        creatorCounts: Map<string, LabelCount>
         releaseGroupMbid: string | null
         caaReleaseMbid: string | null
-        creator: string | null
         count: number
         latestAt: number
         tracks: Map<string, TrackEntry>
+    }
+
+    const recordCount = (map: Map<string, LabelCount>, value: string | null, at: number) => {
+        if (!value) return
+        const key = normalizeKey(value)
+        const existing = map.get(key)
+        if (existing) {
+            existing.count += 1
+            if (at > existing.latestAt) {
+                existing.latestAt = at
+                existing.value = value
+            }
+        } else {
+            map.set(key, { value, count: 1, latestAt: at })
+        }
+    }
+
+    const pickMajority = (map: Map<string, LabelCount>): string | null => {
+        let best: LabelCount | null = null
+        for (const entry of map.values()) {
+            if (
+                !best ||
+                entry.count > best.count ||
+                (entry.count === best.count && entry.latestAt > best.latestAt)
+            ) {
+                best = entry
+            }
+        }
+        return best?.value ?? null
     }
 
     const groups = new Map<string, ListenGroup>()
@@ -240,10 +276,10 @@ export async function fetchListenBrainzRecent(username: string): Promise<Activit
         let group = groups.get(groupKey)
         if (!group) {
             group = {
-                releaseName,
+                releaseNameCounts: new Map(),
+                creatorCounts: new Map(),
                 releaseGroupMbid,
                 caaReleaseMbid,
-                creator: artist,
                 count: 1,
                 latestAt: listenedAt,
                 tracks: new Map(),
@@ -256,6 +292,9 @@ export async function fetchListenBrainzRecent(username: string): Promise<Activit
             if (!group.caaReleaseMbid && caaReleaseMbid) group.caaReleaseMbid = caaReleaseMbid
         }
 
+        recordCount(group.releaseNameCounts, releaseName, listenedAt)
+        recordCount(group.creatorCounts, artist, listenedAt)
+
         if (trackName) {
             const trackKey = recordingMbid ?? normalizeKey(trackName)
             const existingTrack = group.tracks.get(trackKey)
@@ -263,9 +302,11 @@ export async function fetchListenBrainzRecent(username: string): Promise<Activit
                 existingTrack.count += 1
                 if (listenedAt > existingTrack.latestAt) existingTrack.latestAt = listenedAt
                 if (!existingTrack.recordingMbid && recordingMbid) existingTrack.recordingMbid = recordingMbid
+                if (!existingTrack.creator && artist) existingTrack.creator = artist
             } else {
                 group.tracks.set(trackKey, {
                     title: trackName,
+                    creator: artist,
                     recordingMbid,
                     count: 1,
                     latestAt: listenedAt,
@@ -284,21 +325,23 @@ export async function fetchListenBrainzRecent(username: string): Promise<Activit
                     ? `https://coverartarchive.org/release/${g.caaReleaseMbid}/front-250`
                     : null
 
-            const isAlbum = Boolean(g.releaseName) && g.tracks.size >= 2
+            const releaseName = pickMajority(g.releaseNameCounts)
+            const isAlbum = Boolean(releaseName) && g.tracks.size >= 2
             const singleTrack = isAlbum ? undefined : g.tracks.values().next().value
             const subtype: "album" | "track" = isAlbum ? "album" : "track"
-            const title = isAlbum ? g.releaseName! : (singleTrack?.title ?? g.releaseName!)
+            const title = isAlbum ? releaseName! : (singleTrack?.title ?? releaseName!)
+            const creator = isAlbum ? pickMajority(g.creatorCounts) : (singleTrack?.creator ?? pickMajority(g.creatorCounts))
             const mbid = isAlbum ? g.releaseGroupMbid : (singleTrack?.recordingMbid ?? null)
             const listenLabel = `${g.count} listen${g.count === 1 ? "" : "s"}`
             const subtitle = isAlbum ? `${g.tracks.size} tracks · ${listenLabel}` : listenLabel
 
-            const idSuffix = mbid ?? (slugify(`${title}-${g.creator ?? ""}`) || "unknown")
+            const idSuffix = mbid ?? (slugify(`${title}-${creator ?? ""}`) || "unknown")
             const externalId = mbid ? { provider: "musicbrainz", id: mbid } : null
             const mediaResult: SearchResult = {
                 mediaType: "music",
                 subtype,
                 title,
-                creator: g.creator,
+                creator,
                 year: null,
                 description: null,
                 source: "musicbrainz",
@@ -313,7 +356,7 @@ export async function fetchListenBrainzRecent(username: string): Promise<Activit
                 mediaType: "music" as const,
                 subtype,
                 title,
-                creator: g.creator,
+                creator,
                 year: null,
                 imageUrl,
                 externalId,

@@ -242,6 +242,53 @@ describe("activityFeedService", () => {
         expect(items[0].mediaResult.externalIds).toBeUndefined()
     })
 
+    test("picks the most frequent release_name and artist_name when a grouped album has a guest-track newest listen", async () => {
+        jest.spyOn(global, "fetch").mockResolvedValueOnce(
+            jsonResponse({
+                payload: {
+                    listens: [
+                        {
+                            listened_at: 1_700_000_500,
+                            track_metadata: {
+                                artist_name: "meganeko",
+                                release_name: "The Cyber Grind",
+                                track_name: "The Cyber Grind",
+                                mbid_mapping: { release_mbid: "rel-ultrakill" },
+                            },
+                        },
+                        {
+                            listened_at: 1_700_000_400,
+                            track_metadata: {
+                                artist_name: "Heaven Pierce Her",
+                                release_name: "ULTRAKILL: Infinite Hyperdeath",
+                                track_name: "Into the Fire",
+                                mbid_mapping: { release_mbid: "rel-ultrakill" },
+                            },
+                        },
+                        {
+                            listened_at: 1_700_000_300,
+                            track_metadata: {
+                                artist_name: "Heaven Pierce Her",
+                                release_name: "ULTRAKILL: Infinite Hyperdeath",
+                                track_name: "Unstoppable Force",
+                                mbid_mapping: { release_mbid: "rel-ultrakill" },
+                            },
+                        },
+                    ],
+                },
+            })
+        )
+
+        const items = await fetchListenBrainzRecent("alice")
+        expect(items).toHaveLength(1)
+        expect(items[0]).toMatchObject({
+            subtype: "album",
+            title: "ULTRAKILL: Infinite Hyperdeath",
+            creator: "Heaven Pierce Her",
+            subtitle: "3 tracks · 3 listens",
+        })
+    })
+
     test("getRecentActivity matches alreadyLogged by subtype and sets matchedLogId", async () => {
         jest.spyOn(prisma.user, "findUnique").mockResolvedValue({
             preferences: {

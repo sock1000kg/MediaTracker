@@ -109,9 +109,41 @@ export async function enrichMusicOnLog(mediaData: MusicMediaData, parent: MusicP
     const isTrack = mediaData.subtype === "track" || detailsObj.subtype === "track"
 
     if (isTrack) {
-        const albumId = typeof detailsObj.mbReleaseGroupId === "string" && detailsObj.mbReleaseGroupId ? detailsObj.mbReleaseGroupId : null
+        let albumId = typeof detailsObj.mbReleaseGroupId === "string" && detailsObj.mbReleaseGroupId ? detailsObj.mbReleaseGroupId : null
         // The album's id only links the track: left in the details it would become the track's own external id
         delete detailsObj.mbReleaseGroupId
+
+        const recordingId = mediaData.sourceId
+        const needsRecordingLookup =
+            Boolean(recordingId) &&
+            (!mediaData.imageUrl || detailsObj.durationSec == null || (!parent && !albumId))
+
+        if (needsRecordingLookup && recordingId) {
+            try {
+                const rec = await musicBrainzClient.getRecording(recordingId)
+                if (rec) {
+                    if (rec.title) mediaData.title = rec.title
+                    const credited = creditName(rec["artist-credit"])
+                    if (credited) {
+                        mediaData.creator = credited
+                        mediaData.creators = [{ name: credited, role: "artist" }]
+                    }
+                    if (rec.length && detailsObj.durationSec == null) {
+                        detailsObj.durationSec = Math.round(rec.length / 1000)
+                    }
+                    const rg = pickTrackReleaseGroup(rec.releases)
+                    if (rg) {
+                        if (!albumId) albumId = rg.id
+                        if (!mediaData.imageUrl) {
+                            mediaData.imageUrl = musicBrainzClient.getCoverArtUrl(rg.id)
+                        }
+                    }
+                }
+            } catch (mbErr) {
+                console.warn("MusicBrainz track lookup failed; logging the search result as it is:", mbErr)
+            }
+        }
+
         if (!parent && albumId) {
             const parentExt = await prisma.mediaExternalId.findFirst({
                 where: { provider: "musicbrainz", externalId: albumId },
