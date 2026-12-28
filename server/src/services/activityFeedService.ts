@@ -188,65 +188,60 @@ function formatAniListSubtitle(kind: "anime" | "manga", progress: number | null 
     return parts.length > 0 ? parts.join(" · ") : "Updated"
 }
 
-export async function fetchListenBrainzRecent(username: string): Promise<ActivityItem[]> {
-    const url = `https://api.listenbrainz.org/1/user/${encodeURIComponent(username)}/listens?count=50`
-    const res = await providerFetch("listenbrainz", url)
-    const data = (await res.json()) as ListenBrainzResponse
-    const listens = data?.payload?.listens ?? []
+interface ListenTrackEntry {
+    title: string
+    creator: string | null
+    recordingMbid: string | null
+    count: number
+    latestAt: number
+}
 
-    interface TrackEntry {
-        title: string
-        creator: string | null
-        recordingMbid: string | null
-        count: number
-        latestAt: number
+interface LabelCount {
+    value: string
+    count: number
+    latestAt: number
+}
+
+interface ListenGroup {
+    releaseNameCounts: Map<string, LabelCount>
+    creatorCounts: Map<string, LabelCount>
+    releaseGroupMbid: string | null
+    caaReleaseMbid: string | null
+    count: number
+    latestAt: number
+    tracks: Map<string, ListenTrackEntry>
+}
+
+function recordLabelCount(map: Map<string, LabelCount>, value: string | null, at: number): void {
+    if (!value) return
+    const key = normalizeKey(value)
+    const existing = map.get(key)
+    if (existing) {
+        existing.count += 1
+        if (at > existing.latestAt) {
+            existing.latestAt = at
+            existing.value = value
+        }
+    } else {
+        map.set(key, { value, count: 1, latestAt: at })
     }
+}
 
-    interface LabelCount {
-        value: string
-        count: number
-        latestAt: number
-    }
-
-    interface ListenGroup {
-        releaseNameCounts: Map<string, LabelCount>
-        creatorCounts: Map<string, LabelCount>
-        releaseGroupMbid: string | null
-        caaReleaseMbid: string | null
-        count: number
-        latestAt: number
-        tracks: Map<string, TrackEntry>
-    }
-
-    const recordCount = (map: Map<string, LabelCount>, value: string | null, at: number) => {
-        if (!value) return
-        const key = normalizeKey(value)
-        const existing = map.get(key)
-        if (existing) {
-            existing.count += 1
-            if (at > existing.latestAt) {
-                existing.latestAt = at
-                existing.value = value
-            }
-        } else {
-            map.set(key, { value, count: 1, latestAt: at })
+function pickMajorityLabel(map: Map<string, LabelCount>): string | null {
+    let best: LabelCount | null = null
+    for (const entry of map.values()) {
+        if (
+            !best ||
+            entry.count > best.count ||
+            (entry.count === best.count && entry.latestAt > best.latestAt)
+        ) {
+            best = entry
         }
     }
+    return best?.value ?? null
+}
 
-    const pickMajority = (map: Map<string, LabelCount>): string | null => {
-        let best: LabelCount | null = null
-        for (const entry of map.values()) {
-            if (
-                !best ||
-                entry.count > best.count ||
-                (entry.count === best.count && entry.latestAt > best.latestAt)
-            ) {
-                best = entry
-            }
-        }
-        return best?.value ?? null
-    }
-
+function groupListenBrainzListens(listens: ListenBrainzListen[]): ListenGroup[] {
     const groups = new Map<string, ListenGroup>()
 
     for (const listen of listens) {
@@ -292,8 +287,8 @@ export async function fetchListenBrainzRecent(username: string): Promise<Activit
             if (!group.caaReleaseMbid && caaReleaseMbid) group.caaReleaseMbid = caaReleaseMbid
         }
 
-        recordCount(group.releaseNameCounts, releaseName, listenedAt)
-        recordCount(group.creatorCounts, artist, listenedAt)
+        recordLabelCount(group.releaseNameCounts, releaseName, listenedAt)
+        recordLabelCount(group.creatorCounts, artist, listenedAt)
 
         if (trackName) {
             const trackKey = recordingMbid ?? normalizeKey(trackName)
@@ -318,55 +313,63 @@ export async function fetchListenBrainzRecent(username: string): Promise<Activit
     return Array.from(groups.values())
         .sort((a, b) => b.latestAt - a.latestAt)
         .slice(0, 15)
-        .map((g) => {
-            const imageUrl = g.releaseGroupMbid
-                ? `https://coverartarchive.org/release-group/${g.releaseGroupMbid}/front-250`
-                : g.caaReleaseMbid
-                    ? `https://coverartarchive.org/release/${g.caaReleaseMbid}/front-250`
-                    : null
+}
 
-            const releaseName = pickMajority(g.releaseNameCounts)
-            const isAlbum = Boolean(releaseName) && g.tracks.size >= 2
-            const singleTrack = isAlbum ? undefined : g.tracks.values().next().value
-            const subtype: "album" | "track" = isAlbum ? "album" : "track"
-            const title = isAlbum ? releaseName! : (singleTrack?.title ?? releaseName!)
-            const creator = isAlbum ? pickMajority(g.creatorCounts) : (singleTrack?.creator ?? pickMajority(g.creatorCounts))
-            const mbid = isAlbum ? g.releaseGroupMbid : (singleTrack?.recordingMbid ?? null)
-            const listenLabel = `${g.count} listen${g.count === 1 ? "" : "s"}`
-            const subtitle = isAlbum ? `${g.tracks.size} tracks · ${listenLabel}` : listenLabel
+function listenGroupToActivityItem(g: ListenGroup): ActivityItem {
+    const imageUrl = g.releaseGroupMbid
+        ? `https://coverartarchive.org/release-group/${g.releaseGroupMbid}/front-250`
+        : g.caaReleaseMbid
+            ? `https://coverartarchive.org/release/${g.caaReleaseMbid}/front-250`
+            : null
 
-            const idSuffix = mbid ?? (slugify(`${title}-${creator ?? ""}`) || "unknown")
-            const externalId = mbid ? { provider: "musicbrainz", id: mbid } : null
-            const mediaResult: SearchResult = {
-                mediaType: "music",
-                subtype,
-                title,
-                creator,
-                year: null,
-                description: null,
-                source: "musicbrainz",
-                sourceId: mbid ?? "",
-                imageUrl,
-                ...(externalId ? { externalIds: [externalId] } : {}),
-            }
+    const releaseName = pickMajorityLabel(g.releaseNameCounts)
+    const isAlbum = Boolean(releaseName) && g.tracks.size >= 2
+    const singleTrack = isAlbum ? undefined : g.tracks.values().next().value
+    const subtype: "album" | "track" = isAlbum ? "album" : "track"
+    const title = isAlbum ? releaseName! : (singleTrack?.title ?? releaseName!)
+    const creator = isAlbum ? pickMajorityLabel(g.creatorCounts) : (singleTrack?.creator ?? pickMajorityLabel(g.creatorCounts))
+    const mbid = isAlbum ? g.releaseGroupMbid : (singleTrack?.recordingMbid ?? null)
+    const listenLabel = `${g.count} listen${g.count === 1 ? "" : "s"}`
+    const subtitle = isAlbum ? `${g.tracks.size} tracks · ${listenLabel}` : listenLabel
 
-            return {
-                id: `lb:${idSuffix}`,
-                source: "listenbrainz" as const,
-                mediaType: "music" as const,
-                subtype,
-                title,
-                creator,
-                year: null,
-                imageUrl,
-                externalId,
-                activityAt: toIsoTimestamp(g.latestAt),
-                subtitle,
-                alreadyLogged: false,
-                matchedLogId: null,
-                mediaResult,
-            }
-        })
+    const idSuffix = mbid ?? (slugify(`${title}-${creator ?? ""}`) || "unknown")
+    const externalId = mbid ? { provider: "musicbrainz", id: mbid } : null
+    const mediaResult: SearchResult = {
+        mediaType: "music",
+        subtype,
+        title,
+        creator,
+        year: null,
+        description: null,
+        source: "musicbrainz",
+        sourceId: mbid ?? "",
+        imageUrl,
+        ...(externalId ? { externalIds: [externalId] } : {}),
+    }
+
+    return {
+        id: `lb:${idSuffix}`,
+        source: "listenbrainz" as const,
+        mediaType: "music" as const,
+        subtype,
+        title,
+        creator,
+        year: null,
+        imageUrl,
+        externalId,
+        activityAt: toIsoTimestamp(g.latestAt),
+        subtitle,
+        alreadyLogged: false,
+        matchedLogId: null,
+        mediaResult,
+    }
+}
+
+export async function fetchListenBrainzRecent(username: string): Promise<ActivityItem[]> {
+    const url = `https://api.listenbrainz.org/1/user/${encodeURIComponent(username)}/listens?count=50`
+    const res = await providerFetch("listenbrainz", url)
+    const data = (await res.json()) as ListenBrainzResponse
+    return groupListenBrainzListens(data?.payload?.listens ?? []).map(listenGroupToActivityItem)
 }
 
 export async function fetchSteamRecent(userId: string, rawSteamId: string): Promise<ActivityItem[]> {

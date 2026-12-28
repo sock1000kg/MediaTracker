@@ -16,7 +16,7 @@ import {
   searchTracks,
   searchTv,
 } from "@/api/search"
-import { aspectForMedia } from "@/lib/mediaView"
+import { aspectForMedia, type CoverAspect } from "@/lib/mediaView"
 import { matchedEditionLabel } from "@/lib/resultView"
 import { findLogForResult } from "@/lib/utils"
 import { useReassignLogMutation } from "@/hooks/useLogMutations"
@@ -88,6 +88,65 @@ const SOURCE_MODE_OPTIONS = [
   { value: "provider", label: "Provider" },
   { value: "custom", label: "My custom media" },
 ] as const
+
+interface ReassignResultRowProps {
+  id: string
+  title: string
+  year?: string | number | null
+  imageUrl?: string | null
+  aspect: CoverAspect
+  subtitle?: string | null
+  creator?: string | null
+  originalTitle?: string | null
+  description?: string | null
+  current: boolean
+  disabled: boolean
+  onSelect: () => void
+}
+
+function ReassignResultRow({
+  id,
+  title,
+  year,
+  imageUrl,
+  aspect,
+  subtitle,
+  creator,
+  originalTitle,
+  description,
+  current,
+  disabled,
+  onSelect,
+}: ReassignResultRowProps) {
+  return (
+    <div className="flex items-start gap-3 rounded-md p-2 hover:bg-muted/50">
+      <div className="shrink-0 overflow-hidden rounded-md">
+        <Cover id={id} title={title} imageUrl={imageUrl} aspect={aspect} size="row" />
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-medium [overflow-wrap:anywhere]">
+          {title}
+          {year ? <span className="text-muted-foreground"> ({year})</span> : null}
+        </p>
+        {subtitle && <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{subtitle}</p>}
+        {creator && <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{creator}</p>}
+        {originalTitle && originalTitle !== title && (
+          <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{originalTitle}</p>
+        )}
+        {description && <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{description}</p>}
+      </div>
+      <Button
+        type="button"
+        size="sm"
+        variant={current ? "ghost" : "outline"}
+        disabled={current || disabled}
+        onClick={onSelect}
+      >
+        {current ? "Current" : "Select"}
+      </Button>
+    </div>
+  )
+}
 
 export function ReassignMediaDialog({ log, open, onOpenChange, onReassigned }: ReassignMediaDialogProps) {
   const [sourceMode, setSourceMode] = useState<"provider" | "custom">("provider")
@@ -177,6 +236,66 @@ export function ReassignMediaDialog({ log, open, onOpenChange, onReassigned }: R
 
   const isCurrent = (item: MediaResult) => Boolean(item.sourceId && findLogForResult([log], item))
 
+  const renderResults = () => {
+    if (sourceMode === "custom") {
+      if (isCustomLoading) return <p className="font-hand text-lg text-muted-foreground">Loading…</p>
+      if (isCustomError) return <p className="text-sm text-destructive">Failed to load custom media.</p>
+      if (customMediasOfType.length === 0) {
+        return (
+          <p className="text-sm text-muted-foreground">
+            No custom media of this type yet. Create one in Media first.
+          </p>
+        )
+      }
+      if (filteredCustomMedias.length === 0) return <p className="text-sm text-muted-foreground">No matches found.</p>
+      return filteredCustomMedias.map((m) => (
+        <ReassignResultRow
+          key={m.id}
+          id={m.id}
+          title={m.title}
+          year={m.year}
+          imageUrl={m.imageUrl}
+          aspect={aspectForMedia(m)}
+          creator={m.creator}
+          description={m.description}
+          current={m.id === log.media.id}
+          disabled={mutation.isPending}
+          onSelect={() => {
+            setError(null)
+            mutation.mutate({ mediaId: m.id })
+          }}
+        />
+      ))
+    }
+
+    if ((isLoading || isFetching) && results.length === 0) {
+      return <p className="font-hand text-lg text-muted-foreground">Searching…</p>
+    }
+    if (isError) return <p className="text-sm text-destructive">Search failed. Try another title.</p>
+    if (results.length === 0) return <p className="text-sm text-muted-foreground">No matches found.</p>
+
+    return results.map((item) => (
+      <ReassignResultRow
+        key={`${item.source}:${item.sourceId}`}
+        id={item.sourceId}
+        title={item.title}
+        year={item.year}
+        imageUrl={item.imageUrl}
+        aspect={aspectForMedia({ mediaType: { name: item.mediaType }, subtype: item.subtype })}
+        subtitle={matchedEditionLabel(item)}
+        creator={item.creator}
+        originalTitle={item.originalTitle}
+        description={item.description}
+        current={isCurrent(item)}
+        disabled={mutation.isPending}
+        onSelect={() => {
+          setError(null)
+          mutation.mutate(item)
+        }}
+      />
+    ))
+  }
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
@@ -243,107 +362,7 @@ export function ReassignMediaDialog({ log, open, onOpenChange, onReassigned }: R
         )}
 
         <div className="max-h-[50vh] space-y-2 overflow-y-auto py-2">
-          {sourceMode === "custom" ? (
-            isCustomLoading ? (
-              <p className="font-hand text-lg text-muted-foreground">Loading…</p>
-            ) : isCustomError ? (
-              <p className="text-sm text-destructive">Failed to load custom media.</p>
-            ) : customMediasOfType.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                No custom media of this type yet. Create one in Media first.
-              </p>
-            ) : filteredCustomMedias.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No matches found.</p>
-            ) : (
-              filteredCustomMedias.map((m) => {
-                const current = m.id === log.media.id
-                const aspect = aspectForMedia(m)
-                return (
-                  <div key={m.id} className="flex items-start gap-3 rounded-md p-2 hover:bg-muted/50">
-                    <div className="shrink-0 overflow-hidden rounded-md">
-                      <Cover id={m.id} title={m.title} imageUrl={m.imageUrl} aspect={aspect} size="row" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium [overflow-wrap:anywhere]">
-                        {m.title}
-                        {m.year ? <span className="text-muted-foreground"> ({m.year})</span> : null}
-                      </p>
-                      {m.creator && (
-                        <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{m.creator}</p>
-                      )}
-                      {m.description && (
-                        <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{m.description}</p>
-                      )}
-                    </div>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant={current ? "ghost" : "outline"}
-                      disabled={current || mutation.isPending}
-                      onClick={() => {
-                        setError(null)
-                        mutation.mutate({ mediaId: m.id })
-                      }}
-                    >
-                      {current ? "Current" : "Select"}
-                    </Button>
-                  </div>
-                )
-              })
-            )
-          ) : (isLoading || isFetching) && results.length === 0 ? (
-            <p className="font-hand text-lg text-muted-foreground">Searching…</p>
-          ) : isError ? (
-            <p className="text-sm text-destructive">Search failed. Try another title.</p>
-          ) : results.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No matches found.</p>
-          ) : (
-            results.map((item) => {
-              const current = isCurrent(item)
-              const aspect = aspectForMedia({
-                mediaType: { name: item.mediaType },
-                subtype: item.subtype,
-              })
-              const editionSubtitle = matchedEditionLabel(item)
-              return (
-                <div key={`${item.source}:${item.sourceId}`} className="flex items-start gap-3 rounded-md p-2 hover:bg-muted/50">
-                  <div className="shrink-0 overflow-hidden rounded-md">
-                    <Cover id={item.sourceId} title={item.title} imageUrl={item.imageUrl} aspect={aspect} size="row" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium [overflow-wrap:anywhere]">
-                      {item.title}
-                      {item.year ? <span className="text-muted-foreground"> ({item.year})</span> : null}
-                    </p>
-                    {editionSubtitle && (
-                      <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{editionSubtitle}</p>
-                    )}
-                    {item.creator && (
-                      <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{item.creator}</p>
-                    )}
-                    {item.originalTitle && item.originalTitle !== item.title && (
-                      <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{item.originalTitle}</p>
-                    )}
-                    {item.description && (
-                      <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{item.description}</p>
-                    )}
-                  </div>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={current ? "ghost" : "outline"}
-                    disabled={current || mutation.isPending}
-                    onClick={() => {
-                      setError(null)
-                      mutation.mutate(item)
-                    }}
-                  >
-                    {current ? "Current" : "Select"}
-                  </Button>
-                </div>
-              )
-            })
-          )}
+          {renderResults()}
         </div>
       </DialogContent>
     </Dialog>
