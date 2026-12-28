@@ -59,11 +59,14 @@ export async function deleteLogEntry(logId: string, entryId: string): Promise<Lo
     })
 }
 
-/** Moves a log (with its entries, review, tags and collections) to another catalogue item. */
-export async function reassignLogMedia(logId: string, mediaData: MediaResult): Promise<Log> {
+export type ReassignLogTarget = MediaResult | { mediaId: string }
+
+/** Moves a log (with its entries, review, tags and collections) to another catalogue item or custom media. */
+export async function reassignLogMedia(logId: string, target: ReassignLogTarget): Promise<Log> {
+    const body = "mediaId" in target ? { mediaId: target.mediaId } : { mediaData: target }
     return apiFetch(`/logs/${logId}/reassign`, {
         method: "POST",
-        body: JSON.stringify({ mediaData }),
+        body: JSON.stringify(body),
     })
 }
 

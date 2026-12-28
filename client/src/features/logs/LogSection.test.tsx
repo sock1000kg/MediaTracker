@@ -22,6 +22,7 @@ vi.mock("@/api/letters", () => ({
 vi.mock("@/api/mediaType", () => ({ fetchMediaTypes: vi.fn().mockResolvedValue([]) }))
 vi.mock("@/api/tags", () => ({ fetchTags: vi.fn().mockResolvedValue([]) }))
 vi.mock("@/api/media", () => ({
+  fetchMedias: vi.fn().mockResolvedValue([]),
   getMediaChildren: vi.fn().mockResolvedValue([]),
   createMediaAndLog: vi.fn().mockResolvedValue({}),
 }))

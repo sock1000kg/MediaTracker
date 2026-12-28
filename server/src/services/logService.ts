@@ -154,14 +154,42 @@ export class LogService {
         return updated?.log
     }
 
+    private async moveOrMergeLog(
+        existingLogId: string,
+        existingMediaId: string,
+        targetMediaId: string,
+        userId: string,
+        tx: DbClient
+    ): Promise<string> {
+        if (targetMediaId === existingMediaId) {
+            return existingLogId
+        }
+
+        const targetLog = await tx.userLogs.findUnique({
+            where: { userId_mediaId: { userId, mediaId: targetMediaId } },
+            select: { id: true },
+        })
+
+        if (targetLog) {
+            await mergeUserLogInto(existingLogId, targetLog.id, tx)
+            return targetLog.id
+        }
+
+        await tx.userLogs.update({
+            where: { id: existingLogId },
+            data: { mediaId: targetMediaId },
+        })
+        return existingLogId
+    }
+
     /**
-     * Reassigns a log to the media described by a search result. Everything the log held (entries, rating, review,
-     * tags, collections, sealed letters) follows. If the user already has a log on the target item the two logs are
-     * merged. Letterboxd external ids move to the target so future re-imports match the corrected item.
+     * Reassigns a log to either a catalog search result or one of the user's own custom media items.
+     * Everything the log held (entries, rating, review, tags, collections, sealed letters) follows.
+     * If the user already has a log on the target item the two logs are merged.
+     * For catalog targets, import external ids (Letterboxd, Steam) move to the target so future re-imports
+     * match the corrected item.
      */
     async reassignMedia(userId: string, logId: string, input: ReassignLogMediaInput) {
-        const { mediaData } = input
-
         const existingLog = await prisma.userLogs.findUnique({
             where: { id: logId },
             include: { media: { include: { mediaType: true } } },
@@ -170,6 +198,34 @@ export class LogService {
             throw new AppError("Log not found", 404)
         }
         const existingType = existingLog.media.mediaType?.name?.toLowerCase()
+
+        if ("mediaId" in input) {
+            try {
+                const resultLogId = await prisma.$transaction(async (tx: DbClient) => {
+                    const targetMedia = await tx.media.findUnique({
+                        where: { id: input.mediaId },
+                        include: { mediaType: true },
+                    })
+                    if (!targetMedia || targetMedia.userId !== userId || targetMedia.provider !== null) {
+                        throw new AppError("Custom media not found", 404)
+                    }
+                    if (targetMedia.mediaType?.name?.toLowerCase() !== existingType) {
+                        throw new AppError("Replacement item must be the same media type", 400)
+                    }
+
+                    return this.moveOrMergeLog(existingLog.id, existingLog.mediaId, targetMedia.id, userId, tx)
+                })
+
+                return await findLogById(resultLogId)
+            } catch (error: unknown) {
+                handlePrismaError(error, {
+                    notFoundMessage: "Media or log not found",
+                    uniqueMessage: "Media or log already exists",
+                })
+            }
+        }
+
+        const { mediaData } = input
         if (existingType !== mediaData.mediaType.toLowerCase()) {
             throw new AppError("Replacement item must be the same media type", 400)
         }
@@ -186,28 +242,17 @@ export class LogService {
                             tx
                         )
 
-                        if (targetMedia.id === existingLog.mediaId) {
-                            return existingLog.id
+                        const resultId = await this.moveOrMergeLog(
+                            existingLog.id,
+                            existingLog.mediaId,
+                            targetMedia.id,
+                            userId,
+                            tx
+                        )
+
+                        if (targetMedia.id !== existingLog.mediaId) {
+                            await transferImportExternalIds(existingLog.media, targetMedia.id, tx)
                         }
-
-                        const targetLog = await tx.userLogs.findUnique({
-                            where: { userId_mediaId: { userId, mediaId: targetMedia.id } },
-                            select: { id: true },
-                        })
-
-                        let resultId: string
-                        if (targetLog) {
-                            await mergeUserLogInto(existingLog.id, targetLog.id, tx)
-                            resultId = targetLog.id
-                        } else {
-                            await tx.userLogs.update({
-                                where: { id: existingLog.id },
-                                data: { mediaId: targetMedia.id },
-                            })
-                            resultId = existingLog.id
-                        }
-
-                        await transferImportExternalIds(existingLog.media, targetMedia.id, tx)
                         return resultId
                     })
             )

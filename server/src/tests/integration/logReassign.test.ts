@@ -22,11 +22,11 @@ async function registerAndLogin(username: string) {
     }
 }
 
-function reassign(token: string, logId: string, mediaData: Record<string, unknown>) {
+function reassign(token: string, logId: string, body: Record<string, unknown>) {
     return request(app)
         .post(`/logs/${logId}/reassign`)
         .set("Authorization", `Bearer ${token}`)
-        .send({ mediaData })
+        .send(body)
 }
 
 describe("Log reassignment (Change match…)", () => {
@@ -95,7 +95,7 @@ describe("Log reassignment (Change match…)", () => {
         })
 
         const newSourceId = `movie-new-${suffix()}`
-        const res = await reassign(token, log.id, movieData(newSourceId))
+        const res = await reassign(token, log.id, { mediaData: movieData(newSourceId) })
         expect(res.statusCode).toBe(200)
         expect(res.body.id).toBe(log.id)
 
@@ -128,7 +128,7 @@ describe("Log reassignment (Change match…)", () => {
         })
 
         const newSourceId = `movie-bare-${suffix()}`
-        const res = await reassign(token, log.id, movieData(newSourceId, "Bare Film"))
+        const res = await reassign(token, log.id, { mediaData: movieData(newSourceId, "Bare Film") })
         expect(res.statusCode).toBe(200)
 
         const target = await prisma.media.findFirstOrThrow({ where: { provider: "tmdb", providerId: newSourceId } })
@@ -175,7 +175,7 @@ describe("Log reassignment (Change match…)", () => {
             },
         })
 
-        const res = await reassign(token, oldLog.id, movieData(target.providerId!, target.title))
+        const res = await reassign(token, oldLog.id, { mediaData: movieData(target.providerId!, target.title) })
         expect(res.statusCode).toBe(200)
         expect(res.body.id).toBe(targetLog.id)
 
@@ -203,14 +203,112 @@ describe("Log reassignment (Change match…)", () => {
         const log = await prisma.userLogs.create({ data: { userId, mediaId: movie.id, status: "completed" } })
 
         const crossType = await reassign(token, log.id, {
-            ...movieData(`movie-cross-${suffix()}`),
-            mediaType: "book",
+            mediaData: {
+                ...movieData(`movie-cross-${suffix()}`),
+                mediaType: "book",
+            },
         })
         expect(crossType.statusCode).toBe(400)
         expect(crossType.body.message).toBe("Replacement item must be the same media type")
 
         const other = await registerAndLogin(`reassign_other_${suffix()}`)
-        const otherRes = await reassign(other.token, log.id, movieData(`movie-other-${suffix()}`))
+        const otherRes = await reassign(other.token, log.id, { mediaData: movieData(`movie-other-${suffix()}`) })
         expect(otherRes.statusCode).toBe(404)
+    })
+
+    it("reassigns a bare steam game to a RAWG game, transfers the steam id, and deletes the orphan", async () => {
+        const gameTypeId = (await findMediaTypeForUserOrGlobal("game", userId, prisma))!.id
+        const steamAppId = `3527290_${suffix()}`
+        const bareSteam = await prisma.media.create({
+            data: {
+                title: "PEAK",
+                year: 2025,
+                provider: "steam",
+                providerId: steamAppId,
+                mediaTypeId: gameTypeId,
+                userId: systemUserId,
+            },
+        })
+        const log = await prisma.userLogs.create({
+            data: { userId, mediaId: bareSteam.id, status: "in_progress" },
+        })
+
+        const newSourceId = `peak-${suffix()}`
+        const res = await reassign(token, log.id, {
+            mediaData: {
+                title: "PEAK",
+                mediaType: "game",
+                creator: null,
+                year: 2025,
+                description: null,
+                source: "rawg",
+                sourceId: newSourceId,
+                imageUrl: null,
+            },
+        })
+        expect(res.statusCode).toBe(200)
+
+        const target = await prisma.media.findFirstOrThrow({ where: { provider: "rawg", providerId: newSourceId } })
+        const moved = await prisma.userLogs.findUniqueOrThrow({ where: { id: log.id } })
+        expect(moved.mediaId).toBe(target.id)
+        expect(await prisma.media.findUnique({ where: { id: bareSteam.id } })).toBeNull()
+
+        const targetExt = await prisma.mediaExternalId.findMany({ where: { mediaId: target.id, provider: "steam" } })
+        expect(targetExt.map(e => e.externalId)).toContain(steamAppId)
+    })
+
+    it("reassigns a provider-media log to user-owned custom media without attaching import external IDs", async () => {
+        const old = await createMedia("tmdb", `movie-to-custom-${suffix()}`)
+        const letterboxdUri = `boxd.it/custom-target-${suffix()}`
+        await addExternalId(old.id, "letterboxd", letterboxdUri)
+
+        const customMovie = await prisma.media.create({
+            data: {
+                title: "My Custom Cut",
+                year: 2024,
+                provider: null,
+                providerId: null,
+                mediaTypeId: movieTypeId,
+                userId,
+            },
+        })
+        const log = await prisma.userLogs.create({
+            data: { userId, mediaId: old.id, status: "completed", rating: 90 },
+        })
+
+        const res = await reassign(token, log.id, { mediaId: customMovie.id })
+        expect(res.statusCode).toBe(200)
+        expect(res.body.id).toBe(log.id)
+
+        const moved = await prisma.userLogs.findUniqueOrThrow({ where: { id: log.id } })
+        expect(moved.mediaId).toBe(customMovie.id)
+        expect(moved.rating).toBe(90)
+
+        // Import external IDs must NOT move onto custom media
+        const customExt = await prisma.mediaExternalId.findMany({ where: { mediaId: customMovie.id } })
+        expect(customExt).toHaveLength(0)
+
+        // Reject wrong type custom media (400)
+        const bookTypeId = (await findMediaTypeForUserOrGlobal("book", userId, prisma))!.id
+        const customBook = await prisma.media.create({
+            data: { title: "Wrong Type", provider: null, providerId: null, mediaTypeId: bookTypeId, userId },
+        })
+        const wrongTypeRes = await reassign(token, log.id, { mediaId: customBook.id })
+        expect(wrongTypeRes.statusCode).toBe(400)
+        expect(wrongTypeRes.body.message).toBe("Replacement item must be the same media type")
+
+        // Reject non-owned custom media (404)
+        const other = await registerAndLogin(`reassign_custom_other_${suffix()}`)
+        const otherCustom = await prisma.media.create({
+            data: { title: "Other User Movie", provider: null, providerId: null, mediaTypeId: movieTypeId, userId: other.userId },
+        })
+        const nonOwnedRes = await reassign(token, log.id, { mediaId: otherCustom.id })
+        expect(nonOwnedRes.statusCode).toBe(404)
+        expect(nonOwnedRes.body.message).toBe("Custom media not found")
+
+        // Reject non-custom (provider) mediaId (404)
+        const providerRes = await reassign(token, log.id, { mediaId: old.id })
+        expect(providerRes.statusCode).toBe(404)
+        expect(providerRes.body.message).toBe("Custom media not found")
     })
 })

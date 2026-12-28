@@ -167,8 +167,9 @@ export const deleteLogSchema = z.object({
 })
 export type DeleteLogInput = z.infer<typeof deleteLogSchema>
 
-/** Reassign a log to another catalogue item, described as a search result. */
-export const reassignLogMediaSchema = z.object({
-    mediaData: searchMediaSchema,
-})
+/** Reassign a log to another catalogue item (search result) or one of the user's custom media items. */
+export const reassignLogMediaSchema = z.union([
+    z.object({ mediaData: searchMediaSchema }),
+    z.object({ mediaId: uuidSchema }),
+])
 export type ReassignLogMediaInput = z.infer<typeof reassignLogMediaSchema>

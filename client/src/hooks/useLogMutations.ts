@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient, type QueryKey } from "@tanstack/react-query"
-import { createLog, deleteLog, editLog, reassignLogMedia } from "@/api/logs"
+import { createLog, deleteLog, editLog, reassignLogMedia, type ReassignLogTarget } from "@/api/logs"
 import { createMediaAndLog } from "@/api/media"
 import { fetchLogsQueryOptions } from "@/queryOptions/fetchLogsQueryOptions"
 import { fetchCollectionsQueryOptions } from "@/queryOptions/collectionQueryOptions"
@@ -124,7 +124,7 @@ export function useReassignLogMutation(
 ) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (item: MediaResult) => reassignLogMedia(logId, item),
+    mutationFn: (target: ReassignLogTarget) => reassignLogMedia(logId, target),
     onSuccess: (updated: Log) => {
       invalidateLogCaches(queryClient)
       opts?.onSuccess?.(updated)

@@ -15,6 +15,7 @@ vi.mock("@/api/logs", () => ({
   editLog: vi.fn().mockResolvedValue({}),
 }))
 vi.mock("@/api/media", () => ({
+  fetchMedias: vi.fn().mockResolvedValue([]),
   getMediaChildren: vi.fn().mockResolvedValue([]),
   createMediaAndLog: vi.fn().mockResolvedValue({}),
 }))
