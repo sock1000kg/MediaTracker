@@ -7,6 +7,7 @@ export function hasEntryContent(entry: EntryInput | undefined | null): entry is 
   return Boolean(
     entry.name?.trim() || entry.startedAt || entry.finishedAt || entry.note?.trim() ||
     entry.progressEpisodes != null || entry.progressChapters != null || entry.progressVolumes != null ||
+    entry.playtimeMinutes != null ||
     (ed && (ed.format?.trim() || ed.language?.trim()))
   )
 }
@@ -28,6 +29,10 @@ export function cleanEntry(entry: EntryInput): EntryInput {
     progressEpisodes: entry.progressEpisodes ?? null,
     progressChapters: entry.progressChapters ?? null,
     progressVolumes: entry.progressVolumes ?? null,
+    playtimeMinutes:
+      typeof entry.playtimeMinutes === "number" && Number.isInteger(entry.playtimeMinutes) && entry.playtimeMinutes >= 0
+        ? entry.playtimeMinutes
+        : null,
     note: entry.note?.trim() ? entry.note.trim() : null,
     edition: edition && Object.keys(edition).length > 0 ? edition : null,
   }

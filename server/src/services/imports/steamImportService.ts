@@ -58,7 +58,8 @@ export interface MappedSteamImportItem {
         loggedAt: Date | null
     }
     entry: {
-        startedAt: Date
+        startedAt?: Date | null
+        playtimeMinutes?: number
     } | null
 }
 
@@ -131,6 +132,13 @@ export function mapSteamGameToImportItem(
         : null
     const appIdStr = String(game.appid)
 
+    const entry = startedAt || isPlayed
+        ? {
+            ...(startedAt ? { startedAt } : {}),
+            ...(isPlayed ? { playtimeMinutes: Math.round(playtimeMin) } : {}),
+        }
+        : null
+
     return {
         appId: game.appid,
         mediaData: {
@@ -149,7 +157,7 @@ export function mapSteamGameToImportItem(
             notes: null,
             loggedAt: startedAt,
         },
-        entry: startedAt ? { startedAt } : null,
+        entry,
     }
 }
 

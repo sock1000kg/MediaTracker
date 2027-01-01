@@ -32,7 +32,7 @@ const SOURCE_LABELS: Record<ActivitySource, string> = {
   anilist: "AniList",
 }
 
-const IN_PROGRESS_LIMIT = 8
+const IN_PROGRESS_LIMIT = 10
 
 type SourceFilter = "all" | ActivitySource
 
@@ -118,8 +118,8 @@ export default function HomeSection() {
   const activityQueryOptions = fetchRecentActivityQueryOptions()
   const activityQuery = useQuery(activityQueryOptions)
 
-  const { openLog, dialog: activityLogDialog } = useSearchLogging(logs, [activityQueryOptions.queryKey])
-  const editMutation = useEditLogMutation({ extraInvalidate: [activityQueryOptions.queryKey] })
+  const { openLog, dialog: activityLogDialog } = useSearchLogging(logs)
+  const editMutation = useEditLogMutation()
   const liveEditingLog = useLiveLog(editingLog, logs)
 
   const inProgressAll = useMemo(() => {
@@ -229,6 +229,22 @@ export default function HomeSection() {
   const openInProgressLog = (log: Log) => {
     setEditingLog(log)
     setEditOpen(true)
+  }
+
+  const openActivityItem = (item: ActivityItem) => {
+    if (item.matchedLogId) {
+      const matched = logs.find((l) => l.id === item.matchedLogId)
+      if (matched) {
+        openInProgressLog(matched)
+        return
+      }
+    }
+    openLog(
+      item.mediaResult,
+      item.initialPlaytimeMinutes != null && item.initialPlaytimeMinutes > 0
+        ? { initialEntry: { playtimeMinutes: item.initialPlaytimeMinutes } }
+        : undefined
+    )
   }
 
   return (
@@ -466,7 +482,7 @@ export default function HomeSection() {
           {!activityQuery.isPending && !activityQuery.isError && visibleItems.length > 0 && (
             <div className="space-y-2.5">
               {visibleItems.map((item) => (
-                <ActivityRow key={item.id} item={item} onOpen={(entry) => openLog(entry.mediaResult)} />
+                <ActivityRow key={item.id} item={item} onOpen={openActivityItem} />
               ))}
             </div>
           )}

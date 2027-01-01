@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient, type QueryKey } from "@tanstack/react-query"
-import { createLog, deleteLog, editLog, reassignLogMedia } from "@/api/logs"
+import { createLog, deleteLog, editLog, reassignLogMedia, type ReassignLogTarget } from "@/api/logs"
 import { createMediaAndLog } from "@/api/media"
 import { fetchLogsQueryOptions } from "@/queryOptions/fetchLogsQueryOptions"
 import { fetchCollectionsQueryOptions } from "@/queryOptions/collectionQueryOptions"
@@ -7,6 +7,7 @@ import { mediaChildrenBaseKey } from "@/queryOptions/fetchMediaChildrenQueryOpti
 import { fetchTagsQueryOptions } from "@/queryOptions/fetchTagsQueryOptions"
 import { lettersBaseKey } from "@/queryOptions/letterQueryOptions"
 import { fetchMediasQueryOptions } from "@/queryOptions/fetchMediasQueryOptions"
+import { fetchRecentActivityQueryOptions } from "@/queryOptions/activityQueryOptions"
 import { isCompletingParent, watchChildCompletion } from "@/lib/childCompletionWatcher"
 import type { Log, Media } from "@/types/mainTypes"
 import type { MediaResult } from "@/types/search"
@@ -23,6 +24,7 @@ export function invalidateLogCaches(
   queryClient.invalidateQueries({ queryKey: mediaChildrenBaseKey })
   queryClient.invalidateQueries({ queryKey: fetchTagsQueryOptions().queryKey })
   queryClient.invalidateQueries({ queryKey: lettersBaseKey })
+  queryClient.invalidateQueries({ queryKey: fetchRecentActivityQueryOptions().queryKey })
   if (opts?.includeMedias) {
     queryClient.invalidateQueries({ queryKey: fetchMediasQueryOptions().queryKey })
   }
@@ -122,7 +124,7 @@ export function useReassignLogMutation(
 ) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (item: MediaResult) => reassignLogMedia(logId, item),
+    mutationFn: (target: ReassignLogTarget) => reassignLogMedia(logId, target),
     onSuccess: (updated: Log) => {
       invalidateLogCaches(queryClient)
       opts?.onSuccess?.(updated)

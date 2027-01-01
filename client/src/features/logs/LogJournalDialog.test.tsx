@@ -357,4 +357,46 @@ describe("LogJournalDialog", () => {
     expect(screen.getByLabelText("Started")).toHaveValue(getTodayString())
     expect(screen.getByLabelText("Finished")).toHaveValue(getTodayString())
   })
+
+  it("renders 'Hours played' for a game entry and converts decimal hours to playtimeMinutes on save", async () => {
+    const user = userEvent.setup()
+    const gameLog = baseLog({
+      media: { id: "m-game", title: "Hades", mediaType: { name: "game" } } as Log["media"],
+      entries: [entry({ id: "eg1", name: "Main run", playtimeMinutes: null })],
+    })
+    const { onOpenChange } = renderEdit(gameLog)
+
+    await user.click(screen.getByRole("button", { name: "Edit entry Main run" }))
+    const hoursInput = screen.getByLabelText("Hours played")
+    await user.type(hoursInput, "1.5")
+    await user.click(screen.getByRole("button", { name: "Done" }))
+    expect(screen.getByText(/1\.5h/)).toBeInTheDocument()
+
+    await user.click(screen.getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+    expect(writes()).toHaveLength(1)
+    const body = bodyOf(writes()[0])
+    expect(body.entries.update).toEqual([expect.objectContaining({ id: "eg1", playtimeMinutes: 90 })])
+  })
+
+  it("renders 'Playtime (min)' for a boardgame entry and saves playtimeMinutes", async () => {
+    const user = userEvent.setup()
+    const bgLog = baseLog({
+      media: { id: "m-bg", title: "Catan", mediaType: { name: "boardgame" } } as Log["media"],
+      entries: [entry({ id: "eb1", name: "Game night", playtimeMinutes: null })],
+    })
+    const { onOpenChange } = renderEdit(bgLog)
+
+    await user.click(screen.getByRole("button", { name: "Edit entry Game night" }))
+    const minInput = screen.getByLabelText("Playtime (min)")
+    await user.type(minInput, "90")
+    await user.click(screen.getByRole("button", { name: "Done" }))
+    expect(screen.getByText(/90 min/)).toBeInTheDocument()
+
+    await user.click(screen.getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+    expect(writes()).toHaveLength(1)
+    const body = bodyOf(writes()[0])
+    expect(body.entries.update).toEqual([expect.objectContaining({ id: "eb1", playtimeMinutes: 90 })])
+  })
 })

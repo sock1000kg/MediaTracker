@@ -1,7 +1,7 @@
 import type { StatLog } from "./stats"
 import { num, str, strList } from "./coerce"
 import { daysToFinish } from "./logView"
-import { newestEntry } from "./logEntries"
+import { newestEntry, sumPlaytimeMinutes } from "./logEntries"
 
 export interface TimeToFinishStat {
   count: number
@@ -265,6 +265,45 @@ export function computeMangaStats(logs: StatLog[]): MangaStats {
   }
 }
 
+/** Sums positive `entry.playtimeMinutes` across all entries of a log and returns hours, or null if none. */
+export function actualPlaytimeHours(log: StatLog): number | null {
+  const totalMin = sumPlaytimeMinutes(log.entries)
+  return totalMin !== null ? totalMin / 60 : null
+}
+
+export interface BoardGameStats {
+  statType: "boardgame"
+  completed: number
+  minutesPlayed: number | null
+  coverage: Coverage
+  timeToFinish: TimeToFinishStat
+}
+
+export function computeBoardGameStats(logs: StatLog[]): BoardGameStats {
+  const total = logs.length
+  let withPlaytime = 0
+  let sumMinutes = 0
+
+  for (const log of logs) {
+    const mins =
+      sumPlaytimeMinutes(log.entries) ??
+      num(log.media?.details?.playTimeMin) ??
+      num((log.media?.details as Record<string, unknown> | undefined)?.playingTime)
+    if (mins !== null && mins > 0) {
+      withPlaytime++
+      sumMinutes += mins
+    }
+  }
+
+  return {
+    statType: "boardgame",
+    completed: total,
+    minutesPlayed: withPlaytime > 0 ? Math.round(sumMinutes) : null,
+    coverage: { withData: withPlaytime, total },
+    timeToFinish: timeToFinish(logs),
+  }
+}
+
 export function computeGameStats(logs: StatLog[]): GameStats {
   const total = logs.length
   let withPlaytime = 0
@@ -272,7 +311,7 @@ export function computeGameStats(logs: StatLog[]): GameStats {
   const platformCounts = new Map<string, { name: string; count: number }>()
 
   for (const log of logs) {
-    const pt = num(log.media?.details?.avgPlaytimeHours) ?? num((log.media?.details as Record<string, unknown> | undefined)?.playtimeHours)
+    const pt = actualPlaytimeHours(log) ?? num(log.media?.details?.avgPlaytimeHours) ?? num((log.media?.details as Record<string, unknown> | undefined)?.playtimeHours)
     if (pt !== null && pt > 0) {
       withPlaytime++
       sumHours += pt
@@ -300,7 +339,7 @@ export function computeGameStats(logs: StatLog[]): GameStats {
   return {
     statType: "game",
     completed: total,
-    estimatedHours: withPlaytime > 0 ? sumHours : null,
+    estimatedHours: withPlaytime > 0 ? Math.round(sumHours * 10) / 10 : null,
     coverage: { withData: withPlaytime, total },
     topPlatforms,
     timeToFinish: timeToFinish(logs),

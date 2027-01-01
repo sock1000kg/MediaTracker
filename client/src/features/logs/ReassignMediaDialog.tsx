@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { SegmentedControl } from "@/components/ui/segmented-control"
 import { Cover } from "@/components/media-view/Cover"
 import {
   searchAlbums,
@@ -15,10 +16,11 @@ import {
   searchTracks,
   searchTv,
 } from "@/api/search"
-import { aspectForMedia } from "@/lib/mediaView"
+import { aspectForMedia, type CoverAspect } from "@/lib/mediaView"
 import { matchedEditionLabel } from "@/lib/resultView"
 import { findLogForResult } from "@/lib/utils"
 import { useReassignLogMutation } from "@/hooks/useLogMutations"
+import { fetchMediasQueryOptions } from "@/queryOptions/fetchMediasQueryOptions"
 import type { Log } from "@/types/mainTypes"
 import type { MediaResult } from "@/types/search"
 
@@ -82,8 +84,74 @@ interface ReassignMediaDialogProps {
   onReassigned?: (updated: Log) => void
 }
 
+const SOURCE_MODE_OPTIONS = [
+  { value: "provider", label: "Provider" },
+  { value: "custom", label: "My custom media" },
+] as const
+
+interface ReassignResultRowProps {
+  id: string
+  title: string
+  year?: string | number | null
+  imageUrl?: string | null
+  aspect: CoverAspect
+  subtitle?: string | null
+  creator?: string | null
+  originalTitle?: string | null
+  description?: string | null
+  current: boolean
+  disabled: boolean
+  onSelect: () => void
+}
+
+function ReassignResultRow({
+  id,
+  title,
+  year,
+  imageUrl,
+  aspect,
+  subtitle,
+  creator,
+  originalTitle,
+  description,
+  current,
+  disabled,
+  onSelect,
+}: ReassignResultRowProps) {
+  return (
+    <div className="flex items-start gap-3 rounded-md p-2 hover:bg-muted/50">
+      <div className="shrink-0 overflow-hidden rounded-md">
+        <Cover id={id} title={title} imageUrl={imageUrl} aspect={aspect} size="row" />
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-medium [overflow-wrap:anywhere]">
+          {title}
+          {year ? <span className="text-muted-foreground"> ({year})</span> : null}
+        </p>
+        {subtitle && <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{subtitle}</p>}
+        {creator && <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{creator}</p>}
+        {originalTitle && originalTitle !== title && (
+          <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{originalTitle}</p>
+        )}
+        {description && <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{description}</p>}
+      </div>
+      <Button
+        type="button"
+        size="sm"
+        variant={current ? "ghost" : "outline"}
+        disabled={current || disabled}
+        onClick={onSelect}
+      >
+        {current ? "Current" : "Select"}
+      </Button>
+    </div>
+  )
+}
+
 export function ReassignMediaDialog({ log, open, onOpenChange, onReassigned }: ReassignMediaDialogProps) {
+  const [sourceMode, setSourceMode] = useState<"provider" | "custom">("provider")
   const [query, setQuery] = useState(log.media.title)
+  const [customQuery, setCustomQuery] = useState("")
   const [year, setYear] = useState("")
   const [submitted, setSubmitted] = useState<{ query: string; year: string }>({
     query: log.media.title,
@@ -93,7 +161,9 @@ export function ReassignMediaDialog({ log, open, onOpenChange, onReassigned }: R
 
   useEffect(() => {
     if (!open) return
+    setSourceMode("provider")
     setQuery(log.media.title)
+    setCustomQuery("")
     setYear("")
     setSubmitted({ query: log.media.title, year: "" })
     setError(null)
@@ -112,10 +182,37 @@ export function ReassignMediaDialog({ log, open, onOpenChange, onReassigned }: R
       const yearNum = submitted.year ? Number(submitted.year) : undefined
       return providerConfig.search(submitted.query, yearNum, subtype, signal)
     },
-    enabled: open && canReassignMediaType(mediaType, subtype) && submitted.query.trim().length > 0,
+    enabled:
+      open &&
+      sourceMode === "provider" &&
+      canReassignMediaType(mediaType, subtype) &&
+      submitted.query.trim().length > 0,
+  })
+
+  const {
+    data: allMedias = [],
+    isLoading: isCustomLoading,
+    isError: isCustomError,
+  } = useQuery({
+    ...fetchMediasQueryOptions(),
+    enabled: open && sourceMode === "custom",
   })
 
   const results = data?.results ?? []
+  const customMediasOfType = allMedias.filter(
+    (m) => !m.provider && m.mediaType?.name?.toLowerCase() === mediaType
+  )
+  const normalizedCustomQuery = customQuery.trim().toLowerCase()
+  const filteredCustomMedias = normalizedCustomQuery
+    ? customMediasOfType.filter((m) => {
+        if (m.title.toLowerCase().includes(normalizedCustomQuery)) return true
+        if (m.creator?.toLowerCase().includes(normalizedCustomQuery)) return true
+        if (m.altTitles?.some((alt) => alt.title.toLowerCase().includes(normalizedCustomQuery))) {
+          return true
+        }
+        return false
+      })
+    : customMediasOfType
 
   const mutation = useReassignLogMutation(log.id, {
     onSuccess: (updated) => {
@@ -130,6 +227,7 @@ export function ReassignMediaDialog({ log, open, onOpenChange, onReassigned }: R
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
+    if (sourceMode === "custom") return
     const q = query.trim()
     if (!q) return
     setError(null)
@@ -137,6 +235,66 @@ export function ReassignMediaDialog({ log, open, onOpenChange, onReassigned }: R
   }
 
   const isCurrent = (item: MediaResult) => Boolean(item.sourceId && findLogForResult([log], item))
+
+  const renderResults = () => {
+    if (sourceMode === "custom") {
+      if (isCustomLoading) return <p className="font-hand text-lg text-muted-foreground">Loading…</p>
+      if (isCustomError) return <p className="text-sm text-destructive">Failed to load custom media.</p>
+      if (customMediasOfType.length === 0) {
+        return (
+          <p className="text-sm text-muted-foreground">
+            No custom media of this type yet. Create one in Media first.
+          </p>
+        )
+      }
+      if (filteredCustomMedias.length === 0) return <p className="text-sm text-muted-foreground">No matches found.</p>
+      return filteredCustomMedias.map((m) => (
+        <ReassignResultRow
+          key={m.id}
+          id={m.id}
+          title={m.title}
+          year={m.year}
+          imageUrl={m.imageUrl}
+          aspect={aspectForMedia(m)}
+          creator={m.creator}
+          description={m.description}
+          current={m.id === log.media.id}
+          disabled={mutation.isPending}
+          onSelect={() => {
+            setError(null)
+            mutation.mutate({ mediaId: m.id })
+          }}
+        />
+      ))
+    }
+
+    if ((isLoading || isFetching) && results.length === 0) {
+      return <p className="font-hand text-lg text-muted-foreground">Searching…</p>
+    }
+    if (isError) return <p className="text-sm text-destructive">Search failed. Try another title.</p>
+    if (results.length === 0) return <p className="text-sm text-muted-foreground">No matches found.</p>
+
+    return results.map((item) => (
+      <ReassignResultRow
+        key={`${item.source}:${item.sourceId}`}
+        id={item.sourceId}
+        title={item.title}
+        year={item.year}
+        imageUrl={item.imageUrl}
+        aspect={aspectForMedia({ mediaType: { name: item.mediaType }, subtype: item.subtype })}
+        subtitle={matchedEditionLabel(item)}
+        creator={item.creator}
+        originalTitle={item.originalTitle}
+        description={item.description}
+        current={isCurrent(item)}
+        disabled={mutation.isPending}
+        onSelect={() => {
+          setError(null)
+          mutation.mutate(item)
+        }}
+      />
+    ))
+  }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -149,6 +307,17 @@ export function ReassignMediaDialog({ log, open, onOpenChange, onReassigned }: R
           </DialogDescription>
         </DialogHeader>
 
+        <SegmentedControl
+          ariaLabel="Match source"
+          tone="card"
+          options={SOURCE_MODE_OPTIONS}
+          value={sourceMode}
+          onChange={(next) => {
+            setError(null)
+            setSourceMode(next)
+          }}
+        />
+
         <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
           <div className="min-w-0 flex-1">
             <label htmlFor="reassign-title" className="block text-xs uppercase tracking-wider text-muted-foreground">
@@ -157,12 +326,14 @@ export function ReassignMediaDialog({ log, open, onOpenChange, onReassigned }: R
             <Input
               id="reassign-title"
               aria-label={titleLabel}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search title…"
+              value={sourceMode === "custom" ? customQuery : query}
+              onChange={(e) =>
+                sourceMode === "custom" ? setCustomQuery(e.target.value) : setQuery(e.target.value)
+              }
+              placeholder={sourceMode === "custom" ? "Filter custom media…" : "Search title…"}
             />
           </div>
-          {supportsYear && (
+          {sourceMode === "provider" && supportsYear && (
             <div className="w-24">
               <label htmlFor="reassign-year" className="block text-xs uppercase tracking-wider text-muted-foreground">
                 Year
@@ -177,9 +348,11 @@ export function ReassignMediaDialog({ log, open, onOpenChange, onReassigned }: R
               />
             </div>
           )}
-          <Button type="submit" disabled={!query.trim()}>
-            Search
-          </Button>
+          {sourceMode === "provider" && (
+            <Button type="submit" disabled={!query.trim()}>
+              Search
+            </Button>
+          )}
         </form>
 
         {error && (
@@ -189,59 +362,7 @@ export function ReassignMediaDialog({ log, open, onOpenChange, onReassigned }: R
         )}
 
         <div className="max-h-[50vh] space-y-2 overflow-y-auto py-2">
-          {(isLoading || isFetching) && results.length === 0 ? (
-            <p className="font-hand text-lg text-muted-foreground">Searching…</p>
-          ) : isError ? (
-            <p className="text-sm text-destructive">Search failed. Try another title.</p>
-          ) : results.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No matches found.</p>
-          ) : (
-            results.map((item) => {
-              const current = isCurrent(item)
-              const aspect = aspectForMedia({
-                mediaType: { name: item.mediaType },
-                subtype: item.subtype,
-              })
-              const editionSubtitle = matchedEditionLabel(item)
-              return (
-                <div key={`${item.source}:${item.sourceId}`} className="flex items-start gap-3 rounded-md p-2 hover:bg-muted/50">
-                  <div className="shrink-0 overflow-hidden rounded-md">
-                    <Cover id={item.sourceId} title={item.title} imageUrl={item.imageUrl} aspect={aspect} size="row" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium [overflow-wrap:anywhere]">
-                      {item.title}
-                      {item.year ? <span className="text-muted-foreground"> ({item.year})</span> : null}
-                    </p>
-                    {editionSubtitle && (
-                      <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{editionSubtitle}</p>
-                    )}
-                    {item.creator && (
-                      <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{item.creator}</p>
-                    )}
-                    {item.originalTitle && item.originalTitle !== item.title && (
-                      <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{item.originalTitle}</p>
-                    )}
-                    {item.description && (
-                      <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{item.description}</p>
-                    )}
-                  </div>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={current ? "ghost" : "outline"}
-                    disabled={current || mutation.isPending}
-                    onClick={() => {
-                      setError(null)
-                      mutation.mutate(item)
-                    }}
-                  >
-                    {current ? "Current" : "Select"}
-                  </Button>
-                </div>
-              )
-            })
-          )}
+          {renderResults()}
         </div>
       </DialogContent>
     </Dialog>

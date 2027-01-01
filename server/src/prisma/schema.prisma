@@ -230,6 +230,7 @@ model LogEntry {
   progressEpisodes  Int?
   progressChapters  Int?
   progressVolumes   Int?
+  playtimeMinutes   Int?
   note              String?
   name              String?   // what you read or watched this time (a title, or any label)
   edition           Json?     // { format?, language? }, validated by editionSchema

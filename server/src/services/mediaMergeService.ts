@@ -180,9 +180,11 @@ export async function mergeMediaInto(fromId: string, intoId: string, tx: DbClien
     await tx.media.delete({ where: { id: fromId } })
 }
 
+const IMPORT_ID_PROVIDERS = ["letterboxd", "steam"] as const
+
 /**
- * Moves Letterboxd external ids from a system-owned media row onto `targetMediaId` so future re-imports
- * resolve to the reassigned item, and removes a bare `provider: "letterboxd"` orphan when no logs remain.
+ * Moves import external ids (Letterboxd, Steam) from a system-owned media row onto `targetMediaId` so future
+ * re-imports resolve to the reassigned item, and removes a bare import-provider orphan when no logs remain.
  */
 export async function transferImportExternalIds(
     fromMedia: { id: string; userId: string | null; provider: string | null; providerId: string | null },
@@ -193,15 +195,16 @@ export async function transferImportExternalIds(
     if (!system || fromMedia.userId !== system.id) return
 
     await tx.mediaExternalId.updateMany({
-        where: { mediaId: fromMedia.id, provider: "letterboxd" },
+        where: { mediaId: fromMedia.id, provider: { in: [...IMPORT_ID_PROVIDERS] } },
         data: { mediaId: targetMediaId },
     })
 
-    if (fromMedia.provider !== "letterboxd") return
+    const importProvider = IMPORT_ID_PROVIDERS.find((p) => p === fromMedia.provider)
+    if (!importProvider) return
 
     if (fromMedia.providerId) {
         await tx.mediaExternalId.createMany({
-            data: [{ mediaId: targetMediaId, provider: "letterboxd", externalId: fromMedia.providerId }],
+            data: [{ mediaId: targetMediaId, provider: importProvider, externalId: fromMedia.providerId }],
             skipDuplicates: true,
         })
     }

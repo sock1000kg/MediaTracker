@@ -30,6 +30,8 @@ const USER_ID = "018f0000-0000-7000-8000-000000000042"
 describe("activityFeedService", () => {
     beforeEach(() => {
         jest.restoreAllMocks()
+        jest.spyOn(prisma.mediaExternalId, "findMany").mockResolvedValue([])
+        jest.spyOn(prisma.media, "findMany").mockResolvedValue([])
         listenBrainzLimiter.reset()
         steamLimiter.reset()
         anilistLimiter.reset()
@@ -101,8 +103,9 @@ describe("activityFeedService", () => {
             creator: "Radiohead",
             imageUrl: "https://coverartarchive.org/release-group/rg-ok-computer/front-250",
             externalId: { provider: "musicbrainz", id: "rg-ok-computer" },
-            subtitle: "2 listens",
+            subtitle: "2 tracks · 2 listens",
             activityAt: new Date(1_700_000_200 * 1000).toISOString(),
+            matchedLogId: null,
             mediaResult: {
                 mediaType: "music",
                 subtype: "album",
@@ -127,6 +130,236 @@ describe("activityFeedService", () => {
                 sourceId: "",
             },
         })
+    })
+
+    test("emits subtype track for single-track release and keeps cover art", async () => {
+        jest.spyOn(global, "fetch").mockResolvedValueOnce(
+            jsonResponse({
+                payload: {
+                    listens: [
+                        {
+                            listened_at: 1_700_000_300,
+                            track_metadata: {
+                                artist_name: "Claude Debussy",
+                                release_name: "Clair de Lune",
+                                track_name: "Clair de Lune",
+                                mbid_mapping: {
+                                    recording_mbid: "rec-clair-de-lune",
+                                    caa_release_mbid: "caa-rel-clair",
+                                    release_mbid: "rel-clair",
+                                },
+                            },
+                        },
+                        {
+                            listened_at: 1_700_000_250,
+                            track_metadata: {
+                                artist_name: "Claude Debussy",
+                                release_name: "Clair de Lune",
+                                track_name: "Clair de Lune",
+                                mbid_mapping: {
+                                    recording_mbid: "rec-clair-de-lune",
+                                    caa_release_mbid: "caa-rel-clair",
+                                    release_mbid: "rel-clair",
+                                },
+                            },
+                        },
+                    ],
+                },
+            })
+        )
+
+        const items = await fetchListenBrainzRecent("alice")
+        expect(items).toHaveLength(1)
+        expect(items[0]).toMatchObject({
+            id: "lb:rec-clair-de-lune",
+            source: "listenbrainz",
+            mediaType: "music",
+            subtype: "track",
+            title: "Clair de Lune",
+            creator: "Claude Debussy",
+            imageUrl: "https://coverartarchive.org/release/caa-rel-clair/front-250",
+            externalId: { provider: "musicbrainz", id: "rec-clair-de-lune" },
+            subtitle: "2 listens",
+            alreadyLogged: false,
+            matchedLogId: null,
+            mediaResult: {
+                mediaType: "music",
+                subtype: "track",
+                source: "musicbrainz",
+                sourceId: "rec-clair-de-lune",
+                externalIds: [{ provider: "musicbrainz", id: "rec-clair-de-lune" }],
+            },
+        })
+    })
+
+    test("never falls back to release_mbid as album sourceId when release_group_mbid is absent", async () => {
+        jest.spyOn(global, "fetch").mockResolvedValueOnce(
+            jsonResponse({
+                payload: {
+                    listens: [
+                        {
+                            listened_at: 1_700_000_300,
+                            track_metadata: {
+                                artist_name: "Radiohead",
+                                release_name: "In Rainbows",
+                                track_name: "15 Step",
+                                mbid_mapping: {
+                                    release_mbid: "rel-in-rainbows",
+                                    caa_release_mbid: "caa-in-rainbows",
+                                },
+                            },
+                        },
+                        {
+                            listened_at: 1_700_000_200,
+                            track_metadata: {
+                                artist_name: "Radiohead",
+                                release_name: "In Rainbows",
+                                track_name: "Bodysnatchers",
+                                mbid_mapping: {
+                                    release_mbid: "rel-in-rainbows",
+                                    caa_release_mbid: "caa-in-rainbows",
+                                },
+                            },
+                        },
+                    ],
+                },
+            })
+        )
+
+        const items = await fetchListenBrainzRecent("alice")
+        expect(items).toHaveLength(1)
+        expect(items[0]).toMatchObject({
+            subtype: "album",
+            title: "In Rainbows",
+            subtitle: "2 tracks · 2 listens",
+            externalId: null,
+            imageUrl: "https://coverartarchive.org/release/caa-in-rainbows/front-250",
+            mediaResult: {
+                mediaType: "music",
+                subtype: "album",
+                source: "musicbrainz",
+                sourceId: "",
+            },
+        })
+        expect(items[0].mediaResult.externalIds).toBeUndefined()
+    })
+
+    test("picks the most frequent release_name and artist_name when a grouped album has a guest-track newest listen", async () => {
+        jest.spyOn(global, "fetch").mockResolvedValueOnce(
+            jsonResponse({
+                payload: {
+                    listens: [
+                        {
+                            listened_at: 1_700_000_500,
+                            track_metadata: {
+                                artist_name: "meganeko",
+                                release_name: "The Cyber Grind",
+                                track_name: "The Cyber Grind",
+                                mbid_mapping: { release_mbid: "rel-ultrakill" },
+                            },
+                        },
+                        {
+                            listened_at: 1_700_000_400,
+                            track_metadata: {
+                                artist_name: "Heaven Pierce Her",
+                                release_name: "ULTRAKILL: Infinite Hyperdeath",
+                                track_name: "Into the Fire",
+                                mbid_mapping: { release_mbid: "rel-ultrakill" },
+                            },
+                        },
+                        {
+                            listened_at: 1_700_000_300,
+                            track_metadata: {
+                                artist_name: "Heaven Pierce Her",
+                                release_name: "ULTRAKILL: Infinite Hyperdeath",
+                                track_name: "Unstoppable Force",
+                                mbid_mapping: { release_mbid: "rel-ultrakill" },
+                            },
+                        },
+                    ],
+                },
+            })
+        )
+
+        const items = await fetchListenBrainzRecent("alice")
+        expect(items).toHaveLength(1)
+        expect(items[0]).toMatchObject({
+            subtype: "album",
+            title: "ULTRAKILL: Infinite Hyperdeath",
+            creator: "Heaven Pierce Her",
+            subtitle: "3 tracks · 3 listens",
+        })
+    })
+
+    test("getRecentActivity matches alreadyLogged by subtype and sets matchedLogId", async () => {
+        jest.spyOn(prisma.user, "findUnique").mockResolvedValue({
+            preferences: {
+                handles: {
+                    listenbrainz: "alice",
+                },
+            },
+        } as never)
+        jest.spyOn(prisma.userLogs, "findMany").mockResolvedValue([
+            {
+                id: "log-clair-track",
+                media: {
+                    title: "Clair de Lune",
+                    subtype: "track",
+                    provider: "musicbrainz",
+                    providerId: null,
+                    mediaType: { name: "music" },
+                    externalIds: [],
+                },
+            },
+        ] as never)
+
+        jest.spyOn(global, "fetch").mockResolvedValueOnce(
+            jsonResponse({
+                payload: {
+                    listens: [
+                        // Album titled "Clair de Lune" with 2 distinct tracks -> must NOT match track log
+                        {
+                            listened_at: 1_700_000_500,
+                            track_metadata: {
+                                artist_name: "Claude Debussy",
+                                release_name: "Clair de Lune",
+                                track_name: "Movement I",
+                            },
+                        },
+                        {
+                            listened_at: 1_700_000_450,
+                            track_metadata: {
+                                artist_name: "Claude Debussy",
+                                release_name: "Clair de Lune",
+                                track_name: "Movement II",
+                            },
+                        },
+                        // Track titled "Clair de Lune" -> MUST match track log
+                        {
+                            listened_at: 1_700_000_300,
+                            track_metadata: {
+                                artist_name: "Claude Debussy",
+                                track_name: "Clair de Lune",
+                            },
+                        },
+                    ],
+                },
+            })
+        )
+
+        const result = await getRecentActivity(USER_ID)
+        expect(result.items).toHaveLength(2)
+
+        const albumItem = result.items.find((i) => i.subtype === "album")!
+        const trackItem = result.items.find((i) => i.subtype === "track")!
+
+        expect(albumItem.title).toBe("Clair de Lune")
+        expect(albumItem.alreadyLogged).toBe(false)
+        expect(albumItem.matchedLogId).toBeNull()
+
+        expect(trackItem.title).toBe("Clair de Lune")
+        expect(trackItem.alreadyLogged).toBe(true)
+        expect(trackItem.matchedLogId).toBe("log-clair-track")
     })
 
     test("maps Steam recently played games", async () => {
@@ -247,8 +480,10 @@ describe("activityFeedService", () => {
         jest.spyOn(prisma.userAPIKey, "findFirst").mockResolvedValue(null)
         jest.spyOn(prisma.userLogs, "findMany").mockResolvedValue([
             {
+                id: "log-frieren",
                 media: {
                     title: "Some Other Title",
+                    subtype: null,
                     provider: "anilist",
                     providerId: "anime-154587",
                     mediaType: { name: "anime" },
@@ -256,8 +491,10 @@ describe("activityFeedService", () => {
                 },
             },
             {
+                id: "log-ok-computer",
                 media: {
                     title: "OK Computer",
+                    subtype: "track",
                     provider: "openlibrary",
                     providerId: null,
                     mediaType: { name: "music" },
@@ -337,8 +574,11 @@ describe("activityFeedService", () => {
             "anilist:anime-999",
         ])
         expect(result.items[0].alreadyLogged).toBe(true) // matched by externalId
-        expect(result.items[1].alreadyLogged).toBe(true) // matched by (mediaType, normalized title)
+        expect(result.items[0].matchedLogId).toBe("log-frieren")
+        expect(result.items[1].alreadyLogged).toBe(true) // matched by (mediaType, subtype, normalized title)
+        expect(result.items[1].matchedLogId).toBe("log-ok-computer")
         expect(result.items[2].alreadyLogged).toBe(false)
+        expect(result.items[2].matchedLogId).toBeNull()
     })
 
     test("getRecentActivity isolates upstream 503 failure on one source", async () => {
@@ -401,8 +641,10 @@ describe("activityFeedService", () => {
         } as never)
         jest.spyOn(prisma.userLogs, "findMany").mockResolvedValue([
             {
+                id: "log-mal-5114",
                 media: {
                     title: "Hagane no Renkinjutsushi: Fullmetal Alchemist",
+                    subtype: null,
                     provider: "mal",
                     providerId: "5114",
                     mediaType: { name: "anime" },
@@ -446,6 +688,7 @@ describe("activityFeedService", () => {
             { provider: "mal", id: "5114" },
         ])
         expect(result.items[0].alreadyLogged).toBe(true)
+        expect(result.items[0].matchedLogId).toBe("log-mal-5114")
     })
 
     test("getRecentActivity returns empty items and unconfigured statuses when no handles set", async () => {
@@ -459,6 +702,123 @@ describe("activityFeedService", () => {
             listenbrainz: { configured: false, status: "unconfigured" },
             steam: { configured: false, status: "unconfigured" },
             anilist: { configured: false, status: "unconfigured" },
+        })
+    })
+
+    test("getRecentActivity prefers matched log media title and non-null imageUrl", async () => {
+        jest.spyOn(prisma.user, "findUnique").mockResolvedValue({
+            preferences: {
+                handles: {
+                    steam: "76561198000000000",
+                },
+            },
+        } as never)
+        jest.spyOn(prisma.userAPIKey, "findFirst").mockResolvedValue({
+            id: "key-1",
+            userId: USER_ID,
+            service: "steam",
+            key: encryptKey("test-steam-api-key"),
+            created_at: new Date(),
+        })
+        jest.spyOn(prisma.userLogs, "findMany").mockResolvedValue([
+            {
+                id: "log-peak-rawg",
+                media: {
+                    title: "PEAK.",
+                    imageUrl: "https://media.rawg.io/media/games/peak-cover.jpg",
+                    subtype: null,
+                    provider: "rawg",
+                    providerId: "99999",
+                    mediaType: { name: "game" },
+                    externalIds: [{ provider: "steam", externalId: "3527290" }],
+                },
+            },
+            {
+                id: "log-no-cover",
+                media: {
+                    title: "Portal 2 (Custom)",
+                    imageUrl: null,
+                    subtype: null,
+                    provider: "steam",
+                    providerId: "620",
+                    mediaType: { name: "game" },
+                    externalIds: [],
+                },
+            },
+        ] as never)
+
+        jest.spyOn(global, "fetch").mockResolvedValueOnce(
+            jsonResponse({
+                response: {
+                    total_count: 2,
+                    games: [
+                        { appid: 3527290, name: "PEAK", playtime_2weeks: 120 },
+                        { appid: 620, name: "Portal 2", playtime_2weeks: 60 },
+                    ],
+                },
+            })
+        )
+
+        const result = await getRecentActivity(USER_ID)
+        expect(result.items).toHaveLength(2)
+
+        const peak = result.items.find((i) => i.id === "steam:3527290")!
+        expect(peak.alreadyLogged).toBe(true)
+        expect(peak.matchedLogId).toBe("log-peak-rawg")
+        expect(peak.title).toBe("PEAK.")
+        expect(peak.imageUrl).toBe("https://media.rawg.io/media/games/peak-cover.jpg")
+
+        const portal = result.items.find((i) => i.id === "steam:620")!
+        expect(portal.alreadyLogged).toBe(true)
+        expect(portal.matchedLogId).toBe("log-no-cover")
+        expect(portal.title).toBe("Portal 2 (Custom)")
+        expect(portal.imageUrl).toBe("https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/620/library_600x900.jpg")
+    })
+
+    test("getRecentActivity enriches unlogged items from shared catalog MediaExternalId matches", async () => {
+        jest.spyOn(prisma.user, "findUnique").mockResolvedValueOnce({
+            preferences: { handles: { steam: "76561198000000001" } },
+        } as never)
+        jest.spyOn(prisma.userAPIKey, "findFirst").mockResolvedValueOnce({
+            id: "key-1",
+            userId: USER_ID,
+            service: "steam",
+            key: encryptKey("steam-key-123"),
+            created_at: new Date(),
+        })
+        jest.spyOn(prisma.userLogs, "findMany").mockResolvedValueOnce([] as never)
+        jest.spyOn(prisma.mediaExternalId, "findMany").mockResolvedValueOnce([
+            {
+                provider: "steam",
+                externalId: "3527290",
+                media: {
+                    id: "media-peak-rawg",
+                    title: "PEAK.",
+                    imageUrl: "https://media.rawg.io/media/games/peak-cover.jpg",
+                    provider: "rawg",
+                    providerId: "game-1000",
+                },
+            },
+        ] as never)
+
+        jest.spyOn(global, "fetch").mockResolvedValueOnce(
+            jsonResponse({
+                response: {
+                    total_count: 1,
+                    games: [{ appid: 3527290, name: "PEAK", playtime_2weeks: 120, playtime_forever: 240 }],
+                },
+            })
+        )
+
+        const result = await getRecentActivity(USER_ID)
+        expect(result.items).toHaveLength(1)
+        expect(result.items[0]).toMatchObject({
+            id: "steam:3527290",
+            alreadyLogged: false,
+            matchedLogId: null,
+            title: "PEAK.",
+            imageUrl: "https://media.rawg.io/media/games/peak-cover.jpg",
+            initialPlaytimeMinutes: 240,
         })
     })
 })

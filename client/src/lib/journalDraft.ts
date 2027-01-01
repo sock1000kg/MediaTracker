@@ -27,6 +27,7 @@ export function entryToDraft(entry: LogEntry): EntryInput {
     progressEpisodes: entry.progressEpisodes,
     progressChapters: entry.progressChapters,
     progressVolumes: entry.progressVolumes,
+    playtimeMinutes: entry.playtimeMinutes,
     note: entry.note,
     edition: entry.edition ?? {},
   }

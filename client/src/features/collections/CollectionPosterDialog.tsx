@@ -7,7 +7,7 @@ import {
   renderCollectionPosterCanvas,
   type PosterGridMode,
 } from "@/lib/collectionExport"
-import type { ExportTheme } from "@/lib/exportCanvas"
+import type { ExportCoverFit, ExportTheme } from "@/lib/exportCanvas"
 import type { CollectionDetail } from "@/types/mainTypes"
 
 export interface CollectionPosterDialogProps {
@@ -61,10 +61,12 @@ export function CollectionPosterDialog({
       canvas: HTMLCanvasElement,
       coversMap: Map<string, HTMLImageElement | null>,
       theme: ExportTheme,
+      coverFit: ExportCoverFit,
     ) => {
       renderCollectionPosterCanvas(canvas, posterData, coversMap, {
         theme,
         grid,
+        coverFit,
         showTitles,
         showRatings,
         showRanks,

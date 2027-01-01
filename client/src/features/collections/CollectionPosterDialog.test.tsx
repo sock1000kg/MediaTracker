@@ -93,6 +93,8 @@ describe("CollectionPosterDialog", () => {
     expect(screen.getByRole("button", { name: "3×3" })).toBeTruthy()
     expect(screen.getByRole("button", { name: "4×4" })).toBeTruthy()
     expect(screen.getByRole("button", { name: "5×5" })).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Crop" })).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Fit" })).toBeTruthy()
     expect(screen.getByRole("button", { name: "Paper" })).toBeTruthy()
     expect(screen.getByRole("button", { name: "Lamplight" })).toBeTruthy()
 
@@ -134,6 +136,10 @@ describe("CollectionPosterDialog", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "3×3" }))
     expect(screen.getByRole("button", { name: "3×3" }).getAttribute("aria-pressed")).toBe("true")
+
+    expect(screen.getByRole("button", { name: "Crop" }).getAttribute("aria-pressed")).toBe("true")
+    fireEvent.click(screen.getByRole("button", { name: "Fit" }))
+    expect(screen.getByRole("button", { name: "Fit" }).getAttribute("aria-pressed")).toBe("true")
 
     fireEvent.click(screen.getByRole("button", { name: "Lamplight" }))
     expect(screen.getByRole("button", { name: "Lamplight" }).getAttribute("aria-pressed")).toBe("true")

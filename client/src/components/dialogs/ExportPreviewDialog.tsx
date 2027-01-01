@@ -14,6 +14,7 @@ import { SegmentedControl } from "@/components/ui/segmented-control"
 import {
   downloadCanvasPng,
   loadCoverImages,
+  type ExportCoverFit,
   type ExportTheme,
 } from "@/lib/exportCanvas"
 import { getThemePref, resolveDark } from "@/lib/theme"
@@ -36,6 +37,7 @@ export interface ExportPreviewDialogProps {
     canvas: HTMLCanvasElement,
     coversMap: Map<string, HTMLImageElement | null>,
     theme: ExportTheme,
+    coverFit: ExportCoverFit,
   ) => void
   controls?: ReactNode
   controlsAfterTheme?: ReactNode
@@ -60,6 +62,7 @@ export function ExportPreviewDialog({
 }: ExportPreviewDialogProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const [theme, setTheme] = useState<ExportTheme>(initialExportTheme)
+  const [coverFit, setCoverFit] = useState<ExportCoverFit>("cover")
   const [isLoadingCovers, setIsLoadingCovers] = useState(false)
   const [coversMap, setCoversMap] = useState<Map<string, HTMLImageElement | null>>(() => new Map())
 
@@ -98,14 +101,14 @@ export function ExportPreviewDialog({
     }
   }, [open, coverItems])
 
-  // Render preview canvas whenever covers, theme, or render function change
+  // Render preview canvas whenever covers, theme, cover fit, or render function change
   useEffect(() => {
     if (!open) return
     let cancelled = false
 
     const draw = () => {
       if (cancelled || !canvasRef.current) return
-      renderCanvas(canvasRef.current, coversMap, theme)
+      renderCanvas(canvasRef.current, coversMap, theme, coverFit)
     }
 
     draw()
@@ -117,7 +120,7 @@ export function ExportPreviewDialog({
     return () => {
       cancelled = true
     }
-  }, [open, coversMap, theme, renderCanvas])
+  }, [open, coversMap, theme, coverFit, renderCanvas])
 
   const handleDownload = () => {
     if (!canvasRef.current) return
@@ -135,6 +138,20 @@ export function ExportPreviewDialog({
         <div className="grid gap-4 sm:grid-cols-[minmax(0,220px)_1fr] sm:items-start">
           <div className="flex flex-col gap-4">
             {controls}
+
+            <div className="flex flex-col gap-1.5">
+              <span className="text-xs font-medium text-muted-foreground">Cover fit</span>
+              <SegmentedControl
+                ariaLabel="Cover fit"
+                tone="card"
+                value={coverFit}
+                onChange={setCoverFit}
+                options={[
+                  { value: "cover", label: "Crop" },
+                  { value: "contain", label: "Fit" },
+                ]}
+              />
+            </div>
 
             <div className="flex flex-col gap-1.5">
               <span className="text-xs font-medium text-muted-foreground">Theme</span>

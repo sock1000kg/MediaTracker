@@ -1,4 +1,4 @@
-import { planEntries, PoolEntry, ImportEntry } from '@/services/imports/entryPlan.js'
+import { hasEntryContent, planEntries, PoolEntry, ImportEntry } from '@/services/imports/entryPlan.js'
 
 const d = (s: string) => new Date(`${s}T00:00:00Z`)
 const existing = (id: string, startedAt: string | null, finishedAt: string | null, extra: Partial<PoolEntry> = {}): PoolEntry => ({
@@ -10,6 +10,7 @@ const existing = (id: string, startedAt: string | null, finishedAt: string | nul
     progressEpisodes: null,
     progressChapters: null,
     progressVolumes: null,
+    playtimeMinutes: null,
     ...extra,
 })
 
@@ -74,5 +75,22 @@ describe('planEntries: the entry match rule on re-import', () => {
     it('stops adding entries at the room it was given', () => {
         const rows = [1, 2, 3].map(n => ({ finishedAt: d(`2024-0${n}-01`) }))
         expect(planEntries([], rows, 2).creates).toHaveLength(2)
+    })
+
+    it('treats playtimeMinutes as entry content and gap-fills only when null', () => {
+        expect(hasEntryContent({ playtimeMinutes: 120 })).toBe(true)
+        expect(hasEntryContent({ playtimeMinutes: 0 })).toBe(true)
+
+        const created = planEntries([], [{ playtimeMinutes: 90 }], 100)
+        expect(created.creates).toHaveLength(1)
+        expect(created.creates[0].playtimeMinutes).toBe(90)
+
+        const filled = planEntries([existing('a', '2024-01-01', null, { playtimeMinutes: null })], [{ playtimeMinutes: 180 }], 100)
+        expect(filled.creates).toEqual([])
+        expect(filled.updates).toEqual([{ id: 'a', data: { playtimeMinutes: 180 } }])
+
+        const kept = planEntries([existing('a', '2024-01-01', null, { playtimeMinutes: 250 })], [{ playtimeMinutes: 180 }], 100)
+        expect(kept.creates).toEqual([])
+        expect(kept.updates).toEqual([])
     })
 })

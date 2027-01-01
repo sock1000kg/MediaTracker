@@ -1,5 +1,5 @@
 import type { Media } from "@/types/mainTypes"
-import { newestEntry, type EntryLike } from "@/lib/logEntries"
+import { newestEntry, sumPlaytimeMinutes, type EntryLike } from "@/lib/logEntries"
 import type { AnimeResult } from "@/types/search"
 import { formatRuntime, movieMetaParts } from "@/lib/movieFormat"
 import { formatGamePlatforms, formatMetacritic, formatRawgScore } from "@/lib/gameFormat"
@@ -21,7 +21,13 @@ interface EntryProgress {
   progressEpisodes?: number | null
   progressChapters?: number | null
   progressVolumes?: number | null
+  playtimeMinutes?: number | null
   progress?: unknown
+}
+
+function formatPlayedText(minutes: number): string {
+  if (minutes < 60) return `${Math.round(minutes)} min played`
+  return `${Math.round((minutes / 60) * 10) / 10}h played`
 }
 
 const compact = (parts: (string | null)[]): string[] => parts.filter((p): p is string => !!p)
@@ -149,7 +155,7 @@ function movieBranch(meta: Meta): Branch {
   }
 }
 
-function gameBranch(meta: Meta): Branch {
+function gameBranch(meta: Meta, actualMinutes?: number | null): Branch {
   const platforms = formatGamePlatforms(strList(meta.platforms))
   const metacritic = formatMetacritic(num(meta.metacritic))
   const scoreNum = num(meta.score)
@@ -166,11 +172,17 @@ function gameBranch(meta: Meta): Branch {
     used.add("playtimeHours")
     used.add("avgPlaytimeHours")
   }
+  const playtimePart =
+    actualMinutes != null && actualMinutes > 0
+      ? formatPlayedText(actualMinutes)
+      : playtime != null && playtime > 0
+        ? `~${playtime} h playtime`
+        : null
   return {
     parts: compact([
       platforms,
       metacritic ?? rawg,
-      playtime != null && playtime > 0 ? `~${playtime} h playtime` : null,
+      playtimePart,
       publishers.length ? `${publishers.length > 1 ? "Publishers" : "Publisher"}: ${publishers.join(", ")}` : null,
     ]),
     used,
@@ -243,7 +255,7 @@ function trackBranch(meta: Meta, position?: number | null): Branch {
   }
 }
 
-function boardgameBranch(meta: Meta): Branch {
+function boardgameBranch(meta: Meta, actualMinutes?: number | null): Branch {
   const used = new Set<string>()
   const minPlayers = num(meta.minPlayers)
   const maxPlayers = num(meta.maxPlayers)
@@ -272,14 +284,24 @@ function boardgameBranch(meta: Meta): Branch {
   }
   if (meta.scoreScale !== undefined) used.add("scoreScale")
 
+  const hasActual = actualMinutes != null && actualMinutes > 0
   const parts = boardGameMetaParts({
     minPlayers,
     maxPlayers,
-    playingTime,
-    minPlayTime,
-    maxPlayTime,
+    playingTime: hasActual ? null : playingTime,
+    minPlayTime: hasActual ? null : minPlayTime,
+    maxPlayTime: hasActual ? null : maxPlayTime,
     bggRating,
   })
+  if (hasActual) {
+    const ratingIdx = bggRating != null ? parts.findIndex((p) => p.startsWith("BGG ")) : -1
+    const played = formatPlayedText(actualMinutes)
+    if (ratingIdx >= 0) {
+      parts.splice(ratingIdx, 0, played)
+    } else {
+      parts.push(played)
+    }
+  }
   return { parts, used }
 }
 
@@ -288,7 +310,8 @@ function branchFor(
   subtype?: string | null,
   source?: string,
   entryProgress?: EntryProgress | null,
-  position?: number | null
+  position?: number | null,
+  actualMinutes?: number | null
 ): Branch {
   switch (subtype) {
     case "album": return { parts: [releaseTypeLabel(meta) ?? "Album"], used: new Set(["format", "formatTags"]) }
@@ -299,8 +322,8 @@ function branchFor(
     case "tv":
     case "show": return tvBranch(meta, position, false)
     case "season": return tvBranch(meta, position, true)
-    case "game": return gameBranch(meta)
-    case "boardgame": return boardgameBranch(meta)
+    case "game": return gameBranch(meta, actualMinutes)
+    case "boardgame": return boardgameBranch(meta, actualMinutes)
     default: return bookBranch(meta)
   }
 }
@@ -343,9 +366,10 @@ export function formatLogDetails(
 
     const effectiveMeta: Meta = effectiveSubtype ? { ...meta, subtype: effectiveSubtype } : meta
     if (Object.keys(effectiveMeta).length === 0) return []
-    // Progress is per entry: the log shows the newest entry's
+    // Progress is per entry: the log shows the newest entry's; playtime sums across all entries
     const newest = newestEntry(log?.entries)
-    const { parts, used } = branchFor(effectiveMeta, effectiveSubtype, media?.provider ?? undefined, newest, media?.position)
+    const actualMinutes = sumPlaytimeMinutes(log?.entries)
+    const { parts, used } = branchFor(effectiveMeta, effectiveSubtype, media?.provider ?? undefined, newest, media?.position, actualMinutes)
     const out = [...parts]
     // Leftover "key: value" text is only for custom media
     if (media?.provider) return out

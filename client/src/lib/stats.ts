@@ -14,6 +14,7 @@ export interface StatEntry {
   progressEpisodes?: number | null // entry
   progressChapters?: number | null // entry
   progressVolumes?: number | null // entry
+  playtimeMinutes?: number | null // entry
 }
 
 export interface StatLog {

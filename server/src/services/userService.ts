@@ -154,6 +154,7 @@ export class UserService {
                         progressEpisodes: entry.progressEpisodes,
                         progressChapters: entry.progressChapters,
                         progressVolumes: entry.progressVolumes,
+                        playtimeMinutes: entry.playtimeMinutes ?? null,
                         name: entry.name,
                         note: entry.note,
                         edition: parseEdition(entry.edition),

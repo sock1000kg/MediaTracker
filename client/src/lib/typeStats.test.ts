@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import {
   computeAllTypeStats,
   computeAnimeStats,
+  computeBoardGameStats,
   computeBookStats,
   computeGameStats,
   computeGenericStats,
@@ -219,6 +220,85 @@ describe("computeGameStats", () => {
     expect(res.topPlatforms[0]).toEqual({ name: "PC", count: 3 })
     expect(res.topPlatforms[1]).toEqual({ name: "PS5", count: 2 })
     expect(res.topPlatforms[2].count).toBe(1)
+  })
+
+  it("sums entry.playtimeMinutes overriding RAWG avgPlaytimeHours, and falls back when unset", () => {
+    const withActual: StatLog = {
+      id: "g1",
+      status: "completed",
+      rating: null,
+      logged_at: "2026-11-13T12:00:00Z",
+      entries: [{ playtimeMinutes: 120 }, { playtimeMinutes: 180 }],
+      media: {
+        id: "m-g1",
+        title: "Game With Actual",
+        details: { avgPlaytimeHours: 50 },
+        mediaType: { name: "game" },
+      },
+    }
+    const withFallback: StatLog = {
+      id: "g2",
+      status: "completed",
+      rating: null,
+      logged_at: "2026-11-13T12:00:00Z",
+      entries: [{ playtimeMinutes: null }],
+      media: {
+        id: "m-g2",
+        title: "Game With Fallback",
+        details: { avgPlaytimeHours: 12 },
+        mediaType: { name: "game" },
+      },
+    }
+    const noEntries: StatLog = {
+      id: "g3",
+      status: "completed",
+      rating: null,
+      logged_at: "2026-11-13T12:00:00Z",
+      entries: [],
+      media: {
+        id: "m-g3",
+        title: "Game No Entries",
+        details: { avgPlaytimeHours: 8 },
+        mediaType: { name: "game" },
+      },
+    }
+    const res = computeGameStats([withActual, withFallback, noEntries])
+    expect(res.estimatedHours).toBe(25) // (120+180)/60 = 5 + 12 + 8 = 25
+    expect(res.coverage).toEqual({ withData: 3, total: 3 })
+  })
+})
+
+describe("computeBoardGameStats", () => {
+  it("prefers entry.playtimeMinutes over BGG playTimeMin and falls back when unset", () => {
+    const withActual: StatLog = {
+      id: "bg1",
+      status: "completed",
+      rating: null,
+      logged_at: "2026-11-13T12:00:00Z",
+      entries: [{ playtimeMinutes: 45 }, { playtimeMinutes: 75 }],
+      media: {
+        id: "m-bg1",
+        title: "Catan",
+        details: { playTimeMin: 60 },
+        mediaType: { name: "boardgame" },
+      },
+    }
+    const withFallback: StatLog = {
+      id: "bg2",
+      status: "completed",
+      rating: null,
+      logged_at: "2026-11-13T12:00:00Z",
+      entries: [{ playtimeMinutes: null }],
+      media: {
+        id: "m-bg2",
+        title: "Wingspan",
+        details: { playTimeMin: 70 },
+        mediaType: { name: "boardgame" },
+      },
+    }
+    const res = computeBoardGameStats([withActual, withFallback])
+    expect(res.minutesPlayed).toBe(190) // 45 + 75 + 70
+    expect(res.coverage).toEqual({ withData: 2, total: 2 })
   })
 })
 

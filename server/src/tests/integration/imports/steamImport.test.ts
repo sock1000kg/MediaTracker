@@ -103,6 +103,7 @@ describe("steamImportService", () => {
         expect(mapped!.logData.status).toBe("in progress")
         expect(mapped!.entry).toEqual({
             startedAt: new Date(Date.UTC(2025, 2, 15, 12)),
+            playtimeMinutes: 755,
         })
     })
 

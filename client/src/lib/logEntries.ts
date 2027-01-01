@@ -117,6 +117,23 @@ export function entryDateError(value: { startedAt?: string | null; finishedAt?: 
   return started ?? finished
 }
 
+/** Sums positive finite `playtimeMinutes` across entries, returning null if none. */
+export function sumPlaytimeMinutes(
+  entries?: ReadonlyArray<{ playtimeMinutes?: number | null }> | null
+): number | null {
+  if (!entries || entries.length === 0) return null
+  let total = 0
+  let hasAny = false
+  for (const e of entries) {
+    const m = e?.playtimeMinutes
+    if (typeof m === "number" && Number.isFinite(m) && m > 0) {
+      total += m
+      hasAny = true
+    }
+  }
+  return hasAny ? total : null
+}
+
 /** The date a log sorts and groups by: its newest entry's date, else when it was logged. */
 export function logDateOf(log: { logged_at: string; entries?: readonly EntryLike[] | null }): string {
   const newest = newestEntry(log.entries)

@@ -6,11 +6,13 @@ import { renderWithProviders } from "@/test/render"
 import { ReassignMediaDialog } from "./ReassignMediaDialog"
 import * as searchApi from "@/api/search"
 import * as logsApi from "@/api/logs"
-import type { Log } from "@/types/mainTypes"
+import * as mediaApi from "@/api/media"
+import type { Log, Media } from "@/types/mainTypes"
 import type { BookResult, GameResult, MovieResult, MusicResult } from "@/types/search"
 
 vi.mock("@/api/search")
 vi.mock("@/api/logs")
+vi.mock("@/api/media")
 
 const makeLog = (mediaOver: Partial<Log["media"]> = {}): Log => ({
   id: "log-1",
@@ -277,5 +279,97 @@ describe("ReassignMediaDialog", () => {
     await waitFor(() =>
       expect(logsApi.reassignLogMedia).toHaveBeenCalledWith("log-1", olBook)
     )
+  })
+
+  it("switches to My custom media, filters same-type custom items live, disables Current, and reassigns with { mediaId }", async () => {
+    const user = userEvent.setup()
+    const customItems: Media[] = [
+      {
+        id: "media-1",
+        userId: "user-1",
+        title: "Current Custom Movie",
+        creator: "Director A",
+        year: 2020,
+        description: null,
+        created_at: "2026-01-01T00:00:00Z",
+        mediaType: { id: "mt-movie", name: "movie" } as Media["mediaType"],
+        provider: null,
+        providerId: null,
+      },
+      {
+        id: "custom-movie-2",
+        userId: "user-1",
+        title: "Director's Cut",
+        creator: "Jane Doe",
+        year: 2023,
+        description: "Personal festival rip",
+        created_at: "2026-01-01T00:00:00Z",
+        mediaType: { id: "mt-movie", name: "movie" } as Media["mediaType"],
+        provider: null,
+        providerId: null,
+        altTitles: [{ title: "Festival Edition", kind: "alternate" }],
+      },
+      {
+        id: "custom-book-1",
+        userId: "user-1",
+        title: "My Custom Book",
+        creator: "Author B",
+        year: 2021,
+        description: null,
+        created_at: "2026-01-01T00:00:00Z",
+        mediaType: { id: "mt-book", name: "book" } as Media["mediaType"],
+        provider: null,
+        providerId: null,
+      },
+      {
+        id: "provider-movie-1",
+        userId: "system",
+        title: "Provider Movie Row",
+        creator: "Studio C",
+        year: 2022,
+        description: null,
+        created_at: "2026-01-01T00:00:00Z",
+        mediaType: { id: "mt-movie", name: "movie" } as Media["mediaType"],
+        provider: "tmdb",
+        providerId: "999",
+      },
+    ]
+    vi.mocked(mediaApi.fetchMedias).mockResolvedValue(customItems)
+
+    renderDialog(makeLog({ id: "media-1", provider: null, providerId: null }))
+
+    await user.click(screen.getByRole("button", { name: "My custom media" }))
+
+    expect(screen.queryByLabelText("Year")).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Search" })).not.toBeInTheDocument()
+
+    expect(await screen.findByText("Director's Cut")).toBeInTheDocument()
+    expect(screen.getByText("Current Custom Movie")).toBeInTheDocument()
+    expect(screen.queryByText("My Custom Book")).not.toBeInTheDocument()
+    expect(screen.queryByText("Provider Movie Row")).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Current" })).toBeDisabled()
+
+    const filterInput = screen.getByLabelText("Movie title")
+    await user.type(filterInput, "festival")
+    expect(screen.getByText("Director's Cut")).toBeInTheDocument()
+    expect(screen.queryByText("Current Custom Movie")).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole("button", { name: "Select" }))
+
+    await waitFor(() =>
+      expect(logsApi.reassignLogMedia).toHaveBeenCalledWith("log-1", { mediaId: "custom-movie-2" })
+    )
+  })
+
+  it("shows empty states in My custom media mode", async () => {
+    const user = userEvent.setup()
+    vi.mocked(mediaApi.fetchMedias).mockResolvedValue([])
+
+    renderDialog()
+    await user.click(screen.getByRole("button", { name: "My custom media" }))
+
+    expect(
+      await screen.findByText("No custom media of this type yet. Create one in Media first.")
+    ).toBeInTheDocument()
   })
 })

@@ -94,12 +94,19 @@ describe("StatsRecapDialog", () => {
     expect(screen.getByLabelText("Card scope")).toBeTruthy()
     expect(screen.getByRole("button", { name: "Square (1:1)" })).toBeTruthy()
     expect(screen.getByRole("button", { name: "Story (9:16)" })).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Crop" })).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Fit" })).toBeTruthy()
     expect(screen.getByRole("button", { name: "Paper" })).toBeTruthy()
     expect(screen.getByRole("button", { name: "Lamplight" })).toBeTruthy()
 
     // Switch format to Story
     fireEvent.click(screen.getByRole("button", { name: "Story (9:16)" }))
     expect(screen.getByRole("button", { name: "Story (9:16)" }).getAttribute("aria-pressed")).toBe("true")
+
+    // Switch cover fit to Fit
+    expect(screen.getByRole("button", { name: "Crop" }).getAttribute("aria-pressed")).toBe("true")
+    fireEvent.click(screen.getByRole("button", { name: "Fit" }))
+    expect(screen.getByRole("button", { name: "Fit" }).getAttribute("aria-pressed")).toBe("true")
 
     // Switch theme to Lamplight
     fireEvent.click(screen.getByRole("button", { name: "Lamplight" }))
