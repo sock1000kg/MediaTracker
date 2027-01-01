@@ -6,6 +6,7 @@ export type EntryData = {
     progressEpisodes?: number | null // entry
     progressChapters?: number | null // entry
     progressVolumes?: number | null // entry
+    playtimeMinutes?: number | null // entry
     name?: string | null
     note?: string | null
     edition?: { format?: string; language?: string } | null

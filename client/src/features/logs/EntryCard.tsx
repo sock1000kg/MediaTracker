@@ -1,4 +1,4 @@
-import { useId } from "react"
+import { useEffect, useId, useState } from "react"
 import type { EntryInput } from "@/types/mainTypes"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
@@ -24,13 +24,137 @@ function progressFields(media: EntryMediaInfo): { key: "progressEpisodes" | "pro
   return []
 }
 
-function progressText(d: EntryInput): string | null {
+function mediaTypeKey(media: EntryMediaInfo): string | undefined {
+  return (typeof media.mediaType === "string" ? media.mediaType : media.mediaType?.name)?.toLowerCase()
+}
+
+function formatHoursInput(minutes: number | null | undefined): string {
+  return minutes != null ? String(Math.round((minutes / 60) * 10) / 10) : ""
+}
+
+function parseHoursToMinutes(raw: string): number | null {
+  const trimmed = raw.trim()
+  if (trimmed === "") return null
+  const h = Number(trimmed)
+  return Number.isFinite(h) && h >= 0 ? Math.round(h * 60) : null
+}
+
+function progressText(d: EntryInput, media: EntryMediaInfo): string | null {
+  const type = mediaTypeKey(media)
+  const playtime =
+    d.playtimeMinutes != null && d.playtimeMinutes > 0
+      ? type !== "boardgame" && d.playtimeMinutes >= 60
+        ? `${Math.round((d.playtimeMinutes / 60) * 10) / 10}h`
+        : `${d.playtimeMinutes} min`
+      : null
   const parts = [
     d.progressEpisodes != null ? `${d.progressEpisodes} eps` : null,
     d.progressChapters != null ? `${d.progressChapters} ch` : null,
     d.progressVolumes != null ? `${d.progressVolumes} vol` : null,
+    playtime,
   ].filter(Boolean)
   return parts.length > 0 ? parts.join(" · ") : null
+}
+
+function GamePlaytimeInput({
+  id,
+  value,
+  onChange,
+}: {
+  id: string
+  value: number | null | undefined
+  onChange: (minutes: number | null) => void
+}) {
+  const [hoursText, setHoursText] = useState(() => formatHoursInput(value))
+
+  useEffect(() => {
+    if (parseHoursToMinutes(hoursText) !== (value ?? null)) {
+      setHoursText(formatHoursInput(value))
+    }
+    // Only resync when the underlying draft value changes externally (e.g. Discard)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value])
+
+  return (
+    <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+      <div className="min-w-0">
+        <label htmlFor={`${id}-playtime-hours`} className="block text-xs uppercase tracking-wider text-muted-foreground">Hours played</label>
+        <input
+          id={`${id}-playtime-hours`}
+          type="number"
+          step="0.1"
+          min="0"
+          inputMode="decimal"
+          placeholder="e.g. 12.5"
+          value={hoursText}
+          onChange={(e) => {
+            const raw = e.target.value
+            setHoursText(raw)
+            if (raw.trim() === "") {
+              onChange(null)
+              return
+            }
+            const minutes = parseHoursToMinutes(raw)
+            if (minutes !== null) onChange(minutes)
+          }}
+          className="journal-field mt-1 block w-full min-w-0 py-1.5 text-base md:text-sm outline-none"
+        />
+      </div>
+    </div>
+  )
+}
+
+function BoardGamePlaytimeInput({
+  id,
+  value,
+  onChange,
+}: {
+  id: string
+  value: number | null | undefined
+  onChange: (minutes: number | null) => void
+}) {
+  return (
+    <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+      <div className="min-w-0">
+        <label htmlFor={`${id}-playtime-min`} className="block text-xs uppercase tracking-wider text-muted-foreground">Playtime (min)</label>
+        <input
+          id={`${id}-playtime-min`}
+          type="number"
+          min="0"
+          step="1"
+          inputMode="numeric"
+          placeholder="e.g. 90"
+          value={value ?? ""}
+          onChange={(e) => {
+            const raw = e.target.value
+            if (raw === "") {
+              onChange(null)
+              return
+            }
+            const m = Number(raw)
+            if (Number.isFinite(m) && m >= 0) onChange(Math.floor(m))
+          }}
+          className="journal-field mt-1 block w-full min-w-0 py-1.5 text-base md:text-sm outline-none"
+        />
+      </div>
+    </div>
+  )
+}
+
+function PlaytimeField({
+  id,
+  type,
+  value,
+  onChange,
+}: {
+  id: string
+  type: string | undefined
+  value: number | null | undefined
+  onChange: (minutes: number | null) => void
+}) {
+  if (type === "game") return <GamePlaytimeInput id={id} value={value} onChange={onChange} />
+  if (type === "boardgame") return <BoardGamePlaytimeInput id={id} value={value} onChange={onChange} />
+  return null
 }
 
 interface EntryCardProps {
@@ -54,11 +178,12 @@ export function EntryCard({
   const id = useId()
   const limits = useLimits()
   const { draft } = card
+  const type = mediaTypeKey(media)
   const changed = isChanged(card)
   const dateError = entryDateError(draft)
   const heading = draft.name?.trim() || null
   const dates = entryDatesText(draft)
-  const progress = progressText(draft)
+  const progress = progressText(draft, media)
   const chips = [draft.edition?.format, draft.edition?.language].filter((c): c is string => Boolean(c))
   const long = isLongNote(draft.note)
 
@@ -171,6 +296,13 @@ export function EntryCard({
             ))}
           </div>
         )}
+
+        <PlaytimeField
+          id={id}
+          type={type}
+          value={draft.playtimeMinutes}
+          onChange={(playtimeMinutes) => set({ playtimeMinutes })}
+        />
 
         <div className="grid min-w-0 gap-4 sm:grid-cols-2">
           <div className="min-w-0">

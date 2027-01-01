@@ -11,6 +11,7 @@ export type ImportEntry = {
     progressEpisodes?: number | null
     progressChapters?: number | null
     progressVolumes?: number | null
+    playtimeMinutes?: number | null
 }
 
 export type PoolEntry = {
@@ -23,6 +24,7 @@ export type PoolEntry = {
     progressEpisodes: number | null
     progressChapters: number | null
     progressVolumes: number | null
+    playtimeMinutes: number | null
 }
 
 export type EntryChanges = Partial<{
@@ -33,6 +35,7 @@ export type EntryChanges = Partial<{
     progressEpisodes: number
     progressChapters: number
     progressVolumes: number
+    playtimeMinutes: number
 }>
 
 export type EntryPlan = {
@@ -45,7 +48,8 @@ const day = (d: Date) => d.toISOString().slice(0, 10)
 export function hasEntryContent(e: ImportEntry): boolean {
     return Boolean(
         e.startedAt || e.finishedAt ||
-        e.progressEpisodes != null || e.progressChapters != null || e.progressVolumes != null
+        e.progressEpisodes != null || e.progressChapters != null || e.progressVolumes != null ||
+        e.playtimeMinutes != null
     )
 }
 
@@ -71,6 +75,7 @@ function gapFill(entry: PoolEntry, row: ImportEntry): EntryChanges {
     if (entry.progressEpisodes == null && row.progressEpisodes != null) changes.progressEpisodes = row.progressEpisodes
     if (entry.progressChapters == null && row.progressChapters != null) changes.progressChapters = row.progressChapters
     if (entry.progressVolumes == null && row.progressVolumes != null) changes.progressVolumes = row.progressVolumes
+    if (entry.playtimeMinutes == null && row.playtimeMinutes != null) changes.playtimeMinutes = row.playtimeMinutes
     return changes
 }
 
@@ -130,6 +135,7 @@ export function planEntries(pool: PoolEntry[], rows: ImportEntry[], room: number
             progressEpisodes: row.progressEpisodes ?? null,
             progressChapters: row.progressChapters ?? null,
             progressVolumes: row.progressVolumes ?? null,
+            playtimeMinutes: row.playtimeMinutes ?? null,
         }
         plan.creates.push(entry)
         createdById.set(id, entry)

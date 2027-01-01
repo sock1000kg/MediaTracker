@@ -9,6 +9,7 @@ type EntryRow = EntryLike & {
     progressEpisodes: number | null // entry
     progressChapters: number | null // entry
     progressVolumes: number | null // entry
+    playtimeMinutes: number | null // entry
     name: string | null
     note: string | null
     created_at: Date

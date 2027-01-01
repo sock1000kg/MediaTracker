@@ -1,4 +1,4 @@
-import { editionSchema, entryInputSchema, updateEntrySchema } from '@/schemas/entrySchemas.js'
+import { ENTRY_ONLY_KEYS, editionSchema, entryInputSchema, updateEntrySchema } from '@/schemas/entrySchemas.js'
 import { languageName } from '@/services/search/openLibrarySearchService.js'
 import { LIMITS } from '@/config/limits.js'
 
@@ -58,6 +58,16 @@ describe('entry input schema', () => {
         expect(r.finishedAt).toBeNull()
         expect('startedAt' in r && r.startedAt !== undefined).toBe(false)
         expect(r.edition).toBeUndefined()
+    })
+
+    it('validates playtimeMinutes as a non-negative nullable optional integer and includes it in ENTRY_ONLY_KEYS', () => {
+        expect(entryInputSchema.parse({ playtimeMinutes: 0 }).playtimeMinutes).toBe(0)
+        expect(entryInputSchema.parse({ playtimeMinutes: 145 }).playtimeMinutes).toBe(145)
+        expect(entryInputSchema.parse({ playtimeMinutes: null }).playtimeMinutes).toBeNull()
+        expect(entryInputSchema.parse({}).playtimeMinutes).toBeUndefined()
+        expect(entryInputSchema.safeParse({ playtimeMinutes: -1 }).success).toBe(false)
+        expect(entryInputSchema.safeParse({ playtimeMinutes: 12.5 }).success).toBe(false)
+        expect(ENTRY_ONLY_KEYS).toContain('playtimeMinutes')
     })
 })
 

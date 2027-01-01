@@ -82,6 +82,18 @@ describe("formatLogDetails", () => {
     expect(fmt({ platforms: "PC, Xbox", score: 4.4, publishers: ["A"] }, "game"))
       .toEqual(["PC, Xbox", "RAWG 4.4/5", "Publisher: A"])
     expect(fmt({ avgPlaytimeHours: 0 }, "game")).toEqual([])
+    expect(formatLogDetails(
+      { subtype: "game", details: { platforms: ["PC"], avgPlaytimeHours: 35 } } as never,
+      { entries: [{ playtimeMinutes: 120 }, { playtimeMinutes: 90 }] }
+    )).toEqual(["PC", "3.5h played"])
+    expect(formatLogDetails(
+      { subtype: "game", details: { platforms: ["PC"], avgPlaytimeHours: 35 } } as never,
+      { entries: [{ playtimeMinutes: 45 }] }
+    )).toEqual(["PC", "45 min played"])
+    expect(formatLogDetails(
+      { subtype: "game", details: { platforms: ["PC"], avgPlaytimeHours: 35 } } as never,
+      { entries: [{ playtimeMinutes: null }] }
+    )).toEqual(["PC", "~35 h playtime"])
   })
 
   it("hides always-hidden keys and keys that were formatted, shows the rest as key: value", () => {
@@ -119,6 +131,14 @@ describe("formatLogDetails", () => {
       .toEqual(["2–4 players", "60–90 min", "BGG 7.12"])
     expect(fmt({ minPlayers: 1, maxPlayers: 1, playTimeMin: 45 }, "boardgame"))
       .toEqual(["1 player", "45 min"])
+    expect(formatLogDetails(
+      { subtype: "boardgame", details: { minPlayers: 2, maxPlayers: 4, playTimeMin: 60, score: 7.12 } } as never,
+      { entries: [{ playtimeMinutes: 45 }] }
+    )).toEqual(["2–4 players", "45 min played", "BGG 7.12"])
+    expect(formatLogDetails(
+      { subtype: "boardgame", details: { minPlayers: 2, maxPlayers: 4, playTimeMin: 60, score: 7.12 } } as never,
+      { entries: [{ playtimeMinutes: 90 }] }
+    )).toEqual(["2–4 players", "1.5h played", "BGG 7.12"])
   })
 
   it("shows arrays of primitives, skips empty values and objects", () => {

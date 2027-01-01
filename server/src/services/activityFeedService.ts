@@ -27,6 +27,7 @@ export interface ActivityItem {
     subtitle: string            // e.g. "4 listens", "3.2h past 2 weeks", "Ep 8 · Watching"
     alreadyLogged: boolean
     matchedLogId?: string | null
+    initialPlaytimeMinutes?: number | null
     /** Pre-built SearchResult payload ready for PUT /media/media-log via LogJournalDialog */
     mediaResult: SearchResult
 }
@@ -70,6 +71,7 @@ interface SteamRecentGame {
     appid: number
     name?: string | null
     playtime_2weeks?: number | null
+    playtime_forever?: number | null
 }
 
 interface SteamRecentGamesResponse {
@@ -386,6 +388,10 @@ export async function fetchSteamRecent(userId: string, rawSteamId: string): Prom
         const minutes = typeof game.playtime_2weeks === "number" && Number.isFinite(game.playtime_2weeks)
             ? game.playtime_2weeks
             : 0
+        const totalMinutes =
+            typeof game.playtime_forever === "number" && Number.isFinite(game.playtime_forever) && game.playtime_forever > 0
+                ? Math.round(game.playtime_forever)
+                : null
         const subtitle = minutes > 0
             ? `${(minutes / 60).toFixed(1)}h past 2 weeks`
             : "Recently played"
@@ -416,6 +422,7 @@ export async function fetchSteamRecent(userId: string, rawSteamId: string): Prom
             subtitle,
             alreadyLogged: false,
             matchedLogId: null,
+            initialPlaytimeMinutes: totalMinutes,
             mediaResult,
         }
     })
@@ -558,6 +565,7 @@ export async function getRecentActivity(userId: string): Promise<ActivityFeedRes
                 media: {
                     select: {
                         title: true,
+                        imageUrl: true,
                         subtype: true,
                         provider: true,
                         providerId: true,
@@ -568,24 +576,30 @@ export async function getRecentActivity(userId: string): Promise<ActivityFeedRes
             },
         })
 
-        const loggedExternalIds = new Map<string, string>()
-        const loggedTitleKeys = new Map<string, string>()
+        type LoggedMediaMatch = { logId: string; title: string; imageUrl: string | null }
+        const loggedExternalIds = new Map<string, LoggedMediaMatch>()
+        const loggedTitleKeys = new Map<string, LoggedMediaMatch>()
 
         for (const row of userLogs) {
             const media = row.media
             if (!media) continue
+            const matchInfo: LoggedMediaMatch = {
+                logId: row.id,
+                title: media.title,
+                imageUrl: media.imageUrl ?? null,
+            }
             if (media.provider && media.providerId) {
                 const key = `${media.provider.toLowerCase()}:${media.providerId}`
-                if (!loggedExternalIds.has(key)) loggedExternalIds.set(key, row.id)
+                if (!loggedExternalIds.has(key)) loggedExternalIds.set(key, matchInfo)
             }
             for (const ext of media.externalIds ?? []) {
                 const key = `${ext.provider.toLowerCase()}:${ext.externalId}`
-                if (!loggedExternalIds.has(key)) loggedExternalIds.set(key, row.id)
+                if (!loggedExternalIds.has(key)) loggedExternalIds.set(key, matchInfo)
             }
             const typeName = media.mediaType?.name?.toLowerCase().trim()
             if (typeName && media.title) {
                 const key = `${typeName}:${media.subtype ?? ""}:${normalizeKey(media.title)}`
-                if (!loggedTitleKeys.has(key)) loggedTitleKeys.set(key, row.id)
+                if (!loggedTitleKeys.has(key)) loggedTitleKeys.set(key, matchInfo)
             }
         }
 
@@ -594,19 +608,23 @@ export async function getRecentActivity(userId: string): Promise<ActivityFeedRes
                 ...(item.externalId ? [item.externalId] : []),
                 ...(item.mediaResult.externalIds ?? []),
             ]
-            let matchedLogId: string | undefined
+            let matched: LoggedMediaMatch | undefined
             for (const ext of candidateExternalIds) {
                 const found = loggedExternalIds.get(`${ext.provider.toLowerCase()}:${ext.id}`)
                 if (found) {
-                    matchedLogId = found
+                    matched = found
                     break
                 }
             }
-            if (!matchedLogId) {
-                matchedLogId = loggedTitleKeys.get(`${item.mediaType}:${item.subtype ?? ""}:${normalizeKey(item.title)}`)
+            if (!matched) {
+                matched = loggedTitleKeys.get(`${item.mediaType}:${item.subtype ?? ""}:${normalizeKey(item.title)}`)
             }
-            item.matchedLogId = matchedLogId ?? null
-            item.alreadyLogged = Boolean(matchedLogId)
+            item.matchedLogId = matched?.logId ?? null
+            item.alreadyLogged = Boolean(matched)
+            if (matched) {
+                item.title = matched.title || item.title
+                item.imageUrl = matched.imageUrl ?? item.imageUrl
+            }
         }
     }
 

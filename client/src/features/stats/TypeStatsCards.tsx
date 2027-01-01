@@ -240,16 +240,9 @@ function GameCard({ stats }: { stats: GameStats }) {
   return (
     <dl className="flex flex-col gap-3">
       <div className="flex flex-col gap-0.5">
-        <dt className="text-xs text-muted-foreground">Playtime (RAWG average)</dt>
+        <dt className="text-xs text-muted-foreground">Playtime</dt>
         <dd className="font-display text-2xl font-semibold tabular-nums text-foreground">
-          {formattedHours !== null ? (
-            <>
-              ~{formattedHours}{" "}
-              <span className="text-base font-normal text-muted-foreground">(RAWG avg)</span>
-            </>
-          ) : (
-            "—"
-          )}
+          {formattedHours !== null ? formattedHours : "—"}
         </dd>
         {stats.estimatedHours !== null ? (
           <>

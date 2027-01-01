@@ -28,7 +28,7 @@ A `UserLogs` row represents the durable relationship with an item — it has no 
 - **owns:** [log-entry.md](log-entry.md), [sealed-letter.md](sealed-letter.md) (via `logId`)
 - **owned-by:** [../auth/user.md](../auth/user.md)
 - **joins:** [../media/media.md](../media/media.md), [tag.md](tag.md) (`LogTag`), [collection.md](collection.md) (`CollectionItem`)
-- **looks-like-but-is-not:** [log-entry.md](log-entry.md) — dates (`startedAt`, `finishedAt`), progress, and `edition` live on `LogEntry`, never on `UserLogs`
+- **looks-like-but-is-not:** [log-entry.md](log-entry.md) — dates (`startedAt`, `finishedAt`), progress (`progressEpisodes`, `progressChapters`, `progressVolumes`), `playtimeMinutes`, and `edition` live on `LogEntry`, never on `UserLogs`
 
 ## If you change this
 

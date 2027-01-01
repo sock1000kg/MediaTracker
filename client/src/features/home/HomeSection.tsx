@@ -239,7 +239,12 @@ export default function HomeSection() {
         return
       }
     }
-    openLog(item.mediaResult)
+    openLog(
+      item.mediaResult,
+      item.initialPlaytimeMinutes != null && item.initialPlaytimeMinutes > 0
+        ? { initialEntry: { playtimeMinutes: item.initialPlaytimeMinutes } }
+        : undefined
+    )
   }
 
   return (

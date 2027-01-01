@@ -4,7 +4,7 @@ import { LogJournalDialog, type JournalSave } from "@/features/logs"
 import { initialEntryOfResult, journalMediaOfResult } from "@/lib/journalDraft"
 import { useCreateMediaAndLogMutation, useEditLogMutation, useLiveLog } from "@/hooks/useLogMutations"
 import { findLogForResult } from "@/lib/utils"
-import type { Log } from "@/types/mainTypes"
+import type { EntryInput, Log } from "@/types/mainTypes"
 import type { MediaResult } from "@/types/search"
 
 /**
@@ -17,16 +17,21 @@ export function useSearchLogging<T extends MediaResult>(logs: Log[], extraInvali
   const [target, setTarget] = useState<T>()
   const [parent, setParent] = useState<MediaResult>()
   const [targetLog, setTargetLog] = useState<Log | null>(null)
+  const [initialEntryOverride, setInitialEntryOverride] = useState<EntryInput | undefined>()
 
   const createMutation = useCreateMediaAndLogMutation<T>({ extraInvalidate })
 
   const editMutation = useEditLogMutation({ extraInvalidate })
 
   /** Opens the dialog for `item`; `existing` overrides the log lookup, `parent` is the album/show it belongs to. */
-  const openLog = (item: T, opts: { parent?: MediaResult; existing?: Log | null } = {}) => {
+  const openLog = (
+    item: T,
+    opts: { parent?: MediaResult; existing?: Log | null; initialEntry?: EntryInput } = {}
+  ) => {
     setTarget(item)
     setParent(opts.parent)
     setTargetLog(opts.existing ?? findLogForResult(logs, item) ?? null)
+    setInitialEntryOverride(opts.initialEntry)
     setOpen(true)
   }
 
@@ -47,7 +52,7 @@ export function useSearchLogging<T extends MediaResult>(logs: Log[], extraInvali
       onOpenChange={setOpen}
       media={journalMediaOfResult(target, liveTargetLog?.media.id)}
       log={liveTargetLog}
-      initialEntry={initialEntryOfResult(target)}
+      initialEntry={initialEntryOverride ?? initialEntryOfResult(target)}
       onSave={handleSubmit}
     />
   ) : null

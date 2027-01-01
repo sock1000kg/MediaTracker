@@ -77,6 +77,7 @@ const entryShape = {
     progressEpisodes: progressValue,
     progressChapters: progressValue,
     progressVolumes: progressValue,
+    playtimeMinutes: progressValue,
     name: nameSchema,
     note: noteSchema,
     edition: optionalEditionSchema,
@@ -97,5 +98,5 @@ export type UpdateEntryInput = z.infer<typeof updateEntrySchema>
 /** The date-or-progress keys that now belong to an entry, not to a log. */
 export const ENTRY_ONLY_KEYS = [
     "startedAt", "finishedAt", "started_at", "finished_at",
-    "progress", "progressEpisodes", "progressChapters", "progressVolumes",
+    "progress", "progressEpisodes", "progressChapters", "progressVolumes", "playtimeMinutes",
 ] as const

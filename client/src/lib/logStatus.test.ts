@@ -8,6 +8,7 @@ describe("entry drafts", () => {
     expect(hasEntryContent({ name: "The Stranger" })).toBe(true)
     expect(hasEntryContent({ startedAt: "2026-01-01" })).toBe(true)
     expect(hasEntryContent({ progressEpisodes: 0 })).toBe(true)
+    expect(hasEntryContent({ playtimeMinutes: 0 })).toBe(true)
     expect(hasEntryContent({ edition: { format: "Kindle" } })).toBe(true)
   })
 
@@ -15,9 +16,12 @@ describe("entry drafts", () => {
     expect(cleanEntry({ name: " L'étranger ", startedAt: "2026-01-01T12:00:00Z", note: " hi ", edition: { format: "", language: "French" } }))
       .toEqual({
         name: "L'étranger", startedAt: "2026-01-01", finishedAt: null,
-        progressEpisodes: null, progressChapters: null, progressVolumes: null,
+        progressEpisodes: null, progressChapters: null, progressVolumes: null, playtimeMinutes: null,
         note: "hi", edition: { language: "French" },
       })
+    expect(cleanEntry({ playtimeMinutes: 90 }).playtimeMinutes).toBe(90)
+    expect(cleanEntry({ playtimeMinutes: -5 }).playtimeMinutes).toBeNull()
+    expect(cleanEntry({ playtimeMinutes: 1.5 }).playtimeMinutes).toBeNull()
     expect(cleanEntry({ edition: { format: " " } }).edition).toBeNull()
     expect(cleanEntry({ name: "  " }).name).toBeNull()
   })

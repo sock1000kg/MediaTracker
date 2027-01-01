@@ -160,6 +160,7 @@ function entryRow(logId: string, entry: ImportEntry) {
         progressEpisodes: entry.progressEpisodes ?? null,
         progressChapters: entry.progressChapters ?? null,
         progressVolumes: entry.progressVolumes ?? null,
+        playtimeMinutes: entry.playtimeMinutes ?? null,
     }
 }
 

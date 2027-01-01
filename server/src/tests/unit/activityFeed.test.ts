@@ -702,4 +702,74 @@ describe("activityFeedService", () => {
             anilist: { configured: false, status: "unconfigured" },
         })
     })
+
+    test("getRecentActivity prefers matched log media title and non-null imageUrl", async () => {
+        jest.spyOn(prisma.user, "findUnique").mockResolvedValue({
+            preferences: {
+                handles: {
+                    steam: "76561198000000000",
+                },
+            },
+        } as never)
+        jest.spyOn(prisma.userAPIKey, "findFirst").mockResolvedValue({
+            id: "key-1",
+            userId: USER_ID,
+            service: "steam",
+            key: encryptKey("test-steam-api-key"),
+            created_at: new Date(),
+        })
+        jest.spyOn(prisma.userLogs, "findMany").mockResolvedValue([
+            {
+                id: "log-peak-rawg",
+                media: {
+                    title: "PEAK.",
+                    imageUrl: "https://media.rawg.io/media/games/peak-cover.jpg",
+                    subtype: null,
+                    provider: "rawg",
+                    providerId: "99999",
+                    mediaType: { name: "game" },
+                    externalIds: [{ provider: "steam", externalId: "3527290" }],
+                },
+            },
+            {
+                id: "log-no-cover",
+                media: {
+                    title: "Portal 2 (Custom)",
+                    imageUrl: null,
+                    subtype: null,
+                    provider: "steam",
+                    providerId: "620",
+                    mediaType: { name: "game" },
+                    externalIds: [],
+                },
+            },
+        ] as never)
+
+        jest.spyOn(global, "fetch").mockResolvedValueOnce(
+            jsonResponse({
+                response: {
+                    total_count: 2,
+                    games: [
+                        { appid: 3527290, name: "PEAK", playtime_2weeks: 120 },
+                        { appid: 620, name: "Portal 2", playtime_2weeks: 60 },
+                    ],
+                },
+            })
+        )
+
+        const result = await getRecentActivity(USER_ID)
+        expect(result.items).toHaveLength(2)
+
+        const peak = result.items.find((i) => i.id === "steam:3527290")!
+        expect(peak.alreadyLogged).toBe(true)
+        expect(peak.matchedLogId).toBe("log-peak-rawg")
+        expect(peak.title).toBe("PEAK.")
+        expect(peak.imageUrl).toBe("https://media.rawg.io/media/games/peak-cover.jpg")
+
+        const portal = result.items.find((i) => i.id === "steam:620")!
+        expect(portal.alreadyLogged).toBe(true)
+        expect(portal.matchedLogId).toBe("log-no-cover")
+        expect(portal.title).toBe("Portal 2 (Custom)")
+        expect(portal.imageUrl).toBe("https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/620/library_600x900.jpg")
+    })
 })

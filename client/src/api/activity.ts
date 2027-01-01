@@ -23,6 +23,7 @@ export interface ActivityItem {
   subtitle: string
   alreadyLogged: boolean
   matchedLogId?: string | null
+  initialPlaytimeMinutes?: number | null
   /** Pre-built MediaResult payload ready for PUT /media/media-log via LogJournalDialog */
   mediaResult: MediaResult
 }

@@ -91,6 +91,7 @@ export interface LogEntry {
   progressEpisodes: number | null // entry
   progressChapters: number | null // entry
   progressVolumes: number | null // entry
+  playtimeMinutes?: number | null // entry
   /** What you read or watched this time (a title, or any label). */
   name: string | null
   note: string | null
@@ -105,6 +106,7 @@ export interface EntryInput {
   progressEpisodes?: number | null // entry
   progressChapters?: number | null // entry
   progressVolumes?: number | null // entry
+  playtimeMinutes?: number | null // entry
   name?: string | null
   note?: string | null
   edition?: Edition | null
