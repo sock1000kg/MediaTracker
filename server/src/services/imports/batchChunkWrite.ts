@@ -1,9 +1,9 @@
-import { Prisma, Media, IdSource, toIdSource, toLogStatus } from "@/db.js"
+import { Prisma, Media, IdSource, toLogStatus } from "@/db.js"
 import { mergeMediaDetails, normalizeMediaDetailsInput } from "@/repositories/mediaRepository.js"
 import { tagKey, normalizeTagName, sanitizeNotes, sanitizeStatus } from "@/utilities.js"
 import { LIMITS } from "@/config/limits.js"
 import { planEntries, EntryPlan, ImportEntry } from "./entryPlan.js"
-import { attachBatchMediaRelations } from "./batchMediaRelations.js"
+import { attachBatchMediaRelations, getBatchProvider, getBatchProviderId } from "./batchMediaRelations.js"
 import type { BatchRowItem, GapFillResult } from "./batchWrite.js"
 
 export interface ChunkRow {
@@ -21,14 +21,6 @@ export interface ChunkWriteContext {
     mediaTypeId: string
     mediaTypeName: string
     mediaBySourceKey: Map<string, Media>
-}
-
-function getRowProvider(m: BatchRowItem["mediaData"]): IdSource | null {
-    return toIdSource(m.provider ?? m.source)
-}
-
-function getRowProviderId(m: BatchRowItem["mediaData"]): string | null {
-    return m.providerId ?? m.sourceId ?? null
 }
 
 function entryRow(logId: string, entry: ImportEntry) {
@@ -57,8 +49,8 @@ export async function insertChunkNewMedia(
     const originalTitleByRow = new Map<ChunkRow, string | null>()
     await tx.media.createMany({
         data: chunkRowsNeedingMedia.map(r => {
-            const prov = getRowProvider(r.item.mediaData)
-            const provId = getRowProviderId(r.item.mediaData)
+            const prov = getBatchProvider(r.item.mediaData)
+            const provId = getBatchProviderId(r.item.mediaData)
             const releaseDateInput = r.item.releaseDate ?? r.item.mediaData.releaseDate ?? null
             const normalized = normalizeMediaDetailsInput({
                 details: (r.item.mediaData.details ?? null) as Prisma.JsonValue | null,
@@ -94,8 +86,8 @@ export async function insertChunkNewMedia(
 
     const queryPairs = chunkRowsNeedingMedia
         .map(r => {
-            const prov = getRowProvider(r.item.mediaData)
-            const provId = getRowProviderId(r.item.mediaData)
+            const prov = getBatchProvider(r.item.mediaData)
+            const provId = getBatchProviderId(r.item.mediaData)
             return prov && provId ? { provider: prov, providerId: provId } : null
         })
         .filter((p): p is { provider: IdSource; providerId: string } => Boolean(p))
@@ -109,18 +101,18 @@ export async function insertChunkNewMedia(
         }
     }
     for (const r of chunkRowsNeedingMedia) {
-        const prov = getRowProvider(r.item.mediaData)
-        const provId = getRowProviderId(r.item.mediaData)
+        const prov = getBatchProvider(r.item.mediaData)
+        const provId = getBatchProviderId(r.item.mediaData)
         if (prov && provId) {
             const m = reselectedMap.get(`${prov}:${provId}`)
             if (m) r.mediaId = m.id
         }
     }
 
-    const nullSourceIdRows = chunkRowsNeedingMedia.filter(r => !getRowProviderId(r.item.mediaData))
+    const nullSourceIdRows = chunkRowsNeedingMedia.filter(r => !getBatchProviderId(r.item.mediaData))
     if (nullSourceIdRows.length > 0) {
         const providers = Array.from(
-            new Set(nullSourceIdRows.map(r => getRowProvider(r.item.mediaData)).filter((p): p is IdSource => Boolean(p)))
+            new Set(nullSourceIdRows.map(r => getBatchProvider(r.item.mediaData)).filter((p): p is IdSource => Boolean(p)))
         )
         const reselectedNull = await tx.media.findMany({
             where: {
@@ -131,7 +123,7 @@ export async function insertChunkNewMedia(
             },
         })
         for (const r of nullSourceIdRows) {
-            const prov = getRowProvider(r.item.mediaData)
+            const prov = getBatchProvider(r.item.mediaData)
             const m = reselectedNull.find(
                 sm => sm.title === r.item.mediaData.title &&
                     sm.year === (r.item.mediaData.year ?? null) &&

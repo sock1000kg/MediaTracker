@@ -6,7 +6,13 @@ import { LIMITS } from "@/config/limits.js"
 import { planEntries, ImportEntry, PoolEntry } from "./entryPlan.js"
 import type { CreatorInput } from "@/services/genreService.js"
 import type { AltTitleInput } from "@/services/altTitleService.js"
-import { attachExistingSystemMediaExternalIds } from "./batchMediaRelations.js"
+import {
+    attachExistingSystemMediaExternalIds,
+    normalizeBatchProvider,
+    getBatchProvider,
+    getBatchProviderId,
+} from "./batchMediaRelations.js"
+export { normalizeBatchProvider, getBatchProvider, getBatchProviderId }
 import {
     ChunkRow,
     ChunkWriteContext,
@@ -71,18 +77,6 @@ export function defaultFindExistingMediaMatch(
         )
     }
     return null
-}
-
-export function normalizeBatchProvider(p: string | null | undefined): IdSource | null {
-    return toIdSource(p)
-}
-
-export function getBatchProvider(m: BatchRowItem["mediaData"]): IdSource | null {
-    return normalizeBatchProvider(m.provider ?? m.source)
-}
-
-export function getBatchProviderId(m: BatchRowItem["mediaData"]): string | null {
-    return m.providerId ?? m.sourceId ?? null
 }
 
 export interface BatchRowItem {

@@ -15,11 +15,15 @@ export interface BatchMediaRow {
     item: BatchRowItem
 }
 
-function getRowProvider(m: BatchRowItem["mediaData"]): IdSource | null {
-    return toIdSource(m.provider ?? m.source)
+export function normalizeBatchProvider(p: string | null | undefined): IdSource | null {
+    return toIdSource(p)
 }
 
-function getRowProviderId(m: BatchRowItem["mediaData"]): string | null {
+export function getBatchProvider(m: BatchRowItem["mediaData"]): IdSource | null {
+    return normalizeBatchProvider(m.provider ?? m.source)
+}
+
+export function getBatchProviderId(m: BatchRowItem["mediaData"]): string | null {
     return m.providerId ?? m.sourceId ?? null
 }
 
@@ -31,8 +35,8 @@ export async function insertBatchExternalIds(
     const extIdData: { mediaId: string; provider: IdSource; externalId: string }[] = []
     for (const r of createdRows) {
         if (!r.mediaId) continue
-        const prov = getRowProvider(r.item.mediaData)
-        const provId = getRowProviderId(r.item.mediaData)
+        const prov = getBatchProvider(r.item.mediaData)
+        const provId = getBatchProviderId(r.item.mediaData)
         if (prov && provId) {
             extIdData.push({ mediaId: r.mediaId, provider: prov, externalId: provId })
         }
