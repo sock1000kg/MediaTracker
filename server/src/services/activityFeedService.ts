@@ -1,6 +1,7 @@
 import { AppError } from "@/api/domain/error.js"
 import prisma from "@/prismaClient.js"
 import { providerFetch } from "@/providers/providerFetch.js"
+import { findMediaByExternalIds, type ExternalIdKey } from "@/repositories/mediaRepository.js"
 import type { SearchResult } from "@/schemas/search/searchSchemas.js"
 import { readPreferences } from "@/schemas/userSchemas.js"
 import { resolveSteamId } from "@/services/imports/steamImportService.js"
@@ -624,6 +625,37 @@ export async function getRecentActivity(userId: string): Promise<ActivityFeedRes
             if (matched) {
                 item.title = matched.title || item.title
                 item.imageUrl = matched.imageUrl ?? item.imageUrl
+            }
+        }
+
+        // Enrich unlogged items from shared catalog rows (e.g. a Steam appId already linked to a RAWG match by another user)
+        const unloggedItems = combined.filter((item) => !item.alreadyLogged)
+        if (unloggedItems.length > 0) {
+            const unloggedKeys: ExternalIdKey[] = []
+            for (const item of unloggedItems) {
+                if (item.externalId) {
+                    unloggedKeys.push({ provider: item.externalId.provider, externalId: item.externalId.id })
+                }
+                for (const ext of item.mediaResult.externalIds ?? []) {
+                    unloggedKeys.push({ provider: ext.provider, externalId: ext.id })
+                }
+            }
+            if (unloggedKeys.length > 0) {
+                const catalogByKey = await findMediaByExternalIds(unloggedKeys, prisma)
+                for (const item of unloggedItems) {
+                    const candidateExternalIds = [
+                        ...(item.externalId ? [item.externalId] : []),
+                        ...(item.mediaResult.externalIds ?? []),
+                    ]
+                    for (const ext of candidateExternalIds) {
+                        const catalogMedia = catalogByKey.get(`${ext.provider.toLowerCase()}:${ext.id}`)
+                        if (catalogMedia) {
+                            item.title = catalogMedia.title || item.title
+                            item.imageUrl = catalogMedia.imageUrl ?? item.imageUrl
+                            break
+                        }
+                    }
+                }
             }
         }
     }

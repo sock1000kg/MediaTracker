@@ -1,5 +1,5 @@
 import prisma from "@/prismaClient.js"
-import { Prisma, Media, UserLogs, IdSource, toIdSource } from "@/db.js"
+import { Prisma, Media, UserLogs, IdSource } from "@/db.js"
 import { findMediaByExternalIds, ExternalIdKey } from "@/repositories/mediaRepository.js"
 import { ImportResult } from "@/api/domain/imports.js"
 import { LIMITS } from "@/config/limits.js"

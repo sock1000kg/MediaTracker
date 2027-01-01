@@ -30,6 +30,8 @@ const USER_ID = "018f0000-0000-7000-8000-000000000042"
 describe("activityFeedService", () => {
     beforeEach(() => {
         jest.restoreAllMocks()
+        jest.spyOn(prisma.mediaExternalId, "findMany").mockResolvedValue([])
+        jest.spyOn(prisma.media, "findMany").mockResolvedValue([])
         listenBrainzLimiter.reset()
         steamLimiter.reset()
         anilistLimiter.reset()
@@ -771,5 +773,52 @@ describe("activityFeedService", () => {
         expect(portal.matchedLogId).toBe("log-no-cover")
         expect(portal.title).toBe("Portal 2 (Custom)")
         expect(portal.imageUrl).toBe("https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/620/library_600x900.jpg")
+    })
+
+    test("getRecentActivity enriches unlogged items from shared catalog MediaExternalId matches", async () => {
+        jest.spyOn(prisma.user, "findUnique").mockResolvedValueOnce({
+            preferences: { handles: { steam: "76561198000000001" } },
+        } as never)
+        jest.spyOn(prisma.userAPIKey, "findFirst").mockResolvedValueOnce({
+            id: "key-1",
+            userId: USER_ID,
+            service: "steam",
+            key: encryptKey("steam-key-123"),
+            created_at: new Date(),
+        })
+        jest.spyOn(prisma.userLogs, "findMany").mockResolvedValueOnce([] as never)
+        jest.spyOn(prisma.mediaExternalId, "findMany").mockResolvedValueOnce([
+            {
+                provider: "steam",
+                externalId: "3527290",
+                media: {
+                    id: "media-peak-rawg",
+                    title: "PEAK.",
+                    imageUrl: "https://media.rawg.io/media/games/peak-cover.jpg",
+                    provider: "rawg",
+                    providerId: "game-1000",
+                },
+            },
+        ] as never)
+
+        jest.spyOn(global, "fetch").mockResolvedValueOnce(
+            jsonResponse({
+                response: {
+                    total_count: 1,
+                    games: [{ appid: 3527290, name: "PEAK", playtime_2weeks: 120, playtime_forever: 240 }],
+                },
+            })
+        )
+
+        const result = await getRecentActivity(USER_ID)
+        expect(result.items).toHaveLength(1)
+        expect(result.items[0]).toMatchObject({
+            id: "steam:3527290",
+            alreadyLogged: false,
+            matchedLogId: null,
+            title: "PEAK.",
+            imageUrl: "https://media.rawg.io/media/games/peak-cover.jpg",
+            initialPlaytimeMinutes: 240,
+        })
     })
 })
