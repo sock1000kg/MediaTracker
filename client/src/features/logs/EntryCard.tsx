@@ -15,7 +15,7 @@ export type EntryMediaInfo = {
 
 /** What progress an entry of this item tracks. */
 function progressFields(media: EntryMediaInfo): { key: "progressEpisodes" | "progressChapters" | "progressVolumes"; label: string }[] {
-  const type = (typeof media.mediaType === "string" ? media.mediaType : media.mediaType?.name)?.toLowerCase()
+  const type = mediaTypeKey(media)
   if (type === "anime" || media.subtype === "season") return [{ key: "progressEpisodes", label: "Episodes watched" }]
   if (type === "manga") return [
     { key: "progressChapters", label: "Chapters read" },
