@@ -41,6 +41,10 @@ describe("Music track cover logging", () => {
         await prisma.user.deleteMany({ where: { username } })
     })
 
+    beforeEach(() => {
+        jest.spyOn(musicBrainzClient, "getRecording").mockResolvedValue(null)
+    })
+
     afterEach(() => {
         jest.restoreAllMocks()
     })

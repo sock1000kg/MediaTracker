@@ -11,6 +11,7 @@ describe('Track parent linking and duplicate track names', () => {
 
     beforeEach(() => {
         jest.spyOn(musicBrainzClient, 'getReleaseGroup').mockResolvedValue(null)
+        jest.spyOn(musicBrainzClient, 'getRecording').mockResolvedValue(null)
     })
 
     afterEach(() => {

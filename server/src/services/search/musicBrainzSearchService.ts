@@ -113,10 +113,13 @@ export async function enrichMusicOnLog(mediaData: MusicMediaData, parent: MusicP
         // The album's id only links the track: left in the details it would become the track's own external id
         delete detailsObj.mbReleaseGroupId
 
+        if (!mediaData.imageUrl && parent) mediaData.imageUrl = parent.imageUrl ?? null
+
         const recordingId = mediaData.sourceId
         const needsRecordingLookup =
             Boolean(recordingId) &&
-            (!mediaData.imageUrl || detailsObj.durationSec == null || (!parent && !albumId))
+            !parent &&
+            (!mediaData.imageUrl || detailsObj.durationSec == null || !albumId)
 
         if (needsRecordingLookup && recordingId) {
             try {
